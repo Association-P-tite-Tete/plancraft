@@ -12,7 +12,7 @@ use std::time::Instant;
 use common::{house, id, wall};
 use plancraft_commands::view::{style, PlanView, PX_PER_MM};
 use plancraft_render::hatch;
-use plancraft_render::{Adapter, Image, PlanRenderer, Scene, SpatialIndex};
+use plancraft_render::{Adapter, Image, PlanRenderer, Scene, SpatialIndex, UnderlayLayer};
 
 /// Seuil d'écart par canal et part maximale de pixels différents entre deux GPU (REQ-11).
 const THRESHOLD: u8 = 64;
@@ -287,6 +287,91 @@ fn cache_du_pavage_garde_au_zoom() {
     assert_eq!(r.tessellations, 3);
 }
 
+/// #674 : à l'écran, la même vue du même plan reprend l'image déjà dessinée, identique ; tout
+/// changement visible la refait.
+#[test]
+fn image_a_l_ecran_reprise() {
+    let (rdc, etage) = (id(100), id(200));
+    let mut scene = house(rdc, etage);
+    let mut r = renderer!();
+    let mut v = house_view();
+    let first = r.render_still(&scene, &v, Some(rdc), None, &[]);
+    assert_eq!(first, r.render_full(&scene, &v, Some(rdc), None, &[]));
+    assert_eq!(first, r.render_still(&scene, &v, Some(rdc), None, &[]));
+    assert_eq!(r.stills, 1);
+    // Un objet d'un autre niveau ne se voit pas.
+    let other = scene
+        .items
+        .iter()
+        .position(|i| i.level_id == etage)
+        .unwrap();
+    scene.items[other].version += 1;
+    r.render_still(&scene, &v, Some(rdc), None, &[]);
+    assert_eq!(r.stills, 1);
+    // Niveau fantôme, objet, vue, niveau affiché, langue.
+    r.render_still(&scene, &v, Some(rdc), Some(etage), &[]);
+    assert_eq!(r.stills, 2);
+    scene.items[other].version += 1;
+    r.render_still(&scene, &v, Some(rdc), Some(etage), &[]);
+    assert_eq!(r.stills, 3);
+    v.center[0] += 300.0;
+    let moved = r.render_still(&scene, &v, Some(rdc), None, &[]);
+    assert_ne!(first, moved);
+    let shown = scene.items.iter().position(|i| i.level_id == rdc).unwrap();
+    scene.items[shown].version += 1;
+    r.render_still(&scene, &v, Some(rdc), None, &[]);
+    r.render_still(&scene, &v, Some(etage), None, &[]);
+    assert_eq!(r.stills, 6);
+    r.invalidate();
+    r.render_still(&scene, &v, Some(etage), None, &[]);
+    assert_eq!(r.stills, 7);
+    // Taille, style, catégorie, phase et calque de fond : l'image est celle d'un dessin neuf.
+    let mut check = |scene: &Scene, v: &PlanView, layers: &[UnderlayLayer<'_>], what: &str| {
+        let before = r.stills;
+        let still = r.render_still(scene, v, Some(etage), None, layers);
+        assert_eq!(r.stills, before + 1, "{what}");
+        let full = r.render_full(scene, v, Some(etage), None, layers);
+        assert_eq!(still, full, "{what}");
+        r.render_still(scene, v, Some(etage), None, layers);
+        assert_eq!(r.stills, before + 1, "{what}, reprise");
+    };
+    v.viewport = [500, 360];
+    check(&scene, &v, &[], "taille");
+    v.style_id = "electricite".into();
+    check(&scene, &v, &[], "style");
+    scene.items[other].category = "cabinet_wall".into();
+    check(&scene, &v, &[], "catégorie");
+    scene.items[other].stroke = !scene.items[other].stroke;
+    check(&scene, &v, &[], "contour");
+    let look = plancraft_render::scene::PhaseLook {
+        color: [200, 0, 0, 255],
+        dash: plancraft_commands::view::Dash::Solid,
+        hatch: plancraft_model::PhaseHatch::Solid,
+    };
+    scene.phase_looks.insert("demolished".into(), look);
+    check(&scene, &v, &[], "phase");
+    let raster = plancraft_io::underlay::Raster {
+        width: 10,
+        height: 10,
+        rgba: [255, 0, 0, 255].repeat(100),
+    };
+    let bytes = plancraft_io::underlay::encode_image(&raster, plancraft_io::underlay::Kind::Png);
+    let mut underlay: plancraft_model::Underlay = serde_json::from_value(serde_json::json!({
+        "id": id(900), "asset_id": "fond", "width_px": 10, "height_px": 10,
+        "mm_per_px": 100.0, "offset": [500.0, 2000.0], "opacity": 1.0,
+    }))
+    .unwrap();
+    for opacity in [1.0, 0.5] {
+        underlay.opacity = opacity;
+        let layer = UnderlayLayer {
+            underlay: &underlay,
+            bytes: &bytes,
+        };
+        check(&scene, &v, &[layer], "calque de fond");
+    }
+    check(&scene, &v, &[], "calque de fond retiré");
+}
+
 #[test]
 fn req14_index_spatial() {
     // 100 000 murs courts en grille : survol en moins d'une milliseconde.
@@ -358,4 +443,17 @@ fn req14_image_independante_de_la_taille_du_projet() {
         "{} / {drawn_small}",
         r.drawn_indices
     );
+}
+
+/// Une ligne ou un polygone démesuré se dessine sans détailler ses tirets ni ses hachures, qui
+/// épuiseraient la mémoire.
+#[test]
+fn trace_demesure_borne() {
+    use plancraft_render::mesh::dashes;
+    assert_eq!(dashes(&[[0.0, 0.0], [1000.0, 0.0]], 75.0, 25.0).len(), 10);
+    for far in [1.6e11, f64::INFINITY, f64::NAN] {
+        assert_eq!(dashes(&[[0.0, 0.0], [far, 4e10]], 300.0, 75.0).len(), 1);
+    }
+    let square = [[0.0, 0.0], [1.6e11, 0.0], [1.6e11, 1.6e11], [0.0, 1.6e11]];
+    assert!(hatch::lines(&square, 45.0, 60.0).is_empty());
 }

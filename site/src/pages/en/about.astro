@@ -1,0 +1,26 @@
+---
+import Base from "../../layouts/Base.astro";
+import { REPO } from "../../agents/identite.mjs";
+---
+<Base lang="en" title="About" type="AboutPage" alternate="/a-propos/" description="PlanCraft is free, open-source 2D and 3D home design software, built by volunteers at the French non-profit P'tite Tête.">
+  <section class="band">
+    <div class="wrap narrow prose">
+      <h1>About</h1>
+      <h2>The project</h2>
+      <p>PlanCraft is free, open software to design and renovate your home, in 2D and 3D. It is made for people renovating their home, tradespeople, building companies and property traders.</p>
+      <p>It is in development and cannot be downloaded yet. The <a href={REPO}>GitHub repository</a> shows the work in progress.</p>
+      <h2>The association</h2>
+      <p>PlanCraft is run by P'tite Tête, a French non-profit association (loi 1901) based in Urcy, Côte-d'Or. Volunteers develop it. Its website: <a href="https://www.ptitetete.org">www.ptitetete.org</a> (in French).</p>
+      <h2>Our commitments</h2>
+      <ul>
+        <li>Free software under an open licence: MIT or Apache 2.0, at your choice.</li>
+        <li>An open, documented project format: your plans stay readable without PlanCraft.</li>
+        <li>Independent work: nothing is copied from proprietary software.</li>
+        <li>Checks that cite their source, and an AI that waits for your approval before changing a plan.</li>
+      </ul>
+      <h2>Funding</h2>
+      <p>Donations pay for official standards, code signing, servers and AI services. <a href="/en/#support">Support the project</a>.</p>
+      <p><a href="/en/contact/">Contact us</a></p>
+    </div>
+  </section>
+</Base>

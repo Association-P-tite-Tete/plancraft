@@ -19,7 +19,7 @@ use plancraft_geom::geo::{self, Crs};
 use plancraft_geom::site::{area, clean_ring};
 use plancraft_geom::slabs::is_simple;
 use plancraft_model::{
-    format_utc_millis, GeoReference, Parcel, ParcelSource, ProjectId, ReferenceBuilding,
+    format_utc_millis, GeoReference, Location, Parcel, ParcelSource, ProjectId, ReferenceBuilding,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -236,6 +236,7 @@ fn normalized(r: &ParcelReference) -> Result<(String, String, String), CommandEr
 
 /// Parcelles d'une adresse : géocodage, puis parcelles les plus proches du point trouvé.
 fn search_address(ws: &Workspace, text: &str) -> Result<Vec<Candidate>, CommandError> {
+    ws.progress(0, "cadastre-progress-address")?;
     let url = format!("{GEOCODE_URL}?q={}&index=address&limit=1", encode(text));
     let v = get_json(ws, &url)?;
     let Some(hit) = features(&v).first() else {
@@ -252,6 +253,7 @@ fn search_address(ws: &Workspace, text: &str) -> Result<Vec<Candidate>, CommandE
         coords[0].as_f64().unwrap_or(0.0),
         coords[1].as_f64().unwrap_or(0.0),
     );
+    ws.progress(35, "cadastre-progress-parcels")?;
     let url = format!("{REVERSE_URL}?lon={lon}&lat={lat}&index=parcel&limit={MAX_CANDIDATES}");
     let v = get_json(ws, &url)?;
     let near: Vec<(String, Option<f64>)> = features(&v)
@@ -271,6 +273,7 @@ fn search_address(ws: &Workspace, text: &str) -> Result<Vec<Candidate>, CommandE
     if near.is_empty() {
         return Ok(Vec::new());
     }
+    ws.progress(70, "cadastre-progress-parcels")?;
     let cql = format!(
         "idu IN ({})",
         near.iter()
@@ -369,6 +372,9 @@ pub struct Imported {
     pub buildings: Vec<ReferenceBuilding>,
     /// Nord géographique au centre de la parcelle (degrés, sens horaire depuis +Y).
     pub north_deg: f64,
+    /// Centre de la parcelle, pour le soleil (S24.15) ; absent des imports plus anciens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub location: Option<Location>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -481,6 +487,7 @@ fn fetch(
             .param("detail", "expected_14_characters")
             .at("/parcel_id"));
     }
+    ws.progress(0, "cadastre-progress-outline")?;
     let found = by_cql(ws, &format!("idu={}", quoted(&reference)), 1)?;
     let f = found.first().ok_or_else(|| not_found(&reference))?;
     let insee = prop(f, "code_insee").unwrap_or(&reference[..5]).to_owned();
@@ -507,6 +514,7 @@ fn fetch(
     }
     let mut buildings = Vec::new();
     if with_buildings {
+        ws.progress(35, "cadastre-progress-buildings")?;
         let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
         for q in &lonlat {
             lo = [lo[0].min(q[0]), lo[1].min(q[1])];
@@ -541,9 +549,12 @@ fn fetch(
         }
     }
     // Millésime : facultatif, une description illisible ne bloque pas l'import.
+    ws.progress(70, "cadastre-progress-vintage")?;
     let vintage = get(ws, &capabilities_url())
         .ok()
         .and_then(|b| vintage_from_capabilities(&String::from_utf8_lossy(&b)));
+    // Dernier contrôle avant l'écriture : une annulation laisse le projet intact.
+    ws.progress(95, "cadastre-progress-vintage")?;
     let c = geo::centroid(&lonlat);
     let today = format_utc_millis(ws.env().now_millis());
     Ok(Imported {
@@ -567,6 +578,7 @@ fn fetch(
         },
         buildings,
         north_deg: crs.north_deg(c[0], c[1]),
+        location: Some(crate::sun::location_at(c[1], c[0])),
     })
 }
 
@@ -619,6 +631,10 @@ impl Mutation<Workspace> for ImportCadastre {
         p.site.reference_buildings = imported.buildings.clone();
         if north.is_some() {
             p.site.north_deg = north;
+        }
+        // Position du soleil : celle de la parcelle, sauf si elle est déjà réglée (S24.15).
+        if p.site.location.is_none() {
+            p.site.location = imported.location.clone();
         }
         let output = ImportOutput {
             parcel_id: imported.id,

@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Écrit l'aide-mémoire des raccourcis clavier en PDF A4, une rubrique par métier.",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "write_failed"
+  ],
+  "input": {
+    "$defs": {
+      "Platform": {
+        "description": "Clavier de l'aide-mémoire : Cmd sur macOS, Ctrl ailleurs (REQ-09).",
+        "enum": [
+          "mac",
+          "other"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "language": {
+        "default": null,
+        "description": "Langue des textes ; absente : celle de l'interface.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "path": {
+        "description": "Fichier `.pdf` écrit.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "platform": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Platform"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Clavier montré ; absent : celui de la machine.",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "path"
+    ],
+    "title": "CheatsheetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "pages": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "path": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "path",
+      "pages"
+    ],
+    "title": "CheatsheetOutput",
+    "type": "object"
+  },
+  "title": "keymap.cheatsheet"
+}

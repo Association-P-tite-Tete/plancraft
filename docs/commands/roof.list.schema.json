@@ -110,6 +110,15 @@
         "additionalProperties": false,
         "description": "Lucarne (S15.1) : façade verticale parallèle à l'égout du pan, posée sur le pan.",
         "properties": {
+          "front_overhang": {
+            "description": "Débord du toit d'une normande devant sa façade, en mm (S15.11) ; absent : 300.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "height": {
             "description": "Hauteur de la façade au-dessus du pan, en mm.",
             "format": "double",
@@ -122,6 +131,29 @@
           },
           "kind": {
             "$ref": "#/$defs/DormerKind"
+          },
+          "opening_id": {
+            "description": "Baie du mur créée avec la lucarne pendante (S15.6) : elle la suit et disparaît avec elle.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pediment": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PedimentShape"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Forme du fronton (S15.11) ; absente : triangulaire."
+          },
+          "placement": {
+            "$ref": "#/$defs/DormerPlacement",
+            "description": "Sur le pan, pendante (S15.6) ou rentrante (S15.13)."
           },
           "plane": {
             "description": "Pan percé : rang du côté de la toiture qui le porte.",
@@ -139,8 +171,28 @@
             "minItems": 2,
             "type": "array"
           },
+          "recess": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Recess"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Terrasse d'une lucarne rentrante (S15.13)."
+          },
+          "rise": {
+            "description": "Flèche du toit d'une lucarne bombée, en mm (S15.12) ; absente : un quart de la largeur.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "slope_deg": {
-            "description": "Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine), un tiers de celle du\npan (rampante), 15° (chien-assis).",
+            "description": "Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine, capucine, normande), 30°\n(à fronton), un tiers de celle du pan (rampante, trapèze), 15° (chien-assis). Sans objet pour les autres formes.",
             "format": "double",
             "type": [
               "number",
@@ -180,6 +232,61 @@
           {
             "const": "reverse",
             "description": "Chien-assis : toit à un pan en pente inverse de celle du toit.",
+            "type": "string"
+          },
+          {
+            "const": "hip",
+            "description": "Capucine : toit à trois pans, une croupe au-dessus de la façade (S15.7).",
+            "type": "string"
+          },
+          {
+            "const": "half_hip",
+            "description": "Normande : deux versants et une demi-croupe qui déborde de la façade (S15.11).",
+            "type": "string"
+          },
+          {
+            "const": "trapezoid",
+            "description": "Trapèze : toit à un pan entre deux joues inclinées, couvertes comme lui (S15.11).",
+            "type": "string"
+          },
+          {
+            "const": "pediment",
+            "description": "À fronton : façade maçonnée qui monte plus haut que ses deux versants (S15.11).",
+            "type": "string"
+          },
+          {
+            "const": "arched",
+            "description": "Bombée : toit en arc de cercle au-dessus d'une façade verticale (S15.12).",
+            "type": "string"
+          },
+          {
+            "const": "oculus",
+            "description": "Œil-de-bœuf : baie ronde ou ovale, aux dimensions de la lucarne (S15.12).",
+            "type": "string"
+          },
+          {
+            "const": "vent",
+            "description": "Outeau : petite ouverture triangulaire sans vitrage, sous deux versants (S15.12).",
+            "type": "string"
+          }
+        ]
+      },
+      "DormerPlacement": {
+        "description": "Pose d'une lucarne (S15.6).",
+        "oneOf": [
+          {
+            "const": "roof",
+            "description": "Posée sur le pan, à sa position.",
+            "type": "string"
+          },
+          {
+            "const": "hanging",
+            "description": "Pendante : façade au nu extérieur du mur de façade, qui monte jusqu'à elle.",
+            "type": "string"
+          },
+          {
+            "const": "recessed",
+            "description": "Rentrante : terrasse creusée dans le pan, façade au fond (S15.13). La forme et la hauteur\nde la lucarne sont sans effet.",
             "type": "string"
           }
         ]
@@ -658,6 +765,56 @@
         ],
         "type": "object"
       },
+      "ListedWindow": {
+        "description": "Fenêtre de toit calculée.",
+        "properties": {
+          "footprint": {
+            "description": "Emprise percée dans le pan, en plan.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "grid": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RoofWindowGrid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Groupe dont elle fait partie ; absent : fenêtre seule."
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "open_deg": {
+            "description": "Angle d'ouverture dessiné, en degrés ; absent : fermée.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "operation": {
+            "$ref": "#/$defs/RoofWindowOperation"
+          }
+        },
+        "required": [
+          "id",
+          "footprint",
+          "operation"
+        ],
+        "type": "object"
+      },
       "MemberKind": {
         "description": "Type de pièce de charpente.",
         "oneOf": [
@@ -712,6 +869,89 @@
             "type": "string"
           }
         ]
+      },
+      "PedimentShape": {
+        "description": "Fronton d'une lucarne (S15.11).",
+        "oneOf": [
+          {
+            "const": "triangular",
+            "description": "Triangulaire.",
+            "type": "string"
+          },
+          {
+            "const": "segmental",
+            "description": "Cintré : en arc de cercle.",
+            "type": "string"
+          }
+        ]
+      },
+      "Recess": {
+        "additionalProperties": false,
+        "description": "Terrasse d'une lucarne rentrante (S15.13) : elle part de la position de la lucarne, côté\négout, et monte vers le haut du pan.",
+        "properties": {
+          "bay": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RecessBay"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Baie de la façade du fond, au milieu ; absente : un vitrage simple."
+          },
+          "depth": {
+            "description": "Profondeur en plan, en mm.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "floor": {
+            "description": "Dessus du sol au-dessus du plancher du niveau, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "guard_height": {
+            "description": "Hauteur du garde-corps au-dessus du sol, en mm ; absente : pas de garde-corps.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "depth"
+        ],
+        "type": "object"
+      },
+      "RecessBay": {
+        "additionalProperties": false,
+        "description": "Baie de la façade du fond d'une lucarne rentrante, en mm (S15.13).",
+        "properties": {
+          "height": {
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "sill": {
+            "description": "Allège depuis le sol de la terrasse ; 0 pour une porte-fenêtre.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "width": {
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "width",
+          "height"
+        ],
+        "type": "object"
       },
       "Roof": {
         "additionalProperties": false,
@@ -902,16 +1142,16 @@
             "type": "number"
           },
           "warnings": {
-            "description": "`roof_simplified`, `dormer_out_of_plane`, `opening_out_of_plane`.",
+            "description": "`roof_simplified`, `roof_sides_ignored`, `dormer_out_of_plane`, `opening_out_of_plane`,\n`dormer_wall_missing`, `terrace_below_level`.",
             "items": {
               "type": "string"
             },
             "type": "array"
           },
           "windows": {
-            "description": "Fenêtres de toit calculées.",
+            "description": "Fenêtres de toit calculées ; celles d'un groupe portent le même identifiant.",
             "items": {
-              "$ref": "#/$defs/ListedOpening"
+              "$ref": "#/$defs/ListedWindow"
             },
             "type": "array"
           }
@@ -1008,6 +1248,17 @@
         "additionalProperties": false,
         "description": "Fenêtre de toit (S15.1) : châssis dans le plan du pan.",
         "properties": {
+          "grid": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RoofWindowGrid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fenêtres identiques groupées autour de `position` ; absent : une seule (S15.9). Pour une\nverrière, les colonnes sont ses travées."
+          },
           "height": {
             "description": "Hauteur dans la pente, en mm.",
             "format": "double",
@@ -1017,6 +1268,29 @@
           "id": {
             "format": "uuid",
             "type": "string"
+          },
+          "mullion": {
+            "description": "Largeur des montants d'une verrière, en mm (S15.14) ; absente : 50.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "open_deg": {
+            "description": "Angle de l'ouvrant dessiné ouvert, en degrés ; absent : fermé (S15.8).",
+            "format": "double",
+            "maximum": 45.0,
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "operation": {
+            "$ref": "#/$defs/RoofWindowOperation",
+            "description": "Façon de s'ouvrir (S15.8)."
           },
           "plane": {
             "description": "Pan percé : rang du côté de la toiture qui le porte.",
@@ -1049,6 +1323,69 @@
           "height"
         ],
         "type": "object"
+      },
+      "RoofWindowGrid": {
+        "additionalProperties": false,
+        "description": "Groupe de fenêtres de toit identiques et alignées (S15.9).",
+        "properties": {
+          "columns": {
+            "description": "Fenêtres côte à côte, le long de l'égout.",
+            "format": "uint32",
+            "maximum": 10,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "gap": {
+            "description": "Écart entre deux cadres, mesuré dans le plan du pan, en mm.",
+            "format": "double",
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "rows": {
+            "description": "Fenêtres superposées, dans la pente.",
+            "format": "uint32",
+            "maximum": 10,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "columns",
+          "rows",
+          "gap"
+        ],
+        "type": "object"
+      },
+      "RoofWindowOperation": {
+        "description": "Ouverture d'une fenêtre de toit (S15.8).",
+        "oneOf": [
+          {
+            "const": "fixed",
+            "description": "Fixe : ne s'ouvre pas.",
+            "type": "string"
+          },
+          {
+            "const": "pivot",
+            "description": "À rotation : l'ouvrant tourne autour de son axe à mi-hauteur.",
+            "type": "string"
+          },
+          {
+            "const": "top_hung",
+            "description": "À projection : l'ouvrant tourne autour de son bord haut.",
+            "type": "string"
+          },
+          {
+            "const": "glazed_roof",
+            "description": "Verrière : un seul vitrage fixe, en travées séparées par des montants (S15.14).",
+            "type": "string"
+          },
+          {
+            "const": "balcony",
+            "description": "Fenêtre balcon : partie haute à projection, partie basse relevée en garde-corps (S15.14).",
+            "type": "string"
+          }
+        ]
       },
       "TimberSection": {
         "additionalProperties": false,

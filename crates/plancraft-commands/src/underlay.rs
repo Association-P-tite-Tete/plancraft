@@ -1,5 +1,5 @@
 //! Calques de fond calés à l'échelle (S12.1) : `underlay.import`, `underlay.calibrate`,
-//! `underlay.update`, `underlay.delete`.
+//! `underlay.scale`, `underlay.update`, `underlay.delete`.
 //!
 //! Un calque de fond est une image (PNG, JPEG, TIFF, WebP) ou une page de PDF posée sous les
 //! objets d'un niveau pour les redessiner. Son contenu est une ressource du projet (S01.2,
@@ -15,9 +15,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::file::Nothing;
+use crate::file::{AddInput, AssetAdd, Nothing};
 use crate::project::Workspace;
-use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Registry};
+use crate::room::{CommandSequence, SequenceInput};
+use crate::{CommandError, CommandInfo, Done, Example, Inverse, Mutation, Registry};
 
 /// Échelle d'un calque importé, avant calage : 10 mm du projet par pixel.
 pub const DEFAULT_MM_PER_PX: f64 = 10.0;
@@ -257,9 +258,14 @@ impl Mutation<Workspace> for UnderlayImport {
             }
             // TIFF : stocké converti en PNG (format de ressource du projet).
             if kind == Kind::Tiff {
-                let r = io::decode_image(&bytes).map_err(|e| convert(e, page))?;
+                let r = io::decode_upright(&bytes).map_err(|e| convert(e, page))?;
                 (r.width, r.height, Arc::new(r.to_png()), Vec::new())
             } else {
+                // Photo prise debout : enregistrée à l'endroit, une fois pour toutes (#626).
+                let bytes = match io::upright(&bytes) {
+                    std::borrow::Cow::Owned(b) => Arc::new(b),
+                    std::borrow::Cow::Borrowed(_) => bytes.clone(),
+                };
                 let (w, h) = io::image_size(&bytes).map_err(|e| convert(e, page))?;
                 (w, h, bytes, Vec::new())
             }
@@ -287,6 +293,7 @@ impl Mutation<Workspace> for UnderlayImport {
             return Err(invalid(Self::NAME, "/underlay_id", "identifiant déjà pris"));
         }
         d.assets.entry(asset_id.clone()).or_insert(stored.clone());
+        let keep_asset = d.project.assets.contains_key(&asset_id);
         d.project
             .assets
             .entry(asset_id.clone())
@@ -336,6 +343,7 @@ impl Mutation<Workspace> for UnderlayImport {
                 DeleteInput {
                     doc: input.doc,
                     underlay_id: id,
+                    keep_asset,
                 },
             ),
         })
@@ -493,6 +501,103 @@ impl Mutation<Workspace> for UnderlayCalibrate {
     }
 }
 
+// --- underlay.scale --------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ScaleInput {
+    /// Document visé.
+    pub doc: String,
+    /// Niveau du calque.
+    pub level_id: ProjectId,
+    /// Premier bout de la longueur connue, dans le projet (mm).
+    pub start: [f64; 2],
+    /// Second bout, dans le projet (mm).
+    pub end: [f64; 2],
+    /// Longueur réelle entre les deux points, en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub distance_mm: f64,
+    /// Calque visé ; absent : le calque affiché du dessus, sous le premier point.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub underlay_id: Option<ProjectId>,
+}
+
+/// `underlay.scale` : met un calque à l'échelle d'après deux points de la vue et leur distance
+/// réelle. Le premier point ne bouge pas, la rotation non plus.
+pub struct UnderlayScale;
+impl CommandInfo for UnderlayScale {
+    type Input = ScaleInput;
+    type Output = CalibrateOutput;
+    const NAME: &'static str = "underlay.scale";
+    const SUMMARY_KEY: &'static str = "underlay-scale-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "level_not_found",
+        "no_underlay_here",
+        "underlay_not_found",
+        "calibration_points_identical",
+        "underlay_locked",
+    ];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "level_id": "01a24f84-4c00-7000-8000-000000000002", "start": [0, 0], "end": [2000, 0], "distance_mm": 5000}"#,
+        output: r#"{"underlay_id": "01a24f84-4c00-7000-8000-000000000004", "mm_per_px": 5000.0}"#,
+    }];
+}
+
+impl Mutation<Workspace> for UnderlayScale {
+    fn run(
+        &self,
+        input: ScaleInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<CalibrateOutput>, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        let level = p
+            .levels
+            .iter()
+            .find(|l| l.id == input.level_id)
+            .ok_or_else(|| crate::wall::level_not_found(input.level_id))?;
+        let u = match input.underlay_id {
+            Some(id) => find(p, id)?,
+            None => {
+                let mut under = level
+                    .underlays
+                    .iter()
+                    .rev()
+                    .filter(|u| u.visible && u.covers(input.start));
+                let top = under.next();
+                // Un calque verrouillé laisse passer celui du dessous.
+                top.filter(|u| !u.locked)
+                    .or_else(|| under.find(|u| !u.locked))
+                    .or(top)
+                    .ok_or_else(|| CommandError::new("no_underlay_here").at("/start"))?
+            }
+        };
+        let calibrate = CalibrateInput {
+            doc: input.doc,
+            underlay_id: u.id,
+            p1_px: u.to_px(input.start),
+            p2_px: u.to_px(input.end),
+            distance_mm: input.distance_mm,
+            angle_deg: None,
+            anchor: None,
+        };
+        UnderlayCalibrate.run(calibrate, ws).map_err(|e| {
+            if e.code == "calibration_points_identical" {
+                e.at("/end")
+            } else {
+                e
+            }
+        })
+    }
+
+    /// Rejeu : le calque trouvé sous le point.
+    fn recorded_input(&self, input: &Value, output: &CalibrateOutput) -> Value {
+        let mut v = input.clone();
+        v["underlay_id"] = output.underlay_id.to_string().into();
+        v
+    }
+}
+
 // --- underlay.update -------------------------------------------------------------------------
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -646,6 +751,10 @@ pub struct DeleteInput {
     /// Document visé.
     pub doc: String,
     pub underlay_id: ProjectId,
+    /// Garde la ressource dans le projet même si plus rien ne s'en sert (annulation d'un import
+    /// fait depuis une ressource déjà là).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep_asset: bool,
 }
 
 pub struct UnderlayDelete;
@@ -665,27 +774,43 @@ impl Mutation<Workspace> for UnderlayDelete {
         let u = p.levels[l].underlays.remove(i);
         // Ressource retirée du projet si plus aucun calque ne s'en sert : ses octets restent
         // chargés pour l'annulation, mais ne sont plus enregistrés (S01.2).
-        let used = p
-            .levels
-            .iter()
-            .flat_map(|l| &l.underlays)
-            .any(|o| o.asset_id == u.asset_id);
-        if !used {
-            p.assets.remove(&u.asset_id);
-        }
+        // Texture, photo ou autre fond : la ressource reste.
+        let asset = if input.keep_asset || crate::file::asset_used(p, &u.asset_id) {
+            None
+        } else {
+            p.assets.remove(&u.asset_id)
+        };
+        // Annuler remet la ressource telle qu'elle était (son nom peut différer de celui du fond).
+        let doc = input.doc.clone();
+        let asset_id = u.asset_id.clone();
+        let with_asset = |inverse: Inverse| match asset {
+            None => inverse,
+            Some(a) => {
+                let add = AddInput {
+                    doc: doc.clone(),
+                    path: None,
+                    base64: None,
+                    blob: Some(asset_id),
+                    media_type: a.media_type,
+                    name: a.name,
+                };
+                let steps = vec![Inverse::new(AssetAdd::NAME, add), inverse];
+                Inverse::new(CommandSequence::NAME, SequenceInput { doc, steps })
+            }
+        };
         // Fond vectoriel (S12.4) : recréé par `import.dxf`.
         if u.vector.is_some() {
             return Ok(Done {
                 output: Nothing {},
-                inverse: Inverse::new(
+                inverse: with_asset(Inverse::new(
                     crate::dxf::ImportDxf::NAME,
                     crate::dxf::restore_input(input.doc, level_id, u),
-                ),
+                )),
             });
         }
         Ok(Done {
             output: Nothing {},
-            inverse: Inverse::new(
+            inverse: with_asset(Inverse::new(
                 UnderlayImport::NAME,
                 ImportInput {
                     doc: input.doc,
@@ -704,7 +829,7 @@ impl Mutation<Workspace> for UnderlayDelete {
                     visible: Some(u.visible),
                     calibrated: Some(u.calibrated),
                 },
-            ),
+            )),
         })
     }
 }
@@ -712,6 +837,7 @@ impl Mutation<Workspace> for UnderlayDelete {
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(UnderlayImport)?;
     reg.register_mutation(UnderlayCalibrate)?;
+    reg.register_mutation(UnderlayScale)?;
     reg.register_mutation(UnderlayUpdate)?;
     reg.register_mutation(UnderlayDelete)
 }

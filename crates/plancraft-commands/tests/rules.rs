@@ -170,12 +170,13 @@ fn req07_check_sur_un_projet() {
         json!({"name": "Maison", "country": "FR"}),
     )["doc"]
         .clone();
-    // Le pack France n'a pas encore de contrôle : aucun écart ; projet sans profil
-    // réglementaire : toutes les règles, avec `profile_missing` (S18.9/REQ-05).
+    // Projet vide, sans profil réglementaire : toutes les règles, avec `profile_missing`
+    // (S18.9/REQ-05), et rien à comparer au projet, ce que le résultat dit (#570).
     let out = run(&reg, &mut ws, "rules.check", json!({"doc": doc}));
+    assert_eq!(out["findings"], json!([]));
     assert_eq!(
-        out,
-        json!({"findings": [], "warnings": [{"code": "profile_missing"}]})
+        out["warnings"],
+        json!([{"code": "profile_missing"}, {"code": "nothing_evaluated"}])
     );
 }
 

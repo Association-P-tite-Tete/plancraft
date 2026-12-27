@@ -10,6 +10,7 @@
         "en": "Advice (Blondel's formula): for a comfortable stride, twice the riser height plus the going stays within the given range."
       },
       "nature": "practice",
+      "checked_by": "stair.check",
       "versions": [
         {
           "valid_from": "1900-01-01",
@@ -52,6 +53,7 @@
         "en": "Advice: target riser height for a house staircase, and the height not to exceed to stay comfortable."
       },
       "nature": "practice",
+      "checked_by": "stair.check",
       "versions": [
         {
           "valid_from": "1900-01-01",
@@ -94,6 +96,7 @@
         "en": "Advice: headroom, clear height between each step nosing and the obstruction above, measured vertically."
       },
       "nature": "practice",
+      "checked_by": "stair.check",
       "versions": [
         {
           "valid_from": "1900-01-01",

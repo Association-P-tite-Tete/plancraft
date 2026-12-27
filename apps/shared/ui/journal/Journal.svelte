@@ -1,6 +1,6 @@
 <script>
   // Panneau Journal (S14.11) : opérations de l'historique du projet, la plus récente en tête,
-  // avec commande, résumé traduit et origine (REQ-01, REQ-02) ; liste virtualisée (REQ-07) ;
+  // avec résumé traduit et origine, la commande en infobulle (REQ-01, REQ-02, S24.25/REQ-08) ; liste virtualisée (REQ-07) ;
   // survol = objets surlignés dans la vue (REQ-06) ; « Revenir ici » = `history.undo {to}`
   // (REQ-04). Aucune logique métier : l'application fournit les lignes et exécute les actions.
   import VirtualList from "../VirtualList.svelte";
@@ -46,8 +46,7 @@
           onUndoTo(op.op_id);
         }}
       >
-        <code data-command={op.command}>{op.command}</code>
-        <span class="summary">{op.summary}</span>
+        <span class="summary" data-command={op.command} title={op.command}>{op.summary}</span>
         <span class="origin {op.origin}" data-origin={op.origin}>{t(`journal-origin-${op.origin}`)}</span>
         {#if op.undone}<span class="sr">{t("journal-undone")}</span>{/if}
         <button
@@ -68,7 +67,6 @@
   .empty { color: var(--muted); margin: 4px 10px; }
   .op { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
   .op.undone { color: var(--muted); text-decoration: line-through; }
-  code { font-family: var(--font-mono); font-size: 0.923rem; flex: none; }
   .summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .origin { font-size: 0.846rem; color: var(--muted); flex: none; text-decoration: none; }
   .origin.agent { color: var(--ok); font-weight: 600; }

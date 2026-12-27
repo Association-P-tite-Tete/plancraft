@@ -74,3 +74,11 @@ export function ghostChoice(view, levels, active) {
 
 /** Calque visible dans la vue `view` (REQ-09). */
 export const visibleIn = (layer, view = "plan") => !(layer.hidden_in ?? []).includes(view);
+
+/** Textes d'un avertissement de toiture (`levels.roof.notices`), un par ligne. */
+export function noticeLines(notice) {
+  const codes = notice?.warnings ?? [];
+  return codes
+    .filter((c) => c !== "roof_simplified" || !codes.includes("roof_sides_ignored"))
+    .map((c) => `levels-notice-${c.replaceAll("_", "-")}`);
+}

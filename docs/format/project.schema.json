@@ -34,6 +34,26 @@
       },
       "type": "object"
     },
+    "AirTransfer": {
+      "additionalProperties": false,
+      "description": "Passage de transit d'air d'une porte intérieure (S19.2/REQ-05) : détalonnage ou grille.",
+      "properties": {
+        "grille": {
+          "description": "Grille de transfert dans le vantail ou au-dessus de la porte.",
+          "type": "boolean"
+        },
+        "undercut_mm": {
+          "description": "Hauteur du détalonnage sous le vantail, en mm.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Anchor": {
       "additionalProperties": false,
       "description": "Accroche d'une cote ou d'un repère : un point d'un objet (`object_id` et `ref`) ou un point\nlibre (`point`), qui ne bouge pas avec les objets (REQ-06).",
@@ -899,6 +919,22 @@
             "number",
             "null"
           ]
+        },
+        "wall": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElecAnchor"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Mur auquel le désordre est rattaché (S24.19) : il le suit quand le mur bouge. Absent :\ndésordre libre, qui garde sa position."
+        },
+        "wall_gap": {
+          "description": "Distance entre la face du mur `wall` et le désordre, en mm : positive devant la face,\nnégative dans l'épaisseur du mur.",
+          "format": "double",
+          "type": "number"
         }
       },
       "required": [
@@ -1345,6 +1381,15 @@
       "additionalProperties": false,
       "description": "Lucarne (S15.1) : façade verticale parallèle à l'égout du pan, posée sur le pan.",
       "properties": {
+        "front_overhang": {
+          "description": "Débord du toit d'une normande devant sa façade, en mm (S15.11) ; absent : 300.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "height": {
           "description": "Hauteur de la façade au-dessus du pan, en mm.",
           "format": "double",
@@ -1357,6 +1402,29 @@
         },
         "kind": {
           "$ref": "#/$defs/DormerKind"
+        },
+        "opening_id": {
+          "description": "Baie du mur créée avec la lucarne pendante (S15.6) : elle la suit et disparaît avec elle.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pediment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PedimentShape"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Forme du fronton (S15.11) ; absente : triangulaire."
+        },
+        "placement": {
+          "$ref": "#/$defs/DormerPlacement",
+          "description": "Sur le pan, pendante (S15.6) ou rentrante (S15.13)."
         },
         "plane": {
           "description": "Pan percé : rang du côté de la toiture qui le porte.",
@@ -1374,8 +1442,28 @@
           "minItems": 2,
           "type": "array"
         },
+        "recess": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Recess"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Terrasse d'une lucarne rentrante (S15.13)."
+        },
+        "rise": {
+          "description": "Flèche du toit d'une lucarne bombée, en mm (S15.12) ; absente : un quart de la largeur.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "slope_deg": {
-          "description": "Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine), un tiers de celle du\npan (rampante), 15° (chien-assis).",
+          "description": "Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine, capucine, normande), 30°\n(à fronton), un tiers de celle du pan (rampante, trapèze), 15° (chien-assis). Sans objet pour les autres formes.",
           "format": "double",
           "type": [
             "number",
@@ -1415,6 +1503,61 @@
         {
           "const": "reverse",
           "description": "Chien-assis : toit à un pan en pente inverse de celle du toit.",
+          "type": "string"
+        },
+        {
+          "const": "hip",
+          "description": "Capucine : toit à trois pans, une croupe au-dessus de la façade (S15.7).",
+          "type": "string"
+        },
+        {
+          "const": "half_hip",
+          "description": "Normande : deux versants et une demi-croupe qui déborde de la façade (S15.11).",
+          "type": "string"
+        },
+        {
+          "const": "trapezoid",
+          "description": "Trapèze : toit à un pan entre deux joues inclinées, couvertes comme lui (S15.11).",
+          "type": "string"
+        },
+        {
+          "const": "pediment",
+          "description": "À fronton : façade maçonnée qui monte plus haut que ses deux versants (S15.11).",
+          "type": "string"
+        },
+        {
+          "const": "arched",
+          "description": "Bombée : toit en arc de cercle au-dessus d'une façade verticale (S15.12).",
+          "type": "string"
+        },
+        {
+          "const": "oculus",
+          "description": "Œil-de-bœuf : baie ronde ou ovale, aux dimensions de la lucarne (S15.12).",
+          "type": "string"
+        },
+        {
+          "const": "vent",
+          "description": "Outeau : petite ouverture triangulaire sans vitrage, sous deux versants (S15.12).",
+          "type": "string"
+        }
+      ]
+    },
+    "DormerPlacement": {
+      "description": "Pose d'une lucarne (S15.6).",
+      "oneOf": [
+        {
+          "const": "roof",
+          "description": "Posée sur le pan, à sa position.",
+          "type": "string"
+        },
+        {
+          "const": "hanging",
+          "description": "Pendante : façade au nu extérieur du mur de façade, qui monte jusqu'à elle.",
+          "type": "string"
+        },
+        {
+          "const": "recessed",
+          "description": "Rentrante : terrasse creusée dans le pan, façade au fond (S15.13). La forme et la hauteur\nde la lucarne sont sans effet.",
           "type": "string"
         }
       ]
@@ -1989,6 +2132,14 @@
           "minLength": 1,
           "type": "string"
         },
+        "room_id": {
+          "description": "Élévation intérieure : pièce d'où le mur est regardé, quand il en borde plusieurs du même\ncôté. Absente, ou si elle ne borde plus ce mur : la pièce au milieu du mur.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "scale": {
           "description": "Dénominateur de l'échelle (50 pour 1:50).",
           "format": "uint32",
@@ -2100,6 +2251,16 @@
             "type": "string"
           },
           "description": "Par pièce : son sol, son plafond et les faces des murs qui la bordent.",
+          "type": "object"
+        },
+        "textures": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "$ref": "#/$defs/TextureTransform"
+            },
+            "type": "object"
+          },
+          "description": "Réglage du motif de texture par face d'objet (S06.9) : échelle, rotation, décalage.",
           "type": "object"
         }
       },
@@ -2515,6 +2676,183 @@
         }
       ]
     },
+    "HvacEquipment": {
+      "additionalProperties": false,
+      "description": "Équipement de chauffage ou de ventilation (S19.1) : position, taille, support et\ncaractéristiques. La pièce se déduit de la position à chaque lecture.",
+      "properties": {
+        "airflow_m3h": {
+          "description": "Débit d'air en m³/h (ventilation).",
+          "format": "double",
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "elevation": {
+          "description": "Hauteur du dessous de l'équipement au-dessus du sol fini, en mm (au plafond : calculée\ndepuis la hauteur sous plafond).",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/HvacKind"
+        },
+        "mount": {
+          "$ref": "#/$defs/HvacMount"
+        },
+        "point": {
+          "description": "Centre de l'emprise en plan, en mm dans le repère du niveau (au mur : sur la face, au\nmilieu du dos de l'équipement).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "power_w": {
+          "description": "Puissance en W (émetteurs, générateurs).",
+          "format": "double",
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rotation_deg": {
+          "description": "Orientation en degrés, sens trigonométrique : à 0°, le devant regarde vers +y ; un\néquipement accroché suit la face de son mur.",
+          "format": "double",
+          "type": "number"
+        },
+        "size": {
+          "description": "Largeur, profondeur et hauteur, en mm.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "volume_l": {
+          "description": "Volume en litres (ballon).",
+          "format": "double",
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "wall": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElecAnchor"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Accroche à une face de mur (support `wall`)."
+        },
+        "zone": {
+          "description": "Contour d'une zone de plancher chauffant, en mm.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "mount",
+        "point",
+        "size"
+      ],
+      "type": "object"
+    },
+    "HvacKind": {
+      "description": "Type d'équipement de chauffage ou de ventilation (S19.1/REQ-02).",
+      "oneOf": [
+        {
+          "const": "radiator",
+          "description": "Radiateur (électrique ou à eau), sèche-serviettes.",
+          "type": "string"
+        },
+        {
+          "const": "underfloor_heating",
+          "description": "Plancher chauffant : zone au sol.",
+          "type": "string"
+        },
+        {
+          "const": "heat_pump_indoor",
+          "description": "Unité intérieure de pompe à chaleur (murale, console ou module hydraulique).",
+          "type": "string"
+        },
+        {
+          "const": "heat_pump_outdoor",
+          "description": "Unité extérieure de pompe à chaleur.",
+          "type": "string"
+        },
+        {
+          "const": "boiler",
+          "description": "Chaudière.",
+          "type": "string"
+        },
+        {
+          "const": "water_tank",
+          "description": "Ballon d'eau chaude (chauffe-eau, ballon thermodynamique).",
+          "type": "string"
+        },
+        {
+          "const": "ventilation_unit",
+          "description": "Caisson de ventilation mécanique contrôlée.",
+          "type": "string"
+        },
+        {
+          "const": "extract_vent",
+          "description": "Bouche d'extraction d'air.",
+          "type": "string"
+        },
+        {
+          "const": "air_inlet",
+          "description": "Entrée d'air (en menuiserie ou en mur).",
+          "type": "string"
+        }
+      ]
+    },
+    "HvacMount": {
+      "description": "Support d'un équipement (S19.1/REQ-01).",
+      "oneOf": [
+        {
+          "const": "wall",
+          "description": "Accroché à une face de mur (`wall`).",
+          "type": "string"
+        },
+        {
+          "const": "floor",
+          "description": "Posé au sol.",
+          "type": "string"
+        },
+        {
+          "const": "ceiling",
+          "description": "Fixé au plafond.",
+          "type": "string"
+        }
+      ]
+    },
     "ImportedItem": {
       "additionalProperties": false,
       "description": "Objet 3D importé dans la bibliothèque du projet (S12.5) : modèle glTF ou OBJ normalisé\n(origine au centre de son emprise, au sol ; mètres, axe vertical +y dans la ressource), sa\ntaille naturelle, son contour vu de dessus et sa licence (INV-4).",
@@ -2584,6 +2922,26 @@
         "license"
       ],
       "type": "object"
+    },
+    "InfillKind": {
+      "description": "Remplissage entre poteaux (S03.8/REQ-02).",
+      "oneOf": [
+        {
+          "const": "balusters",
+          "description": "Barreaux verticaux.",
+          "type": "string"
+        },
+        {
+          "const": "rails",
+          "description": "Lisses horizontales.",
+          "type": "string"
+        },
+        {
+          "const": "panel",
+          "description": "Panneau plein (verre, tôle, bois).",
+          "type": "string"
+        }
+      ]
     },
     "Issue": {
       "description": "Remarque liée aux objets (S12.11) : sujet BCF 3.0 avec ses commentaires et points de vue.",
@@ -3138,6 +3496,13 @@
           },
           "type": "array"
         },
+        "hvac": {
+          "description": "Équipements de chauffage et de ventilation du niveau (S19.1).",
+          "items": {
+            "$ref": "#/$defs/HvacEquipment"
+          },
+          "type": "array"
+        },
         "id": {
           "description": "Identifiant stable du niveau (UUID v7).",
           "format": "uuid",
@@ -3163,6 +3528,20 @@
           "description": "Tronçons des réseaux de plomberie du niveau (S09.2) : eau froide, eau chaude, évacuation.",
           "items": {
             "$ref": "#/$defs/Pipe"
+          },
+          "type": "array"
+        },
+        "railings": {
+          "description": "Garde-corps, rampes et clôtures du niveau (S03.8) : tracé et paramètres ; poteaux et\nbarreaux sont répartis à la lecture.",
+          "items": {
+            "$ref": "#/$defs/Railing"
+          },
+          "type": "array"
+        },
+        "roof_attachments": {
+          "description": "Murs du niveau qui suivent une toiture (S03.10) : haut découpé ou élevé jusqu'à la\nsous-face des pans, recalculé à chaque lecture.",
+          "items": {
+            "$ref": "#/$defs/RoofAttachment"
           },
           "type": "array"
         },
@@ -3660,6 +4039,40 @@
       ],
       "type": "object"
     },
+    "MaterialThermal": {
+      "additionalProperties": false,
+      "description": "Caractéristiques thermiques d'un matériau de couche (S19.3/REQ-01) : conductivité, ou\nrésistance fournie, qui prime. Sans épaisseur donnée, la résistance vaut pour toute épaisseur de\nla couche (bloc, lame d'air) ; avec, pour cette épaisseur seulement (isolant).",
+      "properties": {
+        "lambda_w_mk": {
+          "description": "Conductivité thermique λ, en W/(m·K).",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "r_m2k_w": {
+          "description": "Résistance thermique de la couche, en m²·K/W.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "r_thickness_mm": {
+          "description": "Épaisseur de la couche pour laquelle la résistance est donnée, en mm.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Niche": {
       "additionalProperties": false,
       "description": "Niche creusée dans une face de mur (S03.6/REQ-03), sur une profondeur inférieure à\nl'épaisseur du mur.",
@@ -3900,6 +4313,32 @@
         }
       ]
     },
+    "OpeningThermal": {
+      "additionalProperties": false,
+      "description": "Caractéristiques thermiques d'une menuiserie (S19.3/REQ-04).",
+      "properties": {
+        "sw": {
+          "description": "Facteur solaire Sw, de 0 à 1.",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "uw": {
+          "description": "Coefficient de transmission thermique Uw, en W/(m²·K).",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Orientation": {
       "description": "Orientation d'une feuille.",
       "oneOf": [
@@ -4139,6 +4578,21 @@
         "licence"
       ],
       "type": "object"
+    },
+    "PedimentShape": {
+      "description": "Fronton d'une lucarne (S15.11).",
+      "oneOf": [
+        {
+          "const": "triangular",
+          "description": "Triangulaire.",
+          "type": "string"
+        },
+        {
+          "const": "segmental",
+          "description": "Cintré : en arc de cercle.",
+          "type": "string"
+        }
+      ]
     },
     "PhaseHatch": {
       "description": "Remplissage des parties coupées d'un état de phase : aucun (hachures des matériaux), aplat\nclair, hachures obliques ou croisées de la couleur de l'état.",
@@ -4579,6 +5033,128 @@
       ],
       "type": "object"
     },
+    "Railing": {
+      "additionalProperties": false,
+      "description": "Garde-corps, rampe ou clôture le long d'un tracé (S03.8).",
+      "properties": {
+        "height": {
+          "description": "Hauteur en mm, du sol (ou du nez de marche) au-dessus de la main courante.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
+        "host_id": {
+          "description": "Escalier porteur (REQ-05) : la main courante suit la pente de sa volée.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "infill": {
+          "$ref": "#/$defs/RailingInfill"
+        },
+        "kind": {
+          "$ref": "#/$defs/RailingKind"
+        },
+        "points": {
+          "description": "Tracé `[[x, y]…]` en mm dans le repère du niveau, au moins deux points.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "minItems": 2,
+          "type": "array"
+        },
+        "post_spacing": {
+          "description": "Entraxe maximal des poteaux en mm ; absent : poteaux aux sommets du tracé seulement.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "points",
+        "kind",
+        "height",
+        "infill"
+      ],
+      "type": "object"
+    },
+    "RailingInfill": {
+      "additionalProperties": false,
+      "description": "Remplissage : un espacement maximal ou un nombre d'éléments, jamais les deux (REQ-03, REQ-04).",
+      "properties": {
+        "bar": {
+          "description": "Section d'un barreau ou d'une lisse en mm ; absente : 20 mm.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "count": {
+          "description": "Nombre de barreaux (ou de lisses) imposé, répartis à espacement égal.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "spacing": {
+          "description": "Entraxe maximal des barreaux (ou des lisses) en mm.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "type": {
+          "$ref": "#/$defs/InfillKind"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "RailingKind": {
+      "description": "Type de garde-corps (S03.8/REQ-07).",
+      "oneOf": [
+        {
+          "const": "guard",
+          "description": "Garde-corps : protège d'une chute, contrôlé par les règles du référentiel.",
+          "type": "string"
+        },
+        {
+          "const": "handrail",
+          "description": "Rampe d'escalier : suit la volée ; vides contrôlés.",
+          "type": "string"
+        },
+        {
+          "const": "fence",
+          "description": "Clôture posée sur le terrain, hors contrôle de garde-corps.",
+          "type": "string"
+        }
+      ]
+    },
     "RcdType": {
       "description": "Type d'un interrupteur différentiel.",
       "enum": [
@@ -4587,6 +5163,74 @@
         "F"
       ],
       "type": "string"
+    },
+    "Recess": {
+      "additionalProperties": false,
+      "description": "Terrasse d'une lucarne rentrante (S15.13) : elle part de la position de la lucarne, côté\négout, et monte vers le haut du pan.",
+      "properties": {
+        "bay": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecessBay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Baie de la façade du fond, au milieu ; absente : un vitrage simple."
+        },
+        "depth": {
+          "description": "Profondeur en plan, en mm.",
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "floor": {
+          "description": "Dessus du sol au-dessus du plancher du niveau, en mm.",
+          "format": "double",
+          "type": "number"
+        },
+        "guard_height": {
+          "description": "Hauteur du garde-corps au-dessus du sol, en mm ; absente : pas de garde-corps.",
+          "format": "double",
+          "minimum": 1.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "depth"
+      ],
+      "type": "object"
+    },
+    "RecessBay": {
+      "additionalProperties": false,
+      "description": "Baie de la façade du fond d'une lucarne rentrante, en mm (S15.13).",
+      "properties": {
+        "height": {
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "sill": {
+          "description": "Allège depuis le sol de la terrasse ; 0 pour une porte-fenêtre.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "width": {
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ],
+      "type": "object"
     },
     "ReferenceBuilding": {
       "additionalProperties": false,
@@ -4838,6 +5482,26 @@
       ],
       "type": "object"
     },
+    "RoofAttachment": {
+      "additionalProperties": false,
+      "description": "Mur attaché à une toiture (S03.10).",
+      "properties": {
+        "roof_id": {
+          "description": "Toiture suivie (sur ce niveau ou un autre).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "wall_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "wall_id",
+        "roof_id"
+      ],
+      "type": "object"
+    },
     "RoofEdge": {
       "additionalProperties": false,
       "description": "Réglages d'un côté de toiture et de son pan (S15.1) ; absent : valeur de la toiture.",
@@ -4914,6 +5578,17 @@
       "additionalProperties": false,
       "description": "Fenêtre de toit (S15.1) : châssis dans le plan du pan.",
       "properties": {
+        "grid": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoofWindowGrid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Fenêtres identiques groupées autour de `position` ; absent : une seule (S15.9). Pour une\nverrière, les colonnes sont ses travées."
+        },
         "height": {
           "description": "Hauteur dans la pente, en mm.",
           "format": "double",
@@ -4923,6 +5598,29 @@
         "id": {
           "format": "uuid",
           "type": "string"
+        },
+        "mullion": {
+          "description": "Largeur des montants d'une verrière, en mm (S15.14) ; absente : 50.",
+          "format": "double",
+          "minimum": 1.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "open_deg": {
+          "description": "Angle de l'ouvrant dessiné ouvert, en degrés ; absent : fermé (S15.8).",
+          "format": "double",
+          "maximum": 45.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "operation": {
+          "$ref": "#/$defs/RoofWindowOperation",
+          "description": "Façon de s'ouvrir (S15.8)."
         },
         "plane": {
           "description": "Pan percé : rang du côté de la toiture qui le porte.",
@@ -4955,6 +5653,69 @@
         "height"
       ],
       "type": "object"
+    },
+    "RoofWindowGrid": {
+      "additionalProperties": false,
+      "description": "Groupe de fenêtres de toit identiques et alignées (S15.9).",
+      "properties": {
+        "columns": {
+          "description": "Fenêtres côte à côte, le long de l'égout.",
+          "format": "uint32",
+          "maximum": 10,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "gap": {
+          "description": "Écart entre deux cadres, mesuré dans le plan du pan, en mm.",
+          "format": "double",
+          "maximum": 10000.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "rows": {
+          "description": "Fenêtres superposées, dans la pente.",
+          "format": "uint32",
+          "maximum": 10,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "columns",
+        "rows",
+        "gap"
+      ],
+      "type": "object"
+    },
+    "RoofWindowOperation": {
+      "description": "Ouverture d'une fenêtre de toit (S15.8).",
+      "oneOf": [
+        {
+          "const": "fixed",
+          "description": "Fixe : ne s'ouvre pas.",
+          "type": "string"
+        },
+        {
+          "const": "pivot",
+          "description": "À rotation : l'ouvrant tourne autour de son axe à mi-hauteur.",
+          "type": "string"
+        },
+        {
+          "const": "top_hung",
+          "description": "À projection : l'ouvrant tourne autour de son bord haut.",
+          "type": "string"
+        },
+        {
+          "const": "glazed_roof",
+          "description": "Verrière : un seul vitrage fixe, en travées séparées par des montants (S15.14).",
+          "type": "string"
+        },
+        {
+          "const": "balcony",
+          "description": "Fenêtre balcon : partie haute à projection, partie basse relevée en garde-corps (S15.14).",
+          "type": "string"
+        }
+      ]
     },
     "Room": {
       "additionalProperties": false,
@@ -6432,6 +7193,65 @@
       ],
       "type": "object"
     },
+    "TextureTransform": {
+      "additionalProperties": false,
+      "description": "Placement du motif de texture sur une face (S06.9/REQ-04, REQ-05). Les coordonnées de\ntexture sont en mm monde sur le plan de la face ; le motif est tourné de `rotation_deg`,\ndécalé de `offset_mm`, puis répété tous les `scale_mm` (absent : côté du motif du matériau).",
+      "properties": {
+        "offset_mm": {
+          "description": "Décalage du motif `[u, v]`, en mm.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "rotation_deg": {
+          "description": "Rotation du motif, en degrés (sens trigonométrique sur la face).",
+          "format": "double",
+          "type": "number"
+        },
+        "scale_mm": {
+          "description": "Côté du motif, en mm ; absent : celui du matériau.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Thermal": {
+      "additionalProperties": false,
+      "description": "Données thermiques du projet (S19.3).",
+      "properties": {
+        "heated_rooms": {
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "description": "Pièces dont l'état chauffé est donné, par identifiant ; les autres suivent leur usage\n(garage, cave, combles, véranda : non chauffés) ou, sans usage, leur niveau (cave,\nsous-sol, combles : non chauffés).",
+          "type": "object"
+        },
+        "materials": {
+          "additionalProperties": {
+            "$ref": "#/$defs/MaterialThermal"
+          },
+          "description": "Par identifiant de matériau (bibliothèque ou projet).",
+          "type": "object"
+        },
+        "openings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/OpeningThermal"
+          },
+          "description": "Par identifiant d'ouverture ou de fenêtre de toit.",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
     "TimberSection": {
       "additionalProperties": false,
       "description": "Section d'une pièce de bois, en mm : largeur (épaisseur vue de dessus) et hauteur.",
@@ -6735,6 +7555,20 @@
       ],
       "type": "object"
     },
+    "Ventilation": {
+      "additionalProperties": false,
+      "description": "Données de ventilation du projet (S19.2).",
+      "properties": {
+        "doors": {
+          "additionalProperties": {
+            "$ref": "#/$defs/AirTransfer"
+          },
+          "description": "Par identifiant de porte.",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
     "ViewAnnotations": {
       "additionalProperties": false,
       "description": "Annotations d'une vue (S07.3).",
@@ -6806,6 +7640,21 @@
       },
       "type": "object"
     },
+    "ViewNetwork": {
+      "description": "Réseau dessiné sur une vue posée (S08.7).",
+      "oneOf": [
+        {
+          "const": "electrical",
+          "description": "Cheminement électrique de principe : arrivée, tableau, appareils des circuits.",
+          "type": "string"
+        },
+        {
+          "const": "plumbing",
+          "description": "Conduites d'eau et d'évacuation.",
+          "type": "string"
+        }
+      ]
+    },
     "ViewPhase": {
       "description": "Phase montrée par une vue (E16) : état des lieux, démolition, projet, superposé.",
       "enum": [
@@ -6837,6 +7686,13 @@
           "description": "Identifiant stable (UUID v7).",
           "format": "uuid",
           "type": "string"
+        },
+        "networks": {
+          "description": "Réseaux dessinés par-dessus la vue (S08.7), le reste en gris ; vide : aucun.",
+          "items": {
+            "$ref": "#/$defs/ViewNetwork"
+          },
+          "type": "array"
         },
         "rect_mm": {
           "description": "Cadre `[x, y, largeur, hauteur]` en mm sur la feuille, coin bas gauche en `x, y`.",
@@ -7127,6 +7983,104 @@
         "name",
         "layers"
       ],
+      "type": "object"
+    },
+    "Weighting": {
+      "additionalProperties": false,
+      "description": "Pondération des surfaces d'un projet (S05.8).",
+      "properties": {
+        "lots": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "Coefficient de situation par lot (étage, orientation, vue), 1 par défaut.",
+          "type": "object"
+        },
+        "room_types": {
+          "additionalProperties": false,
+          "description": "Coefficient par usage de pièce (cave 0,5…), qui remplace la valeur fournie.",
+          "properties": {
+            "attic": {
+              "format": "double",
+              "type": "number"
+            },
+            "bathroom": {
+              "format": "double",
+              "type": "number"
+            },
+            "bedroom": {
+              "format": "double",
+              "type": "number"
+            },
+            "cellar": {
+              "format": "double",
+              "type": "number"
+            },
+            "dining": {
+              "format": "double",
+              "type": "number"
+            },
+            "dressing": {
+              "format": "double",
+              "type": "number"
+            },
+            "entrance": {
+              "format": "double",
+              "type": "number"
+            },
+            "garage": {
+              "format": "double",
+              "type": "number"
+            },
+            "hallway": {
+              "format": "double",
+              "type": "number"
+            },
+            "kitchen": {
+              "format": "double",
+              "type": "number"
+            },
+            "laundry": {
+              "format": "double",
+              "type": "number"
+            },
+            "living": {
+              "format": "double",
+              "type": "number"
+            },
+            "office": {
+              "format": "double",
+              "type": "number"
+            },
+            "other": {
+              "format": "double",
+              "type": "number"
+            },
+            "shower_room": {
+              "format": "double",
+              "type": "number"
+            },
+            "storage": {
+              "format": "double",
+              "type": "number"
+            },
+            "technical_room": {
+              "format": "double",
+              "type": "number"
+            },
+            "veranda": {
+              "format": "double",
+              "type": "number"
+            },
+            "wc": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "type": "object"
+        }
+      },
       "type": "object"
     },
     "WindowSetting": {
@@ -7530,9 +8484,17 @@
       "$ref": "#/$defs/SnapSettings",
       "description": "Réglages d'accrochage (S24.18) : modes actifs, pas de grille et d'angle."
     },
+    "thermal": {
+      "$ref": "#/$defs/Thermal",
+      "description": "Données thermiques (S19.3) : conductivités des matériaux, menuiseries, pièces chauffées."
+    },
     "variants": {
       "$ref": "#/$defs/Variants",
       "description": "Variantes d'aménagement (S13.3) : différences des autres variantes avec la principale ;\nle reste du projet est la variante courante."
+    },
+    "ventilation": {
+      "$ref": "#/$defs/Ventilation",
+      "description": "Données de ventilation (S19.2) : passages de transit d'air des portes."
     },
     "views": {
       "description": "Vues enregistrées (S06.6) : niveau, calques visibles, phase, échelle, style et cadrage,\nréappliqués à la demande ; elles dessinent toujours l'état courant du modèle (REQ-07).",
@@ -7547,6 +8509,10 @@
         "$ref": "#/$defs/WallType"
       },
       "type": "array"
+    },
+    "weighting": {
+      "$ref": "#/$defs/Weighting",
+      "description": "Pondération des surfaces (S05.8) : coefficients propres au projet par usage de pièce et\ncoefficients de situation par lot ; ce qui n'y est pas vient des valeurs indicatives\nfournies (`data/lots/weighting.json`)."
     }
   },
   "required": [

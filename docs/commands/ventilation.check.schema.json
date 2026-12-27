@@ -1,0 +1,214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Contrôle la ventilation du logement pièce par pièce : bouche d'extraction dans chaque pièce humide, entrée d'air dans chaque pièce principale, débits extraits selon le nombre de pièces principales et passage de transit d'air sous les portes intérieures.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "lot_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "lot_id": {
+        "description": "Lot contrôlé ; absent : chaque lot de type logement, ou les pièces hors lot s'il n'y en a pas.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "CheckInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "DwellingOutput": {
+        "properties": {
+          "lot_id": {
+            "description": "Lot du logement ; absent pour un projet sans lot de logement.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "main_rooms": {
+            "description": "Nombre de pièces principales.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "main_rooms"
+        ],
+        "type": "object"
+      },
+      "Finding": {
+        "description": "Écart d'une pièce.",
+        "properties": {
+          "found": {
+            "description": "Valeur trouvée : nombre de bouches ou d'entrées d'air, débit en m³/h ; absente quand une\nbouche n'a pas de débit.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "key": {
+            "description": "`extract_missing`, `air_inlet_missing`, `extract_rate`, `extract_rate_unknown`,\n`air_transfer_missing`.",
+            "type": "string"
+          },
+          "opening_id": {
+            "description": "Porte sans passage de transit.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "required": {
+            "description": "Valeur exigée (nombre minimal, débit en m³/h).",
+            "format": "double",
+            "type": "number"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "room_id",
+          "key",
+          "required"
+        ],
+        "type": "object"
+      },
+      "RoomAirflow": {
+        "description": "Bilan d'une pièce principale ou de service (S24.20/REQ-10).",
+        "properties": {
+          "ok": {
+            "description": "Aucun écart relevé dans la pièce.",
+            "type": "boolean"
+          },
+          "provided_m3h": {
+            "description": "Somme des débits des bouches posées, en m³/h ; absente quand une bouche n'a pas de débit.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "required_m3h": {
+            "description": "Débit à extraire en m³/h ; absent quand aucune règle n'en exige.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "rule_id": {
+            "description": "Règle du premier écart, sinon celle du débit, sinon celle du principe.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room_id",
+          "ok",
+          "rule_id"
+        ],
+        "type": "object"
+      },
+      "Warning": {
+        "description": "Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message_key": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message_key",
+          "params"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "dwellings": {
+        "description": "Logements contrôlés.",
+        "items": {
+          "$ref": "#/$defs/DwellingOutput"
+        },
+        "type": "array"
+      },
+      "findings": {
+        "items": {
+          "$ref": "#/$defs/Finding"
+        },
+        "type": "array"
+      },
+      "rooms": {
+        "description": "Pièces principales et de service, avec leur débit exigé et posé.",
+        "items": {
+          "$ref": "#/$defs/RoomAirflow"
+        },
+        "type": "array"
+      },
+      "rule_ids": {
+        "description": "Règles appliquées.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "warnings": {
+        "description": "`rule_unverified` (règle appliquée non vérifiée), `rule_missing_for_country` ; ce que le\ncontrôle n'a pas pu lire : `ventilation_usage_undefined` (pièces sans usage),\n`ventilation_no_main_room`, `ventilation_no_kitchen`, `ventilation_open_bedroom` (séjour sans\nchambre : ouvert sur une chambre, il compterait pour deux pièces),\n`ventilation_rooms_without_lot`, `ventilation_no_dwelling` (toutes les pièces sont dans des\nlots d'un autre type), `ventilation_room_open` (pièce ouverte, non contrôlée) et\n`thermal_room_unclosed` (contrôlée avec son dernier contour).",
+        "items": {
+          "$ref": "#/$defs/Warning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "rule_ids",
+      "findings",
+      "rooms",
+      "warnings",
+      "dwellings"
+    ],
+    "title": "CheckOutput",
+    "type": "object"
+  },
+  "title": "ventilation.check"
+}

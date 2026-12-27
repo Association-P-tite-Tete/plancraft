@@ -2,10 +2,10 @@
 //! (un dixième de pas avec Maj), Espace clique à cet endroit. Le repère passe par les mêmes
 //! évènements que la souris ([`Desktop::pointer`]) : accrochages, aperçus et outils ne font pas
 //! la différence. Avec une sélection et l'outil Sélection, les flèches gardent leur rôle : elles
-//! déplacent les éléments choisis.
+//! déplacent les éléments choisis, s'ils se déplacent.
 
 use crate::selection::Overlaid;
-use crate::{Desktop, Pointer, Tool, UiError};
+use crate::{palette, Desktop, Pointer, Tool, UiError};
 
 /// Demi-longueur du repère, en pixels.
 const CROSS_PX: f64 = 14.0;
@@ -13,6 +13,16 @@ const CROSS_PX: f64 = 14.0;
 const MARGIN_PX: f64 = 24.0;
 /// Préfixe d'une flèche tapée avec Maj.
 pub(crate) const FINE: &str = "Shift+";
+
+/// Raccourci à plusieurs touches ou touche de fonction libre (F9 et F10 règlent la grille et les
+/// angles).
+pub(crate) fn is_combo(key: &str) -> bool {
+    let bare = key.strip_prefix(FINE).unwrap_or(key);
+    key.starts_with("CmdOrCtrl+")
+        || bare
+            .strip_prefix('F')
+            .is_some_and(|n| n.parse::<u8>().is_ok_and(|n| n != 9 && n != 10))
+}
 
 impl Desktop {
     /// Touche du repère clavier ; faux si elle ne le concerne pas.
@@ -40,12 +50,14 @@ impl Desktop {
             }
             _ => return Ok(false),
         };
-        // Des éléments choisis : les flèches les déplacent (S14.4, S24.17).
-        if matches!(self.tool, Tool::Select)
-            && self.keyboard_cursor.is_none()
-            && !self.selected_ids().is_empty()
-        {
-            return Ok(false);
+        // Des éléments choisis : les flèches les déplacent (S14.4, S24.17). Une pièce ou une cote ne
+        // se déplace pas : le repère garde alors les flèches.
+        if matches!(self.tool, Tool::Select) && self.keyboard_cursor.is_none() {
+            let ids = self.selected_ids();
+            let moves = |p: &_| !plancraft_commands::edit_move::movable(p, &ids).is_empty();
+            if self.project_of_doc(moves).unwrap_or(false) {
+                return Ok(false);
+            }
         }
         let step = self
             .project_of_doc(|p| p.snap.grid_mm)
@@ -118,6 +130,56 @@ impl Desktop {
             Tool::Gesture(t) => !t.typed().is_empty(),
             Tool::Wall(t) => !t.typed().is_empty(),
             _ => self.drag.as_ref().is_some_and(|d| !d.typed().is_empty()),
+        }
+    }
+
+    /// Raccourci d'un outil (S14.9/REQ-04, S25.3) : celui que montre la palette dans le mode courant,
+    /// une lettre, une touche de fonction ou Ctrl (Cmd) avec une touche. Un geste commencé, une valeur tapée ou une touche qui a
+    /// déjà un sens pour l'outil ou la sélection le font taire.
+    pub(crate) fn tool_shortcut(&mut self, key: &str) -> Result<bool, UiError> {
+        let mut chars = key.chars();
+        let letter = chars.next().filter(|_| chars.next().is_none());
+        if letter.is_some_and(|c| !c.is_alphabetic() || self.key_taken(c))
+            || self.doc.is_none()
+            || !self.sheet_state().is_null()
+            || self.gesture_started()
+        {
+            return Ok(false);
+        }
+        let mode = self.mode();
+        let Some(id) = palette::by_shortcut(&self.registry, &self.keymap, mode, key) else {
+            return Ok(false);
+        };
+        self.set_tool(&id).map(|_| true)
+    }
+
+    /// Un point est posé, une valeur tapée ou un rectangle de sélection en cours.
+    fn gesture_started(&self) -> bool {
+        self.typing()
+            || self.marquee.is_some()
+            || match &self.tool {
+                Tool::Wall(t) => !t.points().is_empty(),
+                Tool::Gesture(t) => !t.points().is_empty(),
+                Tool::Annotate(t) => !t.points().is_empty() || t.asking().is_some(),
+                Tool::Link(t) => !t.is_empty(),
+                Tool::Select | Tool::Place(_) | Tool::Apply(_) => false,
+            }
+    }
+
+    /// La lettre a déjà un sens : F et G d'une porte ou d'une fenêtre (S24.4), R d'un objet ou
+    /// d'un sanitaire posé et de la sélection (S14.4, S24.9, S24.17).
+    fn key_taken(&self, c: char) -> bool {
+        match c.to_ascii_lowercase() {
+            'f' | 'g' => {
+                matches!(&self.tool, Tool::Gesture(t) if crate::openings::has_leaf(t.command))
+            }
+            'r' => match &self.tool {
+                Tool::Place(_) => true,
+                Tool::Gesture(t) => t.command == crate::plumb_ui::FIXTURE,
+                Tool::Select => !self.selected_ids().is_empty(),
+                _ => false,
+            },
+            _ => false,
         }
     }
 

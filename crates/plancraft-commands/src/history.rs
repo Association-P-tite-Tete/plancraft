@@ -237,24 +237,27 @@ impl History {
     }
 
     /// Fichiers de l'archive (REQ-08) : `history-base.json`, `history.jsonl`, et sous
-    /// `history/blobs/` les ressources citées par l'historique (champ `blob`) que le projet
-    /// ne référence plus.
+    /// `history/blobs/` les ressources citées par l'historique que le projet ne référence plus.
+    /// Les opérations sur le bordereau personnel de l'utilisateur n'y sont pas.
     pub fn to_files(
         &self,
         project: &Project,
         assets: &BTreeMap<String, Arc<Vec<u8>>>,
         env: &dyn Env,
     ) -> Result<BTreeMap<String, Vec<u8>>, CommandError> {
-        let ops = self.ops(env)?;
+        let mut ops = self.ops(env)?;
+        ops.retain(|op| !personal(op));
         let mut files = BTreeMap::new();
         for op in &ops {
             for input in [&op.input, &op.inverse.input] {
-                let Some(id) = input.get("blob").and_then(Value::as_str) else {
-                    continue;
-                };
-                if let (false, Some(bytes)) = (project.assets.contains_key(id), assets.get(id)) {
-                    files.insert(format!("{HISTORY_BLOBS_DIR}{id}"), bytes.to_vec());
-                }
+                cited(input, &mut |id| {
+                    if let (Some(bytes), false) = (assets.get(id), project.assets.contains_key(id))
+                    {
+                        files
+                            .entry(format!("{HISTORY_BLOBS_DIR}{id}"))
+                            .or_insert_with(|| bytes.to_vec());
+                    }
+                });
             }
         }
         files.insert(HISTORY_BASE_FILE.to_owned(), write_project(&self.base));
@@ -273,7 +276,9 @@ impl History {
             return Ok(Self::new(current.clone()));
         };
         let base = read_project(base).map_err(|e| format!("{HISTORY_BASE_FILE} : {e:?}"))?;
-        let ops = parse_jsonl(jsonl.unwrap_or_default())?;
+        let mut ops = parse_jsonl(jsonl.unwrap_or_default())?;
+        // Fichier d'avant ce tri : les annuler remplacerait le bordereau de qui ouvre le projet.
+        ops.retain(|op| !personal(op));
         let cursor = ops.iter().take_while(|o| !o.undone).count();
         if ops[cursor..].iter().any(|o| !o.undone) {
             return Err(format!(
@@ -289,6 +294,32 @@ impl History {
         h.ops = ops;
         h.cursor = cursor;
         Ok(h)
+    }
+}
+
+/// Vrai pour une opération sur le bordereau personnel de l'utilisateur : elle ne change pas le
+/// projet, et son entrée comme son inverse contiennent des prix que le fichier, qui se partage,
+/// ne doit pas emporter. Elle s'annule tant que le projet reste ouvert.
+fn personal(op: &Op) -> bool {
+    op.command.starts_with("pricebook.") && op.input["scope"] == "user"
+}
+
+/// Passe à `f` tous les textes et noms de champ de `v` qui peuvent être l'empreinte d'une
+/// ressource (SHA-256), où qu'ils soient : une commande la cite sous le nom qu'elle veut.
+fn cited(v: &Value, f: &mut impl FnMut(&str)) {
+    let mut check = |s: &str| {
+        if s.len() == 64 {
+            f(s);
+        }
+    };
+    match v {
+        Value::String(s) => check(s),
+        Value::Array(a) => a.iter().for_each(|v| cited(v, f)),
+        Value::Object(m) => {
+            m.keys().for_each(|k| check(k));
+            m.values().for_each(|v| cited(v, f));
+        }
+        _ => {}
     }
 }
 
@@ -770,9 +801,15 @@ impl Session<Workspace> for HistoryEndGroup {
 }
 
 pub(crate) fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
-    reg.register_meta::<HistoryUndo>(Kind::Session, undo)?;
-    reg.register_meta::<HistoryRedo>(Kind::Session, redo)?;
-    reg.register_meta::<HistoryReplay>(Kind::Session, replay)?;
+    reg.register_meta::<HistoryUndo>(Kind::Session, |reg, input, ws| {
+        ws.as_undo(|ws| undo(reg, input, ws))
+    })?;
+    reg.register_meta::<HistoryRedo>(Kind::Session, |reg, input, ws| {
+        ws.as_replay(|ws| redo(reg, input, ws))
+    })?;
+    reg.register_meta::<HistoryReplay>(Kind::Session, |reg, input, ws| {
+        ws.as_replay(|ws| replay(reg, input, ws))
+    })?;
     reg.register_query(HistoryList)?;
     reg.register_session(HistoryBeginGroup)?;
     reg.register_session(HistoryEndGroup)?;

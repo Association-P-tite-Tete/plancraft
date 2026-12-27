@@ -300,6 +300,108 @@ fn appli_cote_lineaire_accrochee() {
     assert_eq!(out["manual"]["dimensions"][0]["value"], 5000.0, "{out}");
 }
 
+/// Une cote posée se choisit, se règle et se supprime seule ; un outil qui la touche vise
+/// toujours le mur mesuré, et une cote automatique renvoie toujours à lui.
+#[test]
+fn appli_cote_posee_se_choisit() {
+    let _g = gpu();
+    let dir = Dir::new("cote-choisie");
+    let (mut d, doc, level) = app(&dir);
+    let w = d
+        .execute(
+            "wall.create",
+            json!({ "doc": doc, "level_id": level, "points": [[0.0, 0.0], [4000.0, 0.0]] }),
+        )
+        .unwrap()["wall_ids"][0]
+        .clone();
+    let anchors = json!([{ "object_id": w, "ref": "start" }, { "object_id": w, "ref": "end" }]);
+    let cote = d
+        .execute(
+            "dimension.create",
+            json!({ "doc": doc, "view_id": "plan", "kind": "linear", "anchors": anchors }),
+        )
+        .unwrap()["dimension_id"]
+        .clone();
+    let mark = d
+        .execute(
+            "level_mark.create",
+            json!({ "doc": doc, "view_id": "plan", "point": [6000.0, 3000.0] }),
+        )
+        .unwrap();
+    let mark = mark["mark_id"].clone();
+    d.execute("view.fit", json!({ "doc": doc })).ok();
+    draw(&mut d);
+    let line = d
+        .execute("dimension.list", json!({ "doc": doc, "view_id": "plan" }))
+        .unwrap()["manual"]["dimensions"][0]["line"]
+        .clone();
+    let line: [[f64; 2]; 2] = serde_json::from_value(line).unwrap();
+    let on_line = [line[0][0] + 700.0, line[0][1]];
+
+    click(&mut d, on_line);
+    let s = d.execute("selection.get", json!({ "doc": doc })).unwrap();
+    assert_eq!(s["object_ids"], json!([cote]), "{s}");
+    assert_eq!(s["selection"][0]["category"], "dimension");
+    // Propriétés : valeur mesurée, réglages de `dimension.update`.
+    let form = d.inspector().unwrap().unwrap();
+    assert_eq!(form.command, "dimension.update");
+    let names: Vec<&str> = form.fields.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(names, ["offset_mm", "orientation", "override_text"]);
+    let o = json!({ "doc": doc, "object_id": cote });
+    let o = d.execute("object.get", o).unwrap();
+    assert_eq!(o["object"]["computed"]["value"], 4000.0, "{o}");
+    d.set_property("override_text", json!("4 m env.")).unwrap();
+    // Champ vidé : la valeur mesurée revient.
+    d.set_property("override_text", json!("")).unwrap();
+    let get = json!({ "doc": doc, "object_id": cote });
+    let o = d.execute("object.get", get).unwrap();
+    assert!(o["object"]["properties"]["override_text"].is_null(), "{o}");
+    d.set_property("override_text", json!("4 m env.")).unwrap();
+
+    // Autour de la cote, rien n'est tracé : le mur garde ses clics, le vide reste vide.
+    draw(&mut d);
+    let diagonal = [2000.0, line[0][1] / 2.0];
+    for (at, want) in [([2000.0, 0.0], json!([w])), (diagonal, json!([]))] {
+        click(&mut d, at);
+        let s = d.execute("selection.get", json!({ "doc": doc })).unwrap();
+        assert_eq!(s["object_ids"], want, "{at:?}");
+    }
+
+    // Un outil qui touche la cote vise le mur qu'elle mesure.
+    draw(&mut d);
+    d.set_tool("wall-offset").unwrap();
+    click(&mut d, on_line);
+    let s = d.execute("selection.get", json!({ "doc": doc })).unwrap();
+    assert_eq!(s["object_ids"], json!([w]), "{s}");
+    d.set_tool("select").unwrap();
+
+    // Ensemble : cote, mur et repère partent d'un coup et reviennent d'un coup.
+    d.execute(
+        "selection.set",
+        json!({ "doc": doc, "object_ids": [cote, w, mark] }),
+    )
+    .unwrap();
+    d.key("Delete").unwrap();
+    let list = json!({ "doc": doc, "view_id": "plan" });
+    let out = d.execute("dimension.list", list.clone()).unwrap();
+    assert_eq!(out["manual"]["dimensions"], json!([]), "{out}");
+    // Une seule annulation rend le tout.
+    d.execute("history.undo", json!({ "doc": doc })).unwrap();
+    let all = json!({ "doc": doc, "object_ids": [cote, w, mark] });
+    d.execute("selection.set", all).unwrap();
+    let out = d.execute("dimension.list", list).unwrap();
+    assert_eq!(out["manual"]["dimensions"][0]["id"], cote, "{out}");
+
+    // Suppr sur la cote seule : le mur reste.
+    draw(&mut d);
+    click(&mut d, on_line);
+    d.key("Delete").unwrap();
+    let walls = d
+        .execute("project.describe", json!({ "doc": doc, "detail": "full" }))
+        .unwrap();
+    assert!(walls["objects"].to_string().contains(w.as_str().unwrap()));
+}
+
 /// REQ-09, REQ-14 dans l'application : outil Texte, clic, champ en place, Entrée.
 #[test]
 fn appli_texte_en_place() {
@@ -470,8 +572,151 @@ fn req12_double_clic() {
     assert!(d.inline_text().is_none());
     assert_eq!(d.history_len(), before + 1, "abandon");
 
-    let px = d.to_screen([1000.0, 5000.0]).unwrap();
-    assert!(!d.double_click(px).unwrap(), "vide");
+    let empty = d.to_screen([1000.0, 5000.0]).unwrap();
+    assert!(!d.double_click(empty).unwrap(), "vide");
+
+    // Cotes et textes masqués (S24.21/REQ-05) : rien à éditer.
+    d.execute(
+        "view.visibility.set",
+        json!({ "doc": doc, "view_id": "plan", "trades": ["structure"] }),
+    )
+    .unwrap();
+    let line = d.to_screen([3000.0, 1500.0]).unwrap();
+    for hidden in [px, line] {
+        assert!(!d.double_click(hidden).unwrap(), "masqué");
+        assert!(d.inline_text().is_none());
+    }
+}
+
+/// S24.21/REQ-05 : une cote ne s'accroche plus à un mur masqué.
+#[test]
+fn s24_21_pas_d_accroche_sur_un_mur_masque() {
+    let _g = gpu();
+    let dir = Dir::new("accroche-masquee");
+    let (mut d, doc, level) = app(&dir);
+    d.execute(
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "points": [[0.0, 0.0], [4000.0, 0.0]] }),
+    )
+    .unwrap();
+    draw(&mut d);
+    d.set_tool("dimension").unwrap();
+    // Clics à 30 mm des bouts : ramenés aux bouts du mur s'il est montré, laissés là sinon.
+    for (trades, value) in [
+        (json!(["dimensions"]), 3940.0),
+        (json!(["structure"]), 4000.0),
+    ] {
+        d.execute(
+            "view.visibility.set",
+            json!({ "doc": doc, "view_id": "plan", "trades": trades }),
+        )
+        .unwrap();
+        draw(&mut d);
+        for at in [[30.0, 0.0], [3970.0, 0.0], [2000.0, 1500.0]] {
+            click(&mut d, at);
+        }
+        let out = d
+            .execute("dimension.list", json!({ "doc": doc, "view_id": "plan" }))
+            .unwrap();
+        let last = out["manual"]["dimensions"].as_array().unwrap().last();
+        let v = last.unwrap()["value"].as_f64().unwrap();
+        assert!((v - value).abs() < 15.0, "{v} au lieu de {value}");
+    }
+}
+
+/// Métiers montrés dans le plan.
+fn shown(d: &Desktop) -> Vec<String> {
+    let v = d.views_state();
+    let on = v["trades"].as_array().unwrap().iter();
+    on.filter(|t| t["visible"] == true)
+        .map(|t| t["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// S24.21/REQ-06 : murs masqués, puis Mur ou Cloison choisi (rail ou `tool.set`) : les murs
+/// reparaissent et le premier clic s'y accroche.
+#[test]
+fn s24_21_premier_clic_accroche_au_metier_remontre() {
+    let _g = gpu();
+    let dir = Dir::new("remontre");
+    let (mut d, doc, level) = app(&dir);
+    d.execute(
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "points": [[0.0, 0.0], [4000.0, 0.0]] }),
+    )
+    .unwrap();
+    draw(&mut d);
+    for name in ["wall", "partition"] {
+        for by_command in [false, true] {
+            d.set_tool("select").unwrap();
+            d.execute(
+                "view.visibility.set",
+                json!({ "doc": doc, "view_id": "plan", "trades": ["rooms"] }),
+            )
+            .unwrap();
+            if by_command {
+                d.ui_call("tool.set", json!({ "tool": name })).unwrap();
+                d.sync_tool();
+            } else {
+                d.set_tool(name).unwrap();
+            }
+            assert_eq!(shown(&d), ["structure", "rooms"], "{name} {by_command}");
+            click(&mut d, [40.0, 30.0]);
+            let plancraft_desktop::Tool::Wall(t) = d.tool() else {
+                panic!("outil {name}");
+            };
+            assert_eq!(t.points(), [[0.0, 0.0]], "{name} {by_command}");
+        }
+    }
+}
+
+/// S24.21/REQ-06 : métier masqué alors que son outil est en main : ce qui se pose se voit.
+#[test]
+fn s24_21_metier_remontre_a_la_pose() {
+    let _g = gpu();
+    let dir = Dir::new("pose");
+    let (mut d, doc, _) = app(&dir);
+    let hide = |d: &mut Desktop| {
+        d.execute(
+            "view.visibility.set",
+            json!({ "doc": doc, "view_id": "plan", "trades": ["rooms"] }),
+        )
+        .unwrap();
+        draw(d);
+        assert_eq!(shown(d), ["rooms"]);
+    };
+    d.set_tool("wall").unwrap();
+    hide(&mut d);
+    click(&mut d, [0.0, 0.0]);
+    assert_eq!(shown(&d), ["rooms"], "rien n'est encore posé");
+    click(&mut d, [4000.0, 0.0]);
+    d.key("Enter").unwrap();
+    assert_eq!(shown(&d), ["structure", "rooms"]);
+    // Et le mur posé sert d'accroche au suivant.
+    click(&mut d, [40.0, 30.0]);
+    let plancraft_desktop::Tool::Wall(t) = d.tool() else {
+        panic!("outil Mur");
+    };
+    let [x, y] = t.points()[0];
+    assert!(x.abs() < 0.01 && y.abs() < 0.01, "[{x}, {y}]");
+
+    d.set_tool("dimension").unwrap();
+    hide(&mut d);
+    for at in [[0.0, 500.0], [2000.0, 500.0], [1000.0, 1500.0]] {
+        click(&mut d, at);
+    }
+    assert_eq!(shown(&d), ["rooms", "dimensions"]);
+
+    d.set_tool("place:sofa-3").unwrap();
+    hide(&mut d);
+    click(&mut d, [2000.0, 2000.0]);
+    assert_eq!(shown(&d), ["rooms", "kitchen_bath"]);
+    let v = d.execute("selection.get", json!({ "doc": doc })).unwrap();
+    assert_eq!(
+        v["object_ids"].as_array().unwrap().len(),
+        1,
+        "objet posé choisi"
+    );
 }
 
 /// REQ-13 : outil Texte dans l'onglet d'une coupe : `annotation.text` avec la coupe, au point du

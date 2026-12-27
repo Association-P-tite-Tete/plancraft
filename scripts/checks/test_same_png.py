@@ -2,6 +2,7 @@
 import pathlib
 import struct
 import sys
+import tempfile
 import unittest
 import zlib
 
@@ -51,6 +52,22 @@ class SamePng(unittest.TestCase):
 
     def test_taille_differente(self):
         self.assertFalse(same_png.same(png(BASE, 4, 3), png(BASE, 3, 4)))
+
+    def test_images_distinctes_d_un_dossier(self):
+        changed = list(BASE)
+        changed[5] = (20, 20, 20)
+        with tempfile.TemporaryDirectory() as d:
+            folder = pathlib.Path(d)
+            (folder / "murs.png").write_bytes(png(BASE, 4, 3))
+            (folder / "cotes.png").write_bytes(png(changed, 4, 3))
+            self.assertEqual(same_png.main(["", "--distinct", d]), 0)
+            (folder / "pieces.png").write_bytes(png(BASE, 4, 3, filt=1))
+            self.assertEqual(same_png.duplicates(d), [("murs.png", "pieces.png")])
+            self.assertEqual(same_png.main(["", "--distinct", d]), 1)
+
+    def test_dossier_sans_image(self):
+        with tempfile.TemporaryDirectory() as d, self.assertRaises(SystemExit):
+            same_png.duplicates(d)
 
 
 if __name__ == "__main__":

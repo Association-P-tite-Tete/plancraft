@@ -17,6 +17,8 @@ pub const CATEGORY: &str = "schedule";
 pub const MARK_CATEGORY: &str = "text";
 /// Hauteur des repères en plan, en mm papier.
 pub const MARK_MM: f64 = 2.0;
+/// Écart le plus grand entre un repère et sa place habituelle, en mm.
+const MARK_REACH: f64 = 700.0;
 /// Hauteur d'une ligne du tableau, en hauteurs de texte.
 const ROW: f64 = 2.2;
 /// Marge horizontale d'une cellule, en hauteurs de texte.
@@ -179,8 +181,14 @@ pub fn sheet_items(p: &Project, sheet: &Sheet) -> Vec<Item> {
 }
 
 /// Repères des objets numérotés en plan (REQ-06), à l'échelle `1:scale` ; aucun quand le
-/// calque Textes est masqué dans la vue.
-pub fn plan_items(p: &Project, scale: u32, hidden_layers: &[ProjectId]) -> Vec<Item> {
+/// calque Textes est masqué dans la vue. Un repère s'écarte un peu de son objet pour ne pas
+/// croiser les éléments `drawn` déjà dessinés.
+pub fn plan_items(
+    p: &Project,
+    scale: u32,
+    hidden_layers: &[ProjectId],
+    drawn: &[Item],
+) -> Vec<Item> {
     if p.default_layer(LayerCategory::Text)
         .is_some_and(|l| hidden_layers.contains(&l.id))
     {
@@ -189,6 +197,8 @@ pub fn plan_items(p: &Project, scale: u32, hidden_layers: &[ProjectId]) -> Vec<I
     let h = MARK_MM * f64::from(scale.max(1));
     let mut out = Vec::new();
     for (level, object, at, mark) in plancraft_commands::schedule::plan_marks(p) {
+        let half = [crate::text::width(&mark, h) / 2.0 + 0.3 * h, 0.8 * h];
+        let at = crate::room_label::clear_near(at, half, MARK_REACH, level, drawn);
         push_text(
             &mut out,
             (level, object),

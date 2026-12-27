@@ -236,6 +236,58 @@
   "v65": [
    "site.location",
    "site.sun"
+  ],
+  "v66": [
+   "levels[].roof_attachments"
+  ],
+  "v67": [
+   "levels[].railings"
+  ],
+  "v68": [
+   "sheets[].viewports[].networks"
+  ],
+  "v69": [
+   "weighting"
+  ],
+  "v70": [
+   "defects[].wall",
+   "defects[].wall_gap"
+  ],
+  "v71": [
+   "finishes.textures"
+  ],
+  "v72": [],
+  "v73": [
+   "levels[].hvac"
+  ],
+  "v74": [
+   "levels[].roofs[].dormers[].opening_id",
+   "levels[].roofs[].dormers[].placement"
+  ],
+  "v75": [
+   "thermal"
+  ],
+  "v76": [
+   "levels[].roofs[].windows[].open_deg",
+   "levels[].roofs[].windows[].operation"
+  ],
+  "v77": [
+   "ventilation"
+  ],
+  "v78": [
+   "levels[].roofs[].windows[].grid"
+  ],
+  "v79": [
+   "levels[].roofs[].dormers[].front_overhang",
+   "levels[].roofs[].dormers[].pediment",
+   "levels[].roofs[].dormers[].rise"
+  ],
+  "v80": [
+   "levels[].roofs[].dormers[].recess",
+   "levels[].roofs[].windows[].mullion"
+  ],
+  "v81": [
+   "elevations[].room_id"
   ]
  },
  "exempt": {

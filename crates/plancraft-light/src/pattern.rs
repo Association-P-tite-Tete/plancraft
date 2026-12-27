@@ -28,8 +28,11 @@ pub enum Pattern {
     Brick,
     /// Moellons de pierre.
     Stone,
-    /// Rangs de tuiles, le long de la pente.
+    /// Rangs de tuiles galbées, le long de la pente.
     RoofTiles,
+    /// Petites pièces plates à recouvrement, joints décalés : tuiles plates ou ardoises, de
+    /// largeur et de pureau donnés.
+    Shingles { width: f32, height: f32 },
     /// Moquette ou tissu.
     Fabric,
 }
@@ -165,6 +168,22 @@ impl Pattern {
                     0.022 * (1.0 - fy) + 0.006 * side,
                 )
             }
+            Pattern::Shingles { width, height } => {
+                let row = (v / height).floor();
+                let x = u / width + 0.5 * (row as i32 & 1) as f32;
+                let col = x.floor();
+                let (fx, fy) = (x - col, v / height - row);
+                let t = hash(col as i32, row as i32, 12);
+                let n = fbm(u * 30.0, v * 30.0, 4);
+                let side = step(0.001, 0.004, fx.min(1.0 - fx) * width);
+                // Le bas de chaque pièce fait une ombre fine sur le rang du dessous.
+                let low = step(0.0, 0.010, (1.0 - fy) * height);
+                let tone = (0.80 + 0.36 * t) * (0.80 + 0.40 * n);
+                (
+                    V3::splat(tone * (0.45 + 0.55 * side * low)),
+                    0.008 * (1.0 - fy) + 0.002 * side,
+                )
+            }
             Pattern::Fabric => {
                 let n = noise(u * 420.0, v * 420.0);
                 let m = fbm(u * 5.0, v * 5.0, 3);
@@ -183,7 +202,7 @@ fn wood(g: f32) -> V3 {
 mod tests {
     use super::*;
 
-    const ALL: [Pattern; 11] = [
+    const ALL: [Pattern; 12] = [
         Pattern::Lawn,
         Pattern::Plaster,
         Pattern::Roughcast,
@@ -197,6 +216,10 @@ mod tests {
         Pattern::Brick,
         Pattern::Stone,
         Pattern::RoofTiles,
+        Pattern::Shingles {
+            width: 0.165,
+            height: 0.11,
+        },
         Pattern::Fabric,
     ];
 

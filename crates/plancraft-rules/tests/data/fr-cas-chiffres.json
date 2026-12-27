@@ -24,6 +24,10 @@
     {"rule": "fr.decence.main_room", "name": "pièce de 9 m² sous 2,20 m", "rooms": [{"area": 9.0, "height": 2200}], "expected": true},
     {"rule": "fr.decence.main_room", "name": "7 m² sous 3 m : 21 m³ suffisent", "rooms": [{"area": 7.0, "height": 3000}], "expected": true},
     {"rule": "fr.decence.main_room", "name": "trois pièces de 7 m² sous 2,20 m : non décent", "rooms": [{"area": 7.0, "height": 2200}, {"area": 7.0, "height": 2200}, {"area": 7.0, "height": 2200}], "expected": false},
-    {"rule": "fr.decence.main_room", "name": "au seuil du volume : 8 m² sous 2,50 m = 20 m³", "rooms": [{"area": 8.0, "height": 2500}], "expected": true}
+    {"rule": "fr.decence.main_room", "name": "au seuil du volume : 8 m² sous 2,50 m = 20 m³", "rooms": [{"area": 8.0, "height": 2500}], "expected": true},
+    {"rule": "fr.decence.main_room", "name": "au seuil du volume : 10 m² sous 2,00 m = 20 m³", "rooms": [{"area": 10.0, "height": 2000}], "expected": true},
+    {"rule": "fr.decence.main_room", "name": "9 m² sous 2,10 m : 18,90 m³, non décent", "rooms": [{"area": 9.0, "height": 2100}], "expected": false},
+    {"rule": "fr.decence.main_room", "name": "8 m² sous 2,40 m : 19,20 m³, non décent", "rooms": [{"area": 8.0, "height": 2400}], "expected": false},
+    {"rule": "fr.decence.main_room", "name": "surface dans une pièce, hauteur dans une autre : non décent", "rooms": [{"area": 9.0, "height": 2100}, {"area": 7.0, "height": 2500}], "expected": false}
   ]
 }

@@ -34,6 +34,11 @@ pub struct Phases {
     /// Phase montrée par la vue plan (`existing`, `demolition`, `project`, `overlay`) ; absente :
     /// tous les objets, sans code de phase.
     pub view_phase: Option<&'static str>,
+    /// Phase active de la saisie (S24.19/REQ-04) : `existing` ou `new`.
+    pub active_phase: &'static str,
+    /// Bandeau de la barre d'état (clé) pendant la saisie de l'existant (S24.19/REQ-05).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub banner: Option<&'static str>,
 }
 
 fn snake<T: Serialize>(v: &T) -> String {
@@ -95,9 +100,12 @@ pub fn legend(p: &Project, view: Option<ViewPhase>) -> Phases {
         })
         .collect();
     let shown = legend.iter().any(|l| l.state != "kept" && l.count > 0);
+    let existing = p.info.active_phase.unwrap_or_default() == CreatedPhase::Existing;
     Phases {
         states: legend,
         shown,
         view_phase: view.map(view_name),
+        active_phase: if existing { "existing" } else { "new" },
+        banner: existing.then_some("renovation-banner-existing"),
     }
 }

@@ -368,8 +368,8 @@
       },
       "IFCWINDOW": {
         "meshed": 0,
-        "read": 6,
-        "rebuilt": 6,
+        "read": 7,
+        "rebuilt": 7,
         "skipped": 0
       }
     },
@@ -395,7 +395,7 @@
       {
         "elevation": 2700.0,
         "meshes": 0,
-        "openings": 6,
+        "openings": 7,
         "slabs": 1,
         "spaces": 3,
         "walls": 6
@@ -547,7 +547,7 @@
   },
   "reference/maison-r1-cave.plancraft": {
     "levels": 3,
-    "openings": 12,
+    "openings": 13,
     "room_area_m2": 143.63,
     "rooms": 6,
     "walls": 15

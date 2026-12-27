@@ -139,12 +139,13 @@ fn req05_sans_profil_avertissement() {
     let out = t.run("rules.check", json!({}));
     assert_eq!(
         out["warnings"],
-        json!([{"code": "profile_missing"}]),
+        json!([{"code": "profile_missing"}, {"code": "nothing_evaluated"}]),
         "{out}"
     );
     t.run("project.regulatory.set", json!({"profile": "renovation"}));
     let out = t.run("rules.check", json!({}));
-    assert_eq!(out["warnings"], json!([]));
+    // Projet vide : rien à comparer aux règles, sans autre avertissement (#570).
+    assert_eq!(out["warnings"], json!([{"code": "nothing_evaluated"}]));
     // Message traduit de l'avertissement.
     let fr =
         plancraft_commands::i18n::translate("fr", "warning-profile-missing", &Default::default());

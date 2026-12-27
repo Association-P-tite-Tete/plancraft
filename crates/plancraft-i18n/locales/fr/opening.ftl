@@ -24,3 +24,9 @@ opening-handle-swing = Inverser le sens d'ouverture
 opening-handle-hinge = Inverser la main
 opening-hint-keys = Cliquez sur un mur, ou tapez une distance puis Entrée · F sens · G main
 opening-hint-place = Cliquez sur un mur, ou tapez une distance depuis l'extrémité la plus proche puis Entrée.
+
+# Caractéristiques thermiques (S19.3)
+opening-set-thermal-summary = Enregistre le coefficient Uw et le facteur solaire Sw de fenêtres ou de portes-fenêtres.
+
+# Passage de transit d'air (S19.2)
+opening-set-air-transfer-summary = Enregistre le passage de transit d'air de portes intérieures : détalonnage en mm ou grille de transfert.

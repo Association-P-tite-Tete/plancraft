@@ -112,11 +112,12 @@ pub struct Mesh {
     pub triangles: Vec<[u32; 3]>,
     /// Normales lissées par sommet ; vide : faces planes.
     pub normals: Vec<V3>,
-    /// Coordonnées de texture par sommet ; vide : aucune.
+    /// Coordonnées de texture par sommet, `v` vers le bas de l'image ; en mètres et `v` vers le
+    /// haut pour une matière à motif calculé. Vide : aucune, le motif suit le plan de la face.
     pub uvs: Vec<[f32; 2]>,
     /// Visible du seul côté de sa normale.
     pub one_sided: bool,
-    /// Abat-jour : laisse passer la lumière de la lampe qu'il entoure.
+    /// Ne fait pas d'ombre : abat-jour qui laisse passer la lumière de sa lampe, plafond couvert.
     pub shade: bool,
 }
 
@@ -210,6 +211,9 @@ const SPOTS: usize = 4096;
 /// Repère d'une face : coordonnées du point et axes, le premier horizontal, le second vers le haut
 /// de la pente. Au sol : les axes du plan.
 fn plane(s: &Surface) -> (f32, f32, V3, V3) {
+    if let (Some([u, v]), Some([x, y])) = (s.uv, s.axes) {
+        return (u, v, x, y);
+    }
     let n = s.ng;
     let (x, y) = if n.z.abs() > 0.995 {
         (v3(1.0, 0.0, 0.0), v3(0.0, 1.0, 0.0))
@@ -246,6 +250,8 @@ pub(crate) struct Surface {
     pub n: V3,
     pub material: usize,
     pub uv: Option<[f32; 2]>,
+    /// Directions de `u` et de `v` sur la face, pour un motif calculé placé par `uv`.
+    pub axes: Option<[V3; 2]>,
 }
 
 /// Part réfléchie par un vitrage ou une surface non métallique (approximation de Schlick).
@@ -402,6 +408,28 @@ impl Scene {
         ])
     }
 
+    /// Directions de `u` et de `v` dans le plan du triangle ; aucune si ses coordonnées sont
+    /// confondues.
+    fn axes(mesh: &Mesh, t: [u32; 3]) -> Option<[V3; 2]> {
+        if mesh.uvs.is_empty() {
+            return None;
+        }
+        let [a, b, c] = t.map(|i| mesh.positions[i as usize]);
+        let [p, q, r] = t.map(|i| mesh.uvs[i as usize]);
+        let (e, f) = (b - a, c - a);
+        let (du1, dv1) = (q[0] - p[0], q[1] - p[1]);
+        let (du2, dv2) = (r[0] - p[0], r[1] - p[1]);
+        let det = du1 * dv2 - du2 * dv1;
+        if det.abs() < 1e-12 {
+            return None;
+        }
+        let k = 1.0 / det;
+        Some([
+            ((e * dv2 - f * dv1) * k).unit(),
+            ((f * du1 - e * du2) * k).unit(),
+        ])
+    }
+
     /// Le rayon traverse-t-il ce triangle (dos d'une face à un côté, trou d'une texture) ?
     fn skipped(&self, h: &Hit, d: V3) -> bool {
         let (mesh, t) = self.triangle(h.tri);
@@ -465,6 +493,9 @@ impl Scene {
             n,
             material: mesh.material,
             uv: Self::uv(mesh, t, &h),
+            axes: (!self.materials[mesh.material].pattern.flat())
+                .then(|| Self::axes(mesh, t))
+                .flatten(),
         })
     }
 
@@ -633,4 +664,29 @@ fn rectangle(mesh: &Mesh, (n, ids): &(V3, Vec<u32>)) -> Option<Portal> {
         n: *n,
         area: w * h,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Un motif tourné d'un quart de tour garde un relief dans le bon sens.
+    #[test]
+    fn motif_axes_follow_the_coordinates() {
+        let mesh = Mesh {
+            positions: vec![v3(0.0, 0.0, 0.0), v3(2.0, 0.0, 0.0), v3(2.0, 0.0, 3.0)],
+            triangles: vec![[0, 1, 2]],
+            // `u` monte, `v` va vers les x négatifs.
+            uvs: vec![[0.0, 0.0], [0.0, -2.0], [3.0, -2.0]],
+            ..Mesh::default()
+        };
+        let [x, y] = Scene::axes(&mesh, [0, 1, 2]).unwrap();
+        assert!((x - v3(0.0, 0.0, 1.0)).length() < 1e-5);
+        assert!((y - v3(-1.0, 0.0, 0.0)).length() < 1e-5);
+        let flat = Mesh {
+            uvs: vec![[1.0, 1.0]; 3],
+            ..mesh
+        };
+        assert!(Scene::axes(&flat, [0, 1, 2]).is_none());
+    }
 }

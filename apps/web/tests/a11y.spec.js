@@ -108,6 +108,68 @@ for (const theme of ["light", "dark"]) {
   });
 }
 
+// S24.13 : la petite pièce laisse le panneau Conformité presque vide ; un escalier trop court le
+// remplit, et une règle dépliée montre son explication.
+for (const theme of ["light", "dark"]) {
+  test(`REQ-03, REQ-05 : panneau Conformité avec des points et une règle dépliée, thème ${theme}`, async ({ page }) => {
+    await start(page);
+    await room(page);
+    await ui(page, "theme.set", { theme });
+    const from_level_id = await page.evaluate(() => window.plancraft.backend.raw("ui_state").levels.active);
+    const up = await ui(page, "level.create", { name: "R+1", kind: "storey", storey_height: 2700, floor_thickness: 220 });
+    await ui(page, "stair.create", {
+      from_level_id, to_level_id: up.level_id, shape: "straight", origin: [1000, 1500], direction_deg: 0, width: 900, going: 200,
+    });
+    await ui(page, "ui.layout.set", { slots: { left: [], right: ["checks"], bottom: [] } });
+    await page.locator("[data-finding-explain]").first().click();
+    await expect(page.locator("[data-rule-explain]").first()).toBeVisible();
+    // Règles non évaluées dépliées (#570).
+    for (const summary of await page.locator("[data-rules-list] summary").all()) await summary.click();
+    await page.locator("[data-rules-list=not-evaluated] [data-rule-explain-toggle]").first().click();
+    expect(await page.locator("[data-panel-id=checks]").innerText()).not.toMatch(RAW_KEY);
+    expect(await violations(page)).toEqual([]);
+  });
+}
+
+/** Deux logements : la petite pièce (séjour) et une pièce de moins de 9 m², chacun son lot. */
+async function twoLots(page) {
+  await room(page);
+  const level_id = await page.evaluate(() => window.plancraft.backend.raw("ui_state").levels.active);
+  await ui(page, "wall.create", { level_id, points: [[7000, 0], [9400, 0], [9400, 2800], [7000, 2800]], closed: true, thickness: 200 });
+  const { rooms } = await read(page, "room.list");
+  await ui(page, "room.update", { room_id: rooms[0].room_id, usage: "living" });
+  for (const [i, r] of rooms.entries()) {
+    const lot = await ui(page, "lot.create", { number: String(i + 1), kind: "dwelling" });
+    await ui(page, "lot.assign_rooms", { lot_id: lot.lot_id, room_ids: [r.room_id] });
+  }
+}
+
+/** Clés de traduction restées telles quelles dans un panneau. */
+const RAW_KEY = /\b(panel|shares|lot|room|decency|checks|warning)-[a-z]+/;
+
+// S05.8 : onglet Tantièmes rempli par le vrai cœur, coefficient changé au clavier.
+for (const theme of ["light", "dark"]) {
+  test(`S05.8 : onglet Tantièmes, thème ${theme}`, async ({ page }) => {
+    await start(page);
+    await twoLots(page);
+    await ui(page, "mode.set", { mode: "advanced" });
+    await ui(page, "theme.set", { theme });
+    await ui(page, "ui.layout.set", { slots: { left: [], right: ["rooms"], bottom: [] } });
+    await page.locator("[data-rooms-tab=shares]").click();
+    await expect(page.locator("[data-shares-lot]")).toHaveCount(2);
+    const shares = () => page.locator("[data-shares-value]").allTextContents();
+    const before = (await shares()).map(Number);
+    expect(before[0] + before[1]).toBe(1000);
+    await page.locator("[data-shares-situation]").first().fill("2");
+    await page.keyboard.press("Tab");
+    await expect.poll(async () => Number((await shares())[0])).toBeGreaterThan(before[0]);
+    const after = (await shares()).map(Number);
+    expect(after[0] + after[1]).toBe(1000);
+    expect(await page.locator("[data-panel-id=rooms]").innerText()).not.toMatch(RAW_KEY);
+    expect(await violations(page)).toEqual([]);
+  });
+}
+
 for (const theme of ["light", "dark"]) {
   test(`REQ-03, REQ-05 : écran d'accueil et assistant de nouveau projet, thème ${theme}`, async ({ page }) => {
     await open(page);
@@ -119,6 +181,25 @@ for (const theme of ["light", "dark"]) {
     await expect(page.locator("[data-newproject]")).toBeVisible();
     for (const v of await violations(page)) found.push(`assistant · ${v}`);
     expect(found).toEqual([]);
+  });
+}
+
+// S05.4 : onglet Décence, un logement qui passe et un qui ne passe pas.
+for (const theme of ["light", "dark"]) {
+  test(`S05.4 : onglet Décence, thème ${theme}`, async ({ page }) => {
+    await start(page);
+    await twoLots(page);
+    await ui(page, "mode.set", { mode: "advanced" });
+    await ui(page, "theme.set", { theme });
+    await ui(page, "ui.layout.set", { slots: { left: [], right: ["checks"], bottom: [] } });
+    await page.locator("[data-checks-tab=decency]").click();
+    await expect(page.locator("[data-decency-dwelling]")).toHaveCount(2);
+    await expect(page.locator("[data-decency-ok=true]")).toHaveCount(1);
+    await expect(page.locator("[data-decency-warning=rule_unverified]")).toHaveCount(0);
+    await expect(page.locator("[data-decency-warning=local_rules_to_check]")).toBeVisible();
+    await expect(page.locator("[data-decency-warning=individual_leases_not_covered]")).toBeVisible();
+    expect(await page.locator("[data-panel-id=checks]").innerText()).not.toMatch(RAW_KEY);
+    expect(await violations(page)).toEqual([]);
   });
 }
 
@@ -287,25 +368,66 @@ test("REQ-07 : mouvement réduit, transitions à zéro", async ({ page }) => {
   expect(d.map(parseFloat)).toEqual([0, 0]);
 });
 
-test("REQ-08 : liste des objets, flèches puis Entrée, choisi dans la vue et l'inspecteur", async ({ page }) => {
+test("REQ-08 : arbre des objets au clavier, choisi dans la vue et l'inspecteur", async ({ page }) => {
   await start(page);
   await room(page);
   await ui(page, "ui.layout.set", { slots: { left: [], right: ["outline", "inspector"], bottom: [] } });
-  const list = page.locator("[data-outline-list]");
-  await expect(list).toBeVisible();
+  await expect(page.locator("[data-outline-tree]")).toBeVisible();
   await regionTo(page, "side");
-  await tabTo(page, "[data-outline-list]");
-  await page.keyboard.press("ArrowDown");
+  await tabTo(page, "[data-outline-tree]");
+  // Murs et structure, Murs, premier mur : une flèche pour déplier, une pour descendre.
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
-  const second = page.locator("[data-outline-list] [role=option]").nth(1);
-  await expect(second).toHaveAttribute("aria-selected", "true");
-  await expect(second).toContainText("Mur");
-  expect((await read(page, "selection.get")).object_ids).toEqual([await second.getAttribute("data-object")]);
+  const chosen = page.locator("[data-outline-tree] [aria-selected=true]");
+  await expect(chosen).toHaveCount(1);
+  await expect(chosen).toContainText("Mur");
+  await expect(chosen).toHaveAttribute("aria-level", "3");
+  expect((await read(page, "selection.get")).object_ids).toEqual([await chosen.getAttribute("data-object")]);
+  await page.locator("[data-panel-tab=inspector] .pick").click();
   await expect(page.locator(".inspector [data-field]").first()).toBeVisible();
-  // Maj+Entrée ajoute, le filtre réduit la liste.
+  await page.locator("[data-panel-tab=outline] .pick").click();
+  await page.locator("[data-outline-tree]").focus();
+  // Maj+Entrée ajoute, la recherche réduit l'arbre.
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Shift+Enter");
-  await expect(page.locator("[data-outline-list] [aria-selected=true]")).toHaveCount(2);
-  await page.locator("[data-outline-filter]").selectOption("door");
-  await expect(page.locator("[data-outline-list] [role=option]")).toHaveCount(1);
+  await expect(chosen).toHaveCount(2);
+  await page.locator("[data-outline-search]").fill("porte");
+  await expect(page.locator("[data-outline-tree] [data-object]")).toHaveCount(1);
+});
+
+test("S14.9/REQ-04 : la lettre affichée par la palette choisit l'outil, sauf pendant une saisie", async ({ page }) => {
+  await start(page);
+  const active = page.locator("[data-tool].active");
+  await page.locator("canvas").first().click({ position: { x: 200, y: 200 } });
+  // Raccourcis lus dans la palette, sans liste dans l'essai.
+  const shortcuts = await page.evaluate(() =>
+    window.plancraft.backend.raw("ui_state").status.palette.flatMap((t) => t.tools).filter((t) => t.shortcut).map((t) => [t.id, t.shortcut]),
+  );
+  expect(shortcuts.length).toBeGreaterThan(3);
+  const current = () => page.evaluate(() => window.plancraft.backend.raw("ui_state").status.command_bar?.tool);
+  for (const [id, key] of shortcuts) {
+    await page.keyboard.press("Escape");
+    await page.keyboard.press(key.toLowerCase());
+    await expect.poll(current).toBe(id);
+  }
+  await expect(active).toHaveCount(1);
+
+  // Une lettre tapée dans un champ, ou derrière une boîte modale, ne change pas d'outil.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("m");
+  await expect.poll(current).toBe("wall");
+  await page.evaluate(() => {
+    const field = document.createElement("input");
+    field.id = "champ";
+    document.querySelector("[data-region=files]").append(field);
+    field.focus();
+  });
+  await page.keyboard.press("p");
+  await expect(page.locator("#champ")).toHaveValue("p");
+  expect(await current()).toBe("wall");
+  await page.locator("#champ").evaluate((e) => e.remove());
+  await page.keyboard.press("Control+,");
+  await expect(page.locator("[data-prefs-modal]")).toBeVisible();
+  await page.keyboard.press("p");
+  expect(await current()).toBe("wall");
 });

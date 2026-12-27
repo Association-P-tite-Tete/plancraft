@@ -1,13 +1,54 @@
 <script>
   // Panneau Inspecteur (S14.1, déclaré en S24.2) : propriétés de la sélection et « Remplacer
-  // partout » (S14.6).
+  // partout » (S14.6), motif des faces (S06.9).
   import Inspector from "../Inspector.svelte";
+  import FaceTextures from "../../../../shared/ui/panels/materials/FaceTextures.svelte";
+  import RoofTypes from "../../../../shared/ui/roof/RoofTypes.svelte";
+  import { barValues, drawn, pictured } from "../../../../shared/ui/roof/roof.js";
+  import { api } from "../lib/api.js";
   import ReplaceAll from "../ReplaceAll.svelte";
+  import { noticeLines } from "../../../../shared/ui/levels/levels.js";
   let { state: app, t, run } = $props();
+  let bar = $derived(app.status.command_bar);
+  let form = $derived(app.inspector);
+  let rest = $derived(form && { ...form, fields: form.fields.filter((f) => !pictured(form.command).includes(f.name)) });
+  let notice = $derived(app.levels?.roof?.notices?.find((n) => n.selected));
+  // Un toit n'a pas de formulaire : l'explication remplace « pas de propriété modifiable ».
+  let lines = $derived(noticeLines(notice));
 </script>
 
 <section class="inspector" aria-label={t("inspector-title")}>
   <h2>{t("inspector-title")}</h2>
-  <Inspector form={app.inspector} selected={app.selection_count} phases={app.status.phases} {t} {run} />
+  {#each lines as key (key)}
+    <p class="notice" data-roof-notice={key}>{t(key)}</p>
+  {/each}
+  {#if app.levels?.roof?.undrawn}
+    <!-- Ouverture sortie de son pan : pourquoi ses réglages sont refusés, et comment la ramener. -->
+    <p class="notice" data-undrawn={app.levels.roof.undrawn}>{t(`levels-undrawn-${app.levels.roof.undrawn}`)}</p>
+  {/if}
+  {#if form && app.selection_count > 1}
+    <p class="notice" data-first-only>{t("inspector-first-only")}</p>
+  {/if}
+  {#if drawn(bar)}
+    <!-- Outil Lucarne ou Fenêtre de toit actif (S15.10) : ce que posera le prochain clic. -->
+    {#key bar.command}
+      <RoofTypes command={bar.command} values={barValues(bar)} call={api.call} {t} set={(name, value) => run(api.setToolParam(name, value))} />
+    {/key}
+  {:else if drawn(form)}
+    <!-- Lucarne ou fenêtre de toit choisie (S15.10/REQ-08) : les mêmes dessins changent son type. -->
+    {#key form.object_id}
+      <RoofTypes command={form.command} values={barValues(form)} call={api.call} {t} set={(name, value) => run(api.setProperty(name, value))} />
+    {/key}
+  {/if}
+  {#if app.inspector || !lines.length}
+    <Inspector form={rest} selected={app.selection_count} phases={app.status.phases} lang={app.lang} {t} {run} />
+  {/if}
+  {#if app.inspector?.object_id && app.selection_count === 1}
+    <FaceTextures call={api.call} {t} objectId={app.inspector.object_id} mode={app.status.mode} stamp={app} />
+  {/if}
   <ReplaceAll options={app.replace} {t} {run} />
 </section>
+
+<style>
+  .notice { margin: 0 0 8px; padding: 6px 8px; border-left: 3px solid var(--warn); background: var(--paper); }
+</style>

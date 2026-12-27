@@ -276,7 +276,7 @@ impl Gpu {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        let p3d = crate::gpu3d::Pipelines3d::new(&device);
+        let p3d = crate::gpu3d::Pipelines3d::new(&device, &queue);
         Ok(Self {
             device,
             queue,

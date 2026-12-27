@@ -1,6 +1,6 @@
 # Épiques
 
-- [E00 — Socle du projet et outillage](E00.md) (11 stories)
+- [E00 — Socle du projet et outillage](E00.md) (12 stories)
 - [E01 — Modèle de bâtiment et format de projet](E01.md) (9 stories)
 - [E02 — Registre de commandes, CLI et serveur MCP](E02.md) (9 stories)
 - [E03 — Murs, cloisons et ouvertures](E03.md) (11 stories)
@@ -15,7 +15,7 @@
 - [E12 — Import / export](E12.md) (19 stories)
 - [E13 — Pilotage IA de bout en bout](E13.md) (7 stories)
 - [E14 — Modes simple et avancé, interface](E14.md) (22 stories)
-- [E15 — Toiture et charpente (après MVP)](E15.md) (5 stories)
+- [E15 — Toiture et charpente (après MVP)](E15.md) (14 stories)
 - [E16 — Phasage de rénovation (existant, démoli, projeté)](E16.md) (4 stories)
 - [E17 — Métrés, nomenclatures et chiffrage](E17.md) (9 stories)
 - [E18 — Règles françaises vérifiées (Légifrance, AFNOR)](E18.md) (14 stories)
@@ -24,6 +24,6 @@
 - [E21 — Diagnostics et état de l'existant](E21.md) (4 stories)
 - [E22 — Multilingue et localisation](E22.md) (10 stories)
 - [E23 — Règles et conventions par pays](E23.md) (11 stories)
-- [E24 — Parcours complet dans l'interface (bureau et navigateur)](E24.md) (20 stories)
-- [E25 — Démarrage, préférences, aide et distribution](E25.md) (10 stories)
+- [E24 — Parcours complet dans l'interface (bureau et navigateur)](E24.md) (25 stories)
+- [E25 — Démarrage, préférences, aide et distribution](E25.md) (17 stories)
 - [E26 — Qualité : performance, robustesse, bout en bout](E26.md) (5 stories)

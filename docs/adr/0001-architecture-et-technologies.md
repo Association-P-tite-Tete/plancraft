@@ -184,7 +184,10 @@ wasm de plusieurs dizaines de Mo, API ancienne), Fornjot (projet arrêté), noya
   perdrait la performance native.
 - **Navigateur** : le même cœur en wasm32 ; wgpu dessine dans un `<canvas>` (WebGPU, ou WebGL2).
   Même interface web, même code.
-- **Tablette** : Tauri mobile, profil de rendu « Mobile ». Après le MVP.
+- **Tablette et téléphone** : Tauri mobile, profil de rendu « Mobile ». Après le MVP. Le montage du
+  bureau ne s'y transpose pas : les webviews enfants (`Window::add_child`) sont réservées au
+  bureau. S00.12 compare l'application navigateur embarquée et une vue native à côté d'une seule
+  webview ; S25.11 à S25.16 couvrent la construction et la distribution.
 - **Interface** : TypeScript + un cadre léger et compilé (**Svelte**, choisi le 2026-12-06 ;
   Solid écarté), icônes SVG maison, i18n Fluent. Une interface web permet le multilingue, les
   icônes, l'accessibilité et une interface **différente par environnement** (souris, tactile,

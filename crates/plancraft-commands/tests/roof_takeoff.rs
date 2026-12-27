@@ -212,3 +212,404 @@ fn req05_req06_bois() {
     let bom_m3 = bom["volume_mm3"].as_f64().unwrap() / 1e9;
     assert!((m3 - bom_m3).abs() < 0.01, "{m3} {bom_m3}");
 }
+
+/// Lucarne à cheval : une fenêtre du mur monte dans la lucarne. Une seule baie, sans joint ni
+/// vitrage en double ; débord, égout, gouttière et sablière s'arrêtent de part et d'autre.
+#[test]
+fn lucarne_a_cheval_sur_l_egout() {
+    use plancraft_geom::framing::MemberKind;
+    use plancraft_geom::roof::DormerPart;
+    let mut t = T::new();
+    let roof = t.roof.clone();
+    // Sous-face des pans à 2,50 m à la façade, débord de 400 mm.
+    t.run(
+        "roof.update",
+        json!({"roof_id": roof, "base_height": 2500, "eave_overhang": 400}),
+    );
+    t.run(
+        "framing.generate",
+        json!({"roof_id": roof, "system": "traditional", "spacing_mm": 600}),
+    );
+    t.run(
+        "dormer.create",
+        json!({"roof_id": roof, "plane_id": 0, "kind": "gable", "position": [5000, -30], "width_mm": 1200, "height_mm": 900}),
+    );
+    let geometry = |t: &T| {
+        let p = &t.ws.docs[&t.doc].project;
+        plancraft_geom::roof::level_roofs(p, &p.levels[0]).remove(0)
+    };
+    // Lucarne posée sur le pan : l'égout continue devant elle.
+    let g = geometry(&t);
+    assert!(!g.dormers[0].breaks_eave());
+    assert_eq!(get(&t.totals("flashing", json!([])), "gutter", "ml"), 20.0);
+    let pan = get(&t.totals("roofing", json!([])), "pan", "m2");
+
+    // Morceau de façade plus haut que l'égout, percé d'une fenêtre de 1,00 à 3,20 m.
+    let level = t.ws.docs[&t.doc].project.levels[0].id.to_string();
+    let wall = t.run(
+        "wall.create",
+        json!({"level_id": level, "points": [[4400, 100], [5600, 100]], "thickness": 200, "height": 3400}),
+    )["wall_ids"][0]
+        .clone();
+    t.run(
+        "window.place",
+        json!({"wall_id": wall, "offset": 150, "width": 900, "height": 2200, "sill": 1000, "kind": "double"}),
+    );
+    let g = geometry(&t);
+    let d = &g.dormers[0];
+    assert!(d.breaks_eave());
+    let z0 = t.ws.docs[&t.doc].project.levels[0].elevation;
+    // Aucune face de la lucarne devant la baie, aucun vitrage propre.
+    assert!(d.faces.iter().all(|(k, _)| *k != DormerPart::Glass));
+    let front: Vec<_> = d
+        .faces
+        .iter()
+        .filter(|(_, f)| f.iter().all(|q| (q[1] + 30.0).abs() < 1e-6))
+        .collect();
+    let covered = |x: f64, z: f64| {
+        front.iter().any(|(_, f)| {
+            let n = f.len();
+            (0..n).all(|k| {
+                let (a, b) = (f[k], f[(k + 1) % n]);
+                (b[0] - a[0]) * (z - a[2]) - (b[2] - a[2]) * (x - a[0]) >= -1e-6
+            })
+        })
+    };
+    assert!(!covered(5000.0, z0 + 3190.0), "baie masquée");
+    assert!(covered(5000.0, z0 + 3210.0), "façade au-dessus de la baie");
+    assert!(covered(4480.0, z0 + 3190.0), "façade à côté de la baie");
+    // Tableaux de la lucarne à la face du mur, 30 mm derrière : deux côtés et le linteau, tournés
+    // vers le vide de la baie.
+    let reveals: Vec<_> = d
+        .faces
+        .iter()
+        .filter(|(_, f)| f.len() == 4 && f.iter().all(|q| q[1] > -31.0 && q[1] < 1.0))
+        .filter(|(_, f)| f.iter().any(|q| q[1].abs() < 1e-6))
+        .collect();
+    assert_eq!(reveals.len(), 3);
+    for (_, f) in reveals {
+        let (u, v) = (
+            [f[1][0] - f[0][0], f[1][1] - f[0][1], f[1][2] - f[0][2]],
+            [f[2][0] - f[1][0], f[2][1] - f[1][1], f[2][2] - f[1][2]],
+        );
+        let n = [u[1] * v[2] - u[2] * v[1], u[0] * v[1] - u[1] * v[0]];
+        let to = [5000.0 - f[0][0], z0 + 2000.0 - f[0][2]];
+        assert!(n[0] * to[0] + n[1] * to[1] > 0.0, "tableau à l'envers");
+    }
+    // Pas de trait de joint : le long des jambages prolongés, rien au-dessus de la baie.
+    assert!(!d.edges.iter().any(|[a, b]| {
+        (a[1] + 30.0).abs() < 1e-6
+            && (a[0] - b[0]).abs() < 1e-6
+            && (a[0] - 4550.0).abs() < 1e-6
+            && a[2].max(b[2]) > z0 + 3201.0
+    }));
+    // Débord et égout interrompus sur la largeur de la lucarne : 20 - 1,2 m ; trois tranches.
+    assert!(g.covers([4300.0, -200.0]) && !g.covers([5000.0, -200.0]));
+    let v = t.totals("flashing", json!([]));
+    assert_eq!(get(&v, "gutter", "ml"), 18.8);
+    assert_eq!(get(&v, "downpipe", "u"), 3.0);
+    let v = t.totals("roofing", json!([]));
+    // Égout de la toiture coupé, plus les deux de la lucarne : 900 mm de haut sur un pan à 45°.
+    assert_eq!(get(&v, "eave", "ml"), 18.8 + 2.0 * 0.9);
+    // 1,2 m × 370 mm de débord en moins, sur la pente.
+    let less = 1.2 * 0.37 * 2f64.sqrt();
+    assert!((pan - get(&v, "pan", "m2") - less).abs() < 0.011);
+    // Lucarne en deçà du débord, puis posée au bord même de l'égout : sablière coupée, et rien ne
+    // passe devant la baie.
+    for overhang in [400, 30] {
+        t.run(
+            "roof.update",
+            json!({"roof_id": roof, "eave_overhang": overhang}),
+        );
+        let g = geometry(&t);
+        assert!(g.dormers[0].breaks_eave(), "débord {overhang}");
+        let framing = t.ws.docs[&t.doc].project.levels[0].roofs[0]
+            .framing
+            .clone()
+            .unwrap();
+        let members = plancraft_geom::framing::compute(&g, &framing).members;
+        let plates = members.iter().filter(|m| m.kind == MemberKind::WallPlate);
+        assert_eq!(plates.count(), 3, "débord {overhang}");
+        let across = members.iter().find(|m| {
+            m.a[1].max(m.b[1]) < 300.0 && m.a[0].min(m.b[0]) < 5000.0 && m.a[0].max(m.b[0]) > 5000.0
+        });
+        assert!(across.is_none(), "débord {overhang} : {across:?}");
+    }
+}
+
+/// S15.7/REQ-06 : capucine 1200 × 1000 à 45° sur un pan à 45°. Ses trois pans remplacent la part
+/// percée (1,56 m² en plan) ; un mètre de faîtage et deux arêtiers de 0,6 · √3 m en plus.
+#[test]
+fn capucine_dans_les_metres() {
+    let mut t = T::new();
+    let roof = t.roof.clone();
+    let rules = json!([{"category": "roofing", "deduct_openings_over_m2": 0.5}]);
+    let ridge = get(&t.totals("roofing", rules.clone()), "ridge", "ml");
+    let d = t.run(
+        "dormer.create",
+        json!({"roof_id": roof, "plane_id": 0, "kind": "hip", "position": [5000, 1000], "width_mm": 1200, "height_mm": 1000}),
+    )["dormer_id"]
+        .clone();
+    let out = t.run(
+        "takeoff.compute",
+        json!({"categories": ["roofing"], "rules": rules}),
+    );
+    let own: Vec<f64> = out["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|l| l["line_id"].as_str().unwrap().contains("dormer"))
+        .map(|l| l["quantity"].as_f64().unwrap())
+        .collect();
+    assert_eq!(own, [2.21]);
+    let v = t.totals("roofing", rules.clone());
+    assert!((get(&v, "pan", "m2") - 141.42).abs() < 0.011);
+    assert!((get(&v, "ridge", "ml") - ridge - 1.0).abs() < 1e-6);
+    assert!((get(&v, "hip", "ml") - 1.2 * 3f64.sqrt()).abs() < 0.006);
+    // Seuil plus grand que le percement : le pan reste plein, le toit de la lucarne ne s'ajoute pas.
+    let high = json!([{"category": "roofing", "deduct_openings_over_m2": 3}]);
+    let v = t.totals("roofing", high);
+    assert!((get(&v, "pan", "m2") - 141.42).abs() < 0.011);
+    t.run("dormer.delete", json!({"dormer_id": d}));
+    let v = t.totals("roofing", rules);
+    assert_eq!(get(&v, "ridge", "ml"), ridge);
+}
+
+/// #688 : jacobine, rampante et chien-assis 1200 × 1000 sur un pan à 45° : leur toit s'ajoute quand
+/// leur percement est déduit, avec le faîtage de la jacobine.
+#[test]
+fn toit_de_chaque_lucarne_dans_les_metres() {
+    let mut t = T::new();
+    let roof = t.roof.clone();
+    let rules = json!([{"category": "roofing", "deduct_openings_over_m2": 0.5}]);
+    let ridge = get(&t.totals("roofing", rules.clone()), "ridge", "ml");
+    let d = t.run(
+        "dormer.create",
+        json!({"roof_id": roof, "plane_id": 0, "kind": "gable", "position": [5000, 1000], "width_mm": 1200, "height_mm": 1000}),
+    )["dormer_id"]
+        .clone();
+    let (sin, cos) = 15f64.to_radians().sin_cos();
+    let deep = |tan: f64| 1.2 / (1.0 + tan);
+    // Percement en plan, toit de la lucarne, faîtage.
+    for (kind, hole, own, top) in [
+        ("gable", 1.56, 1.56 * 2f64.sqrt(), 1.6),
+        ("shed", deep(-sin / cos), deep(-sin / cos) / cos, 0.0),
+        ("reverse", deep(sin / cos), deep(sin / cos) / cos, 0.0),
+    ] {
+        t.run("dormer.update", json!({"dormer_id": d, "kind": kind}));
+        let v = t.totals("roofing", rules.clone());
+        let pan = get(&v, "pan", "m2");
+        let expected = 200.0 / 2f64.sqrt() - hole * 2f64.sqrt() + own;
+        assert!((pan - expected).abs() < 0.016, "{kind} : {pan} {expected}");
+        assert!(
+            (get(&v, "ridge", "ml") - ridge - top).abs() < 1e-6,
+            "{kind}"
+        );
+    }
+}
+
+/// S15.11/REQ-06 : surfaces de couverture calculées à la main sur un pan à 45°. Normande
+/// 1200 × 1000 : 2 × (1,3 + 1,9) / 2 × 0,6 m en plan, à 45°. Trapèze 1200 × 900 : un pan de
+/// 1,2 × 1,2294 m en plan à 15° et deux joues de 0,6445 m². À fronton 1200 × 1200 :
+/// 2 × (1,0 + 1,3464) / 2 × 0,6 m en plan, à 30°.
+/// S15.12/REQ-06, surface développée : bombée 1200 × 900, flèche 300, arc de rayon 750 : 1,526 m² ;
+/// œil-de-bœuf de 600, demi-cercle de rayon 400 : 0,823 m² ; outeau 600 × 400 : 2 × 0,5 × 0,4 / 2.
+#[test]
+fn s15_11_s15_12_dans_les_metres() {
+    for (kind, height, area) in [
+        ("half_hip", 1000, 2.72),
+        ("trapezoid", 900, 2.82),
+        ("pediment", 1200, 1.63),
+        ("arched", 900, 1.526),
+        ("oculus", 600, 0.823),
+        ("vent", 400, 0.2),
+    ] {
+        let mut t = T::new();
+        let roof = t.roof.clone();
+        let width = if matches!(kind, "oculus" | "vent") {
+            600
+        } else {
+            1200
+        };
+        t.run(
+            "dormer.create",
+            json!({"roof_id": roof, "plane_id": 0, "kind": kind, "position": [5000, 1000], "width_mm": width, "height_mm": height}),
+        );
+        let out = t.run("takeoff.compute", json!({"categories": ["roofing"]}));
+        let own: Vec<f64> = out["lines"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|l| l["line_id"].as_str().unwrap().contains("dormer"))
+            .map(|l| l["quantity"].as_f64().unwrap())
+            .collect();
+        // Facettes à 5 mm près de l'arc, quantités arrondies au centième.
+        assert_eq!(own.len(), 1, "{kind}");
+        assert!((own[0] - area).abs() < 0.011, "{kind} {own:?}");
+    }
+}
+
+/// S15.13/REQ-07 : terrasse 2 × 1,5 m sur un pan à 45°, sol à 1 m : ouverture de 3 m² en plan
+/// déduite, sol de 3 m², deux joues entre le sol et la sous-face du pan, garde-corps de 2 m.
+#[test]
+fn s15_13_dans_les_metres() {
+    let mut t = T::new();
+    let roof = t.roof.clone();
+    let before = get(&t.totals("roofing", json!([])), "pan", "m2");
+    let d = t.run(
+        "dormer.create",
+        json!({"roof_id": roof, "plane_id": 0, "kind": "hip", "position": [5000, 1000], "width_mm": 2000, "height_mm": 1000,
+            "placement": "recessed", "depth_mm": 1500, "floor_mm": 1000, "guard_height_mm": 1000}),
+    )["dormer_id"]
+        .clone();
+    let rules = json!([{"category": "roofing", "deduct_openings_over_m2": 0.5}]);
+    let v = t.totals("roofing", rules);
+    assert!((before - get(&v, "pan", "m2") - 3.0 * 2f64.sqrt()).abs() < 0.011);
+    let v = t.totals("roof_terrace", json!([]));
+    assert_eq!(get(&v, "floor", "m2"), 3.0);
+    // Sous-face du pan au bord bas de l'ouverture, d'après la toiture.
+    let low = {
+        let p = &t.ws.docs[&t.doc].project;
+        let g = plancraft_geom::roof::level_roofs(p, &p.levels[0]).remove(0);
+        g.underside_at([5000.0, 1000.0]).unwrap() - 1000.0
+    };
+    let cheeks = 2.0 * 1.5 * (low / 1000.0 + 0.75);
+    assert!((get(&v, "cheek", "m2") - cheeks).abs() < 0.006);
+    let v = t.totals("railing", json!([]));
+    assert_eq!(get(&v, "terrace", "ml"), 2.0);
+    t.run(
+        "dormer.update",
+        json!({"dormer_id": d, "guard_height_mm": 0}),
+    );
+    assert!(t.totals("railing", json!([])).is_empty());
+}
+
+/// #728 : lignes du toit de chaque lucarne calculées à la main sur un pan à 45°, en mètres :
+/// faîtage, arêtiers, noues (le long du pan), rives, égouts. Une arête qui avance et monte d'autant
+/// qu'elle s'écarte mesure √3 fois son écart ; pentes propres de 45°, 15° (rampante, chien-assis,
+/// trapèze), 30° (à fronton) et 60° (joues du trapèze). Pendante, la lucarne coupe 1,20 m d'égout.
+#[test]
+fn bords_du_toit_des_lucarnes_dans_les_metres() {
+    const NAMES: [&str; 5] = ["ridge", "hip", "valley", "rake", "eave"];
+    let r2 = 2f64.sqrt();
+    let r3 = 3f64.sqrt();
+    let (sin15, cos15) = 15f64.to_radians().sin_cos();
+    let tan15 = sin15 / cos15;
+    // Longueur d'un quart de tour de rayon 1 projeté sur le pan à 45° : √(cos² + 2 sin²) intégré.
+    let onto_pan = |angle: f64| {
+        let n = 1000;
+        let step = angle / f64::from(n);
+        let at = |k: i32| (1.0 + ((f64::from(k) + 0.5) * step).sin().powi(2)).sqrt();
+        (0..n).map(at).sum::<f64>() * step
+    };
+    let arch = 0.8f64.asin();
+    let bay = json!({"kind": "window", "width_mm": 900, "height_mm": 2900, "sill_mm": 300});
+    let hanging = json!({"position": [5000, 300], "placement": "hanging", "bay": bay});
+    let on_roof = json!({});
+    let gable = [1.6, 0.0, 1.2 * r3, 1.2 * r2, 2.0];
+    let shed = |h: f64| [0.0, 0.0, 1.2, 2.0 * h / (1.0 - tan15) / cos15, 1.2];
+    let back = 2.0 / (1.0 + tan15) / cos15;
+    let deep = 0.9 / (1.0 - tan15);
+    let cheek = 0.9 / r3;
+    let trapezoid = [
+        0.0,
+        2.0 * (deep / cos15),
+        2.0 * (cheek * cheek + 2.0 * deep * deep).sqrt() + 1.2,
+        2.0 * cheek.hypot(0.9),
+        1.2,
+    ];
+    let pediment = [
+        1.0 + 0.6 / r3,
+        0.0,
+        2.0 * (0.36 + 2.0 * 0.12f64).sqrt(),
+        2.0 * 0.6 / (r3 / 2.0),
+        2.0,
+    ];
+    let cases = [
+        ("gable", 1200, 1000, &on_roof, gable),
+        ("shed", 1200, 1000, &on_roof, shed(1.0)),
+        (
+            "reverse",
+            1200,
+            1000,
+            &on_roof,
+            [0.0, 0.0, 1.2, back + 1.2, 0.0],
+        ),
+        (
+            "hip",
+            1200,
+            1000,
+            &on_roof,
+            [1.0, 1.2 * r3, 1.2 * r3, 0.0, 3.2],
+        ),
+        (
+            "half_hip",
+            1200,
+            1000,
+            &on_roof,
+            [1.6, 0.6 * r3, 1.2 * r3, 0.6 * r2, 2.6 + 0.6],
+        ),
+        ("trapezoid", 1200, 900, &on_roof, trapezoid),
+        ("pediment", 1200, 1200, &on_roof, pediment),
+        (
+            "arched",
+            1200,
+            900,
+            &on_roof,
+            [0.0, 0.0, 1.5 * onto_pan(arch), 1.5 * arch, 1.8],
+        ),
+        (
+            "oculus",
+            600,
+            600,
+            &on_roof,
+            [
+                0.0,
+                0.0,
+                0.8 * onto_pan(std::f64::consts::FRAC_PI_2),
+                0.4 * std::f64::consts::PI,
+                0.8,
+            ],
+        ),
+        (
+            "vent",
+            600,
+            400,
+            &on_roof,
+            [0.4, 0.0, 2.0 * (0.09 + 0.32f64).sqrt(), 1.0, 0.0],
+        ),
+        (
+            "gable",
+            1200,
+            900,
+            &hanging,
+            [1.5, 0.0, 1.2 * r3, 1.2 * r2, 1.8 - 1.2],
+        ),
+        ("shed", 1200, 900, &hanging, {
+            let mut x = shed(0.9);
+            x[4] -= 1.2;
+            x
+        }),
+    ];
+    for (kind, width, height, extra, expected) in cases {
+        let mut t = T::new();
+        let roof = t.roof.clone();
+        let read = |t: &mut T| {
+            let v = t.totals("roofing", json!([]));
+            NAMES.map(|k| v.iter().find(|x| x.0 == k).map_or(0.0, |x| x.2))
+        };
+        let before = read(&mut t);
+        let mut input = json!({"roof_id": roof, "plane_id": 0, "kind": kind, "position": [5000, 1000], "width_mm": width, "height_mm": height});
+        for (k, v) in extra.as_object().unwrap() {
+            input[k] = v.clone();
+        }
+        t.run("dormer.create", input);
+        let after = read(&mut t);
+        for k in 0..NAMES.len() {
+            // Deux quantités arrondies au centième, arcs en facettes à 5 mm près.
+            let (got, want) = (after[k] - before[k], expected[k]);
+            let label = format!("{kind} {extra} {} : {got} {want}", NAMES[k]);
+            assert!((got - want).abs() < 0.0151, "{label}");
+        }
+    }
+}

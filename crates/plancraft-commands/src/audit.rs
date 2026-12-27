@@ -48,6 +48,9 @@ pub const EXAMPLE_DOC: &str = "doc-1";
 
 static EXCEPTIONS: &str = include_str!("../../../data/registry/audit_exceptions.json");
 
+/// Image du projet des exemples qui visent une ressource : PNG gris de 2 × 2 pixels.
+const EXAMPLE_IMAGE: &str = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAAAAABX3VL4AAAADklEQVR4nGNoaGBoaAAABgYCASzBUNcAAAAASUVORK5CYII=";
+
 /// Environnement des exemples : instant et aléa fixes, pour des sorties toujours identiques
 /// (S02.5/REQ-08).
 pub struct ExampleEnv(AtomicU64);
@@ -99,7 +102,8 @@ impl Conversation for ExampleAssistant {
 }
 
 /// Espace de travail neuf des exemples ; une entrée qui vise le document `doc-1` le trouve
-/// ouvert : projet « Maison » créé par `project.new`.
+/// ouvert : projet « Maison » créé par `project.new`, avec une image, un calque, un mur, un radiateur, une
+/// toiture ou une fenêtre de toit si l'exemple en vise un.
 pub fn example_workspace(
     reg: &Registry<Workspace>,
     input: &Value,
@@ -114,6 +118,118 @@ pub fn example_workspace(
             &mut ws,
             Origin::Cli,
         )?;
+        if input.get("asset_id").is_some() {
+            reg.execute_from(
+                "asset.add",
+                json!({ "doc": EXAMPLE_DOC, "media_type": "image/png", "base64": EXAMPLE_IMAGE }),
+                &mut ws,
+                Origin::Cli,
+            )?;
+        }
+        // Un calque à mettre à l'échelle : la même image, 4 m de côté, posée à l'origine.
+        if input.get("distance_mm").is_some() {
+            let level_id = ws.docs[EXAMPLE_DOC].project.levels[0].id;
+            let asset = reg.execute_from(
+                "asset.add",
+                json!({ "doc": EXAMPLE_DOC, "media_type": "image/png", "base64": EXAMPLE_IMAGE }),
+                &mut ws,
+                Origin::Cli,
+            )?;
+            reg.execute_from(
+                "underlay.import",
+                json!({ "doc": EXAMPLE_DOC, "level_id": level_id, "mm_per_px": 2000,
+                    "asset_id": asset.output["asset_id"] }),
+                &mut ws,
+                Origin::Cli,
+            )?;
+        }
+        // Une face visée : un mur, premier objet créé après le niveau.
+        if input.get("object_id").is_some() && input.get("face").is_some() {
+            let level_id = ws.docs[EXAMPLE_DOC].project.levels[0].id;
+            reg.execute_from(
+                "wall.create",
+                json!({ "doc": EXAMPLE_DOC, "level_id": level_id, "points": [[0, 0], [4000, 0]] }),
+                &mut ws,
+                Origin::Cli,
+            )?;
+        }
+        // Une toiture visée, ou une fenêtre de toit, posée alors sous cet identifiant : une maison
+        // sous un toit à deux pans.
+        let window_id = input.get("window_id");
+        if window_id.is_some() || input.get("roof_id").is_some() {
+            let level_id = ws.docs[EXAMPLE_DOC].project.levels[0].id;
+            reg.execute_from(
+                "wall.create",
+                json!({ "doc": EXAMPLE_DOC, "level_id": level_id, "points": [[0, 0], [8000, 0], [8000, 6000], [0, 6000]], "closed": true }),
+                &mut ws,
+                Origin::Cli,
+            )?;
+            let roof = reg.execute_from(
+                "roof.generate",
+                json!({ "doc": EXAMPLE_DOC, "level_id": level_id, "shape": "gable", "pitch_deg": 40, "ridge_direction_deg": 0 }),
+                &mut ws,
+                Origin::Cli,
+            )?;
+            if let Some(window_id) = window_id {
+                reg.execute_from(
+                    "roof_window.place",
+                    json!({ "doc": EXAMPLE_DOC, "roof_id": roof.output["roof_id"], "plane_id": 0, "position": [4000, 1500], "width_mm": 780, "height_mm": 980, "window_id": window_id }),
+                    &mut ws,
+                    Origin::Cli,
+                )?;
+            }
+        }
+        // Menuiserie ou pièce à renseigner : une pièce fermée et sa fenêtre, dont l'exemple vise
+        // l'identifiant.
+        if input.get("uw").is_some() || input.get("heated").is_some() {
+            let level_id = ws.docs[EXAMPLE_DOC].project.levels[0].id;
+            let walls = reg
+                .execute_from(
+                    "wall.create",
+                    json!({ "doc": EXAMPLE_DOC, "level_id": level_id, "closed": true,
+                        "points": [[0, 0], [4000, 0], [4000, 3000], [0, 3000]] }),
+                    &mut ws,
+                    Origin::Cli,
+                )?
+                .output;
+            reg.execute_from(
+                "window.place",
+                json!({ "doc": EXAMPLE_DOC, "wall_id": walls["wall_ids"][0], "offset": 1000,
+                    "width": 1200, "height": 1250, "sill": 950, "kind": "double" }),
+                &mut ws,
+                Origin::Cli,
+            )?;
+        }
+        // Porte à détalonner : un mur et sa porte, dont l'exemple vise l'identifiant.
+        if input.get("undercut_mm").is_some() {
+            let level_id = ws.docs[EXAMPLE_DOC].project.levels[0].id;
+            let walls = reg
+                .execute_from(
+                    "wall.create",
+                    json!({ "doc": EXAMPLE_DOC, "level_id": level_id, "points": [[0, 0], [4000, 0]] }),
+                    &mut ws,
+                    Origin::Cli,
+                )?
+                .output;
+            reg.execute_from(
+                "door.place",
+                json!({ "doc": EXAMPLE_DOC, "wall_id": walls["wall_ids"][0], "offset": 1000,
+                    "width": 800, "height": 2040, "kind": "swing" }),
+                &mut ws,
+                Origin::Cli,
+            )?;
+        }
+        // Un équipement de chauffage visé : un radiateur au sol, sous l'identifiant demandé.
+        if let Some(id) = input.get("equipment_id") {
+            let level_id = ws.docs[EXAMPLE_DOC].project.levels[0].id;
+            reg.execute_from(
+                "hvac.place",
+                json!({ "doc": EXAMPLE_DOC, "type": "radiator", "equipment_id": id,
+                    "host": { "level_id": level_id }, "position": [2000, 1000] }),
+                &mut ws,
+                Origin::Cli,
+            )?;
+        }
     }
     Ok(ws)
 }

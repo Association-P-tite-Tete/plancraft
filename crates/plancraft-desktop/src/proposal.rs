@@ -29,6 +29,12 @@ const POINTS_MAX: usize = 4;
 const BAND_ASK: f64 = 150.0;
 const BAND_FULL: f64 = 190.0;
 
+/// Hauteur de la fiche d'un objet 3D déposé.
+const BAND_MODEL: f64 = 164.0;
+
+/// Hauteur de la bande du soleil, sous une vue 3D (S24.24).
+const BAND_SUN: f64 = 44.0;
+
 fn band_height(proposal: bool, open: bool) -> f64 {
     match (proposal, open) {
         (true, _) => BAND_FULL,
@@ -112,6 +118,8 @@ pub struct BandState {
     /// navigateur n'a pas.
     pub available: bool,
     pub proposal: Option<Card>,
+    /// Objet 3D déposé qui attend sa licence.
+    pub model: Option<crate::model_import::ModelForm>,
 }
 
 /// Unité du bandeau et de l'aperçu : le mètre pour un projet métrique (REQ-02), quelle que soit
@@ -306,6 +314,7 @@ impl Desktop {
         let here = self.doc.as_deref() == Some(ask.doc.as_str());
         BandState {
             height: band_height(proposal.is_some(), open),
+            model: self.model_form(),
             open,
             busy: ask.busy,
             question: ask.question.clone().filter(|_| here),
@@ -316,10 +325,20 @@ impl Desktop {
         }
     }
 
-    /// Hauteur du bandeau, sans lire le reste de son état : relue à chaque rafraîchissement.
+    /// Hauteur du bandeau et de la bande du soleil, sans lire le reste de son état : relue à chaque rafraîchissement.
     pub fn band_height(&self) -> f64 {
         let open = self.doc.is_some() && self.asking().open;
-        band_height(self.pending().is_some(), open)
+        let sun = if self.shown_3d().is_some() {
+            BAND_SUN
+        } else {
+            0.0
+        };
+        let model = if self.model_form().is_some() {
+            BAND_MODEL
+        } else {
+            0.0
+        };
+        band_height(self.pending().is_some(), open) + sun + model
     }
 
     /// Ouvre ou ferme le champ de demande ; fermé, la question et l'erreur sont oubliées.
@@ -358,6 +377,8 @@ impl Desktop {
             };
             request
         };
+        // Soleil au curseur : écrit avant que l'assistant ne lise le projet.
+        let _ = self.settle_sun();
         let input = json!({ "doc": doc, "text": request, "language": self.lang });
         let (reg, ws) = (self.registry.clone(), self.workspace.clone());
         let (ask, log, generation) = (self.ask.clone(), self.log.clone(), self.generation.clone());

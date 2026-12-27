@@ -73,6 +73,14 @@
       "category": {
         "description": "`rooms`, `doors`, `windows`, `electrical`, `plumbing` ou `furniture`.",
         "type": "string",
+        "x-plancraft-choices": [
+          "rooms",
+          "doors",
+          "windows",
+          "electrical",
+          "plumbing",
+          "furniture"
+        ],
         "x-plancraft-mode": "simple"
       },
       "columns": {

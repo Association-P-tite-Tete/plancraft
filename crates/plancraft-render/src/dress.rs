@@ -13,7 +13,7 @@ use plancraft_model::{
     Level, Opening, OpeningKind, Project, ProjectId, Wall, WallCategory, WallSide,
 };
 
-use crate::model3d::Part;
+use crate::model3d::{texture_part, Motif, Part};
 
 /// Section d'un vantail de fenêtre et avancée de sa face, en mm.
 const SASH: f64 = 62.0;
@@ -49,7 +49,7 @@ pub(crate) fn dress(p: &Project, view: &View3d, parts: &mut Vec<Part>) {
             }
         }
         if let Some(material) = facade(level, &fronts, parts) {
-            slab_edges(level, &material, parts, &mut added);
+            slab_edges(p, level, &material, parts, &mut added);
             // Pignons : le triangle sous la toiture continue l'enduit de la façade.
             for x in parts.iter_mut().filter(|x| {
                 x.category == "wall"
@@ -94,10 +94,18 @@ fn outside(level: &Level, f: &WallFrame, w: &Wall, centre: Point) -> Option<Wall
     }
     sides.into_iter().find(|s| {
         let q = probe(*s, 300.0);
-        !level
+        // Un palier ou un balcon est dehors : seul le plus grand plancher fait foi, avec les
+        // pièces.
+        let floor = level
             .slabs
             .iter()
             .filter_map(|x| x.polygon.first())
+            .max_by(|a, b| {
+                plancraft_geom::sketch::area(a).total_cmp(&plancraft_geom::sketch::area(b))
+            });
+        !floor
+            .into_iter()
+            .chain(level.rooms.iter().filter_map(|r| r.polygon.first()))
             .any(|r| inside(q, r))
     })
 }
@@ -132,7 +140,7 @@ fn joinery(
             OpeningKind::Fixed => 0,
             _ => 1,
         };
-        let mut part = Part::new(o.id, level.id, "frame", None);
+        let mut part = like(parts, o.id, level.id, "frame", "frame");
         let (a, b) = (s + fr, e - fr);
         let (lo, hi) = (o1 - SASH_OUT, o2 + SASH_OUT);
         for k in 0..leaves {
@@ -179,7 +187,7 @@ fn joinery(
         }
     }
     let mid = (f.lo + f.hi) / 2.0;
-    let mut leaf = Part::new(o.id, level.id, "entrance", None);
+    let mut leaf = like(parts, o.id, level.id, "door", "entrance");
     leaf.prism(
         &ring_region(&f.rect(s + fr, e - fr, mid - 25.0, mid + 25.0)),
         z0 + 8.0,
@@ -211,6 +219,27 @@ fn joinery(
     added.push(handle);
 }
 
+/// Morceau vide de catégorie `new` de l'ouverture `id`, à la couleur ou à la matière choisie pour
+/// son morceau `from`.
+fn like(
+    parts: &[Part],
+    id: ProjectId,
+    level: ProjectId,
+    from: &'static str,
+    new: &'static str,
+) -> Part {
+    let mut part = Part::new(id, level, new, None);
+    if let Some(x) = parts
+        .iter()
+        .find(|x| x.object_id == id && x.category == from)
+    {
+        part.material = x.material.clone();
+        part.rgba = x.rgba;
+        part.look = x.look.clone();
+    }
+    part
+}
+
 fn band(f: &WallFrame, a: f64, b: f64, o1: f64, o2: f64) -> plancraft_geom::rooms::Region {
     ring_region(&f.rect(a, b, o1.min(o2), o1.max(o2)))
 }
@@ -240,7 +269,13 @@ fn facade(level: &Level, fronts: &[(ProjectId, P3)], parts: &[Part]) -> Option<P
 }
 
 /// La façade passe devant la tranche des planchers ; la tranche d'une trémie est peinte.
-fn slab_edges(level: &Level, facade: &Part, parts: &mut [Part], added: &mut Vec<Part>) {
+fn slab_edges(
+    p: &Project,
+    level: &Level,
+    facade: &Part,
+    parts: &mut [Part],
+    added: &mut Vec<Part>,
+) {
     for s in &level.slabs {
         let Some(ring) = s.polygon.first() else {
             continue;
@@ -250,6 +285,17 @@ fn slab_edges(level: &Level, facade: &Part, parts: &mut [Part], added: &mut Vec<
             .filter(|x| x.object_id == s.id && x.category == "slab")
         {
             let mut front = facade.clone();
+            // Le motif suit celui du mur de façade : mêmes rangs de briques, même réglage.
+            if let Some(face) = facade.face {
+                front.motif = Some(Motif {
+                    object_id: facade.object_id,
+                    face,
+                    wall: Some(facade.object_id),
+                    origin: 0.0,
+                });
+            }
+            front.face = None;
+            front.category = "wall";
             front.object_id = s.id;
             let mut well = Part::new(s.id, level.id, "wall", None);
             for t in std::mem::take(&mut part.triangles) {
@@ -262,6 +308,7 @@ fn slab_edges(level: &Level, facade: &Part, parts: &mut [Part], added: &mut Vec<
                     well.push(q[0], q[1], q[2]);
                 }
             }
+            texture_part(p, level, &mut front);
             added.extend([front, well]);
         }
     }
@@ -296,6 +343,13 @@ fn roofs(parts: &mut [Part], added: &mut Vec<Part>) {
         let mut fascia = new("fascia");
         let mut gutter = new("gutter");
         let mut ridge = new("ridge");
+        // Pans du morceau : normale, sommets. Sous un trou de fenêtre de toit ou de lucarne, le
+        // même pan continue plus bas : ce bord-là n'a pas de gouttière.
+        let slopes: Vec<(P3, [P3; 3])> = (0..part.triangles.len())
+            .map(|k| part.triangle(k))
+            .map(|q| (normal(q), q))
+            .filter(|(n, _)| n[2] >= 0.1)
+            .collect();
         ridge.rgba = part.rgba;
         ridge.material = part.material.clone();
         let mut edges: HashMap<(Key, Key), Edge> = HashMap::new();
@@ -329,7 +383,13 @@ fn roofs(parts: &mut [Part], added: &mut Vec<Part>) {
                 [n] if (a[2] - b[2]).abs() < 1.0 && third[2] > a[2] + 1.0 => {
                     let l = n[0].hypot(n[1]).max(1e-9);
                     let out = [n[0] / l, n[1] / l, 0.0];
-                    trough(&mut gutter, a, b, out);
+                    let mid = v3g::scale(v3g::add(a, b), 0.5);
+                    if !slopes
+                        .iter()
+                        .any(|(m, t)| v3g::dot(*m, n) > 0.999 && goes_on(mid, out, n, t))
+                    {
+                        trough(&mut gutter, a, b, out);
+                    }
                 }
                 [n, m] if v3g::dot(n, m) < 0.98 => {
                     // Arête saillante : les deux pans descendent en s'écartant.
@@ -344,6 +404,25 @@ fn roofs(parts: &mut [Part], added: &mut Vec<Part>) {
         }
         added.extend([fascia, gutter, ridge]);
     }
+}
+
+/// Le triangle `t` prolonge-t-il, dans le plan de normale `n` qui passe par `o`, le pan vers `out` ?
+fn goes_on(o: P3, out: P3, n: P3, t: &[P3; 3]) -> bool {
+    if t.iter().any(|q| v3g::dot(v3g::sub(*q, o), n).abs() > 5.0) {
+        return false;
+    }
+    // En plan, la demi-droite de `o` vers `out` coupe-t-elle un côté du triangle devant elle ?
+    (0..3).any(|k| {
+        let (a, b) = (v3g::sub(t[k], o), v3g::sub(t[(k + 1) % 3], o));
+        let side = |q: P3| q[0] * out[1] - q[1] * out[0];
+        let along = |q: P3| q[0] * out[0] + q[1] * out[1];
+        let (sa, sb) = (side(a), side(b));
+        if (sa > 0.0) == (sb > 0.0) {
+            return false;
+        }
+        let u = sa / (sa - sb);
+        along(a) + u * (along(b) - along(a)) > 1.0
+    })
 }
 
 /// Points d'un arc autour de l'axe `a → b`, dans le plan `x`, `y`, de `from` à `to` radians.
@@ -401,5 +480,28 @@ fn cap(part: &mut Part, a: P3, b: P3, up: P3) {
         // Un rang sur deux passe un peu au-dessus de l'autre : recouvrement.
         let r = RIDGE + 6.0 * (k % 2) as f64;
         sweep(part, at(t0), at(t1), x, up, r, [0.0, std::f64::consts::PI]);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// S06.11/REQ-12 : le bas d'un pan reçoit une gouttière, pas le bord haut d'un trou de fenêtre
+    /// de toit, sous lequel le même pan continue.
+    #[test]
+    fn no_gutter_above_a_roof_window() {
+        // Pan montant vers y, égout à y = 0.
+        let at = |x: f64, y: f64| [x, y, 3000.0 + y * 0.5];
+        let below = [at(0.0, 0.0), at(4000.0, 0.0), at(4000.0, 1000.0)];
+        let n = normal(below);
+        let out = [0.0, -1.0, 0.0];
+        // Bord bas d'un morceau de pan au-dessus du trou.
+        assert!(goes_on(at(3000.0, 2000.0), out, n, &below));
+        // Égout : rien plus bas.
+        assert!(!goes_on(at(3000.0, 0.0), out, n, &below));
+        // Un autre bâtiment plus bas, dans un autre plan, ne compte pas.
+        let other = below.map(|q| [q[0], q[1] - 5000.0, q[2]]);
+        assert!(!goes_on(at(3000.0, 0.0), out, n, &other));
     }
 }

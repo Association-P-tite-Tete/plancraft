@@ -1541,6 +1541,407 @@
     "doc": "$ref:p.doc",
     "datetime": "2026-06-21T14:00:00"
    }
+  },
+  {
+   "since": 66,
+   "id": "wrf",
+   "command": "wall.attach_to_roof",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_ids": [
+     "$ref:w1.wall_ids.0",
+     "$ref:w1.wall_ids.1"
+    ]
+   }
+  },
+  {
+   "since": 67,
+   "id": "rail",
+   "command": "railing.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l1.level_id",
+    "points": [
+     [
+      1000,
+      3000
+     ],
+     [
+      4000,
+      3000
+     ]
+    ],
+    "kind": "guard",
+    "height_mm": 1000,
+    "infill": {
+     "type": "balusters",
+     "spacing": 110
+    },
+    "post_spacing_mm": 1200
+   }
+  },
+  {
+   "since": 68,
+   "id": "vpn",
+   "command": "viewport.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "viewport_id": "$ref:vp.viewport_id",
+    "networks": [
+     "electrical",
+     "plumbing"
+    ]
+   }
+  },
+  {
+   "since": 69,
+   "id": "wgt",
+   "command": "weighting.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_types": {
+     "cellar": 0.4
+    }
+   }
+  },
+  {
+   "since": 70,
+   "id": "dwl",
+   "command": "defect.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "defect_id": "$ref:def.defect_id",
+    "position": [
+     1000,
+     150
+    ],
+    "wall_id": "$ref:w.wall_ids.0"
+   }
+  },
+  {
+   "since": 71,
+   "id": "tex",
+   "command": "material.texture.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "object_id": "$ref:w.wall_ids.0",
+    "face": "left",
+    "scale_mm": 600,
+    "rotation_deg": 45,
+    "offset_mm": [
+     150,
+     0
+    ]
+   }
+  },
+  {
+   "since": 72,
+   "id": "hip",
+   "command": "dormer.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 0,
+    "kind": "hip",
+    "position": [
+     2700,
+     300
+    ],
+    "width_mm": 1000,
+    "height_mm": 700
+   }
+  },
+  {
+   "since": 73,
+   "id": "hv",
+   "command": "hvac.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "type": "radiator",
+    "host": {
+     "wall_id": "$ref:w.wall_ids.0"
+    },
+    "position": [
+     1500,
+     0
+    ],
+    "props": {
+     "power_w": 1500
+    }
+   }
+  },
+  {
+   "since": 73,
+   "id": "hz",
+   "command": "hvac.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "type": "underfloor_heating",
+    "host": {
+     "level_id": "$ref:l0.level_id"
+    },
+    "zone": [
+     [
+      300,
+      300
+     ],
+     [
+      1500,
+      300
+     ],
+     [
+      1500,
+      1500
+     ],
+     [
+      300,
+      1500
+     ]
+    ]
+   }
+  },
+  {
+   "since": 74,
+   "id": "hang",
+   "command": "dormer.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 2,
+    "kind": "gable",
+    "position": [
+     4000,
+     5900
+    ],
+    "width_mm": 1200,
+    "height_mm": 900,
+    "placement": "hanging",
+    "bay": {
+     "kind": "window",
+     "width_mm": 800,
+     "height_mm": 1500,
+     "sill_mm": 900
+    }
+   }
+  },
+  {
+   "since": 75,
+   "id": "tm",
+   "command": "material.set_thermal",
+   "input": {
+    "doc": "$ref:p.doc",
+    "material_id": "mineral_wool",
+    "lambda_w_mk": 0.035
+   }
+  },
+  {
+   "since": 75,
+   "id": "tmr",
+   "command": "material.set_thermal",
+   "input": {
+    "doc": "$ref:p.doc",
+    "material_id": "concrete_block",
+    "r_m2k_w": 0.23,
+    "r_thickness_mm": 200
+   }
+  },
+  {
+   "since": 75,
+   "id": "to",
+   "command": "opening.set_thermal",
+   "input": {
+    "doc": "$ref:p.doc",
+    "opening_ids": [
+     "$ref:win.opening_id"
+    ],
+    "uw": 1.3,
+    "sw": 0.4
+   }
+  },
+  {
+   "since": 75,
+   "id": "tr",
+   "command": "room.set_heated",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_ids": [
+     "$ref:r.updated.0"
+    ],
+    "heated": false
+   }
+  },
+  {
+   "since": 76,
+   "id": "rwp",
+   "command": "roof_window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 2,
+    "position": [
+     2200,
+     4800
+    ],
+    "width_mm": 780,
+    "height_mm": 980,
+    "operation": "pivot",
+    "open_deg": 30
+   }
+  },
+  {
+   "since": 77,
+   "id": "vt",
+   "command": "opening.set_air_transfer",
+   "input": {
+    "doc": "$ref:p.doc",
+    "opening_ids": [
+     "$ref:d.opening_id"
+    ],
+    "undercut_mm": 15,
+    "grille": true
+   }
+  },
+  {
+   "since": 78,
+   "id": "rwg",
+   "command": "roof_window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 2,
+    "position": [
+     6300,
+     4600
+    ],
+    "width_mm": 500,
+    "height_mm": 600,
+    "columns": 2,
+    "gap_mm": 120
+   }
+  },
+  {
+   "since": 79,
+   "id": "nrm",
+   "command": "dormer.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 0,
+    "position": [
+     5300,
+     300
+    ],
+    "kind": "half_hip",
+    "width_mm": 800,
+    "height_mm": 500,
+    "front_overhang_mm": 200
+   }
+  },
+  {
+   "since": 79,
+   "id": "frt",
+   "command": "dormer.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 2,
+    "position": [
+     5150,
+     5600
+    ],
+    "kind": "pediment",
+    "width_mm": 600,
+    "height_mm": 400,
+    "pediment": "segmental"
+   }
+  },
+  {
+   "since": 79,
+   "id": "bmb",
+   "command": "dormer.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 0,
+    "position": [
+     7500,
+     300
+    ],
+    "kind": "arched",
+    "width_mm": 700,
+    "height_mm": 400,
+    "rise_mm": 100
+   }
+  },
+  {
+   "since": 80,
+   "id": "ter",
+   "command": "dormer.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 2,
+    "kind": "gable",
+    "position": [
+     7400,
+     5500
+    ],
+    "width_mm": 700,
+    "height_mm": 500,
+    "placement": "recessed",
+    "depth_mm": 500,
+    "floor_mm": 2550,
+    "guard_height_mm": 1000
+   }
+  },
+  {
+   "since": 80,
+   "id": "ver",
+   "command": "roof_window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 0,
+    "position": [
+     6500,
+     2200
+    ],
+    "width_mm": 1500,
+    "height_mm": 700,
+    "operation": "glazed_roof",
+    "columns": 3,
+    "mullion_mm": 60
+   }
+  },
+  {
+   "since": 80,
+   "id": "bal",
+   "command": "roof_window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "plane_id": 2,
+    "position": [
+     3000,
+     4000
+    ],
+    "width_mm": 700,
+    "height_mm": 900,
+    "operation": "balcony"
+   }
+  },
+  {
+   "since": 81,
+   "id": "eli",
+   "command": "elevation.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "kind": "interior",
+    "wall_id": "$ref:w.wall_ids.0",
+    "side": "left",
+    "room_id": "$ref:r.updated.0",
+    "name": "Mur du séjour"
+   }
   }
  ]
 }

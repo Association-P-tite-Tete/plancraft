@@ -21,9 +21,12 @@ pub const TRADES: &[&str] = &[
     "rooms",
     "electricity",
     "water",
+    "hvac",
     "kitchen_bath",
+    "roof",
     "dimensions",
     "layout",
+    "site",
 ];
 
 /// Pastille du métier `trade` dans le rail : icône du manifeste (style pastille).
@@ -34,9 +37,12 @@ pub fn trade_icon(trade: &str) -> Option<&'static str> {
         "rooms" => "metier-rooms",
         "electricity" => "metier-outlet",
         "water" => "metier-drop",
+        "hvac" => "metier-hvac",
         "kitchen_bath" => "metier-kitchen",
+        "roof" => "metier-roof",
         "dimensions" => "metier-dims",
         "layout" => "metier-sheet",
+        "site" => "metier-terrain",
         _ => return None,
     })
 }
@@ -45,7 +51,7 @@ pub fn trade_icon(trade: &str) -> Option<&'static str> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Gesture {
-    /// Un clic : le point cliqué (`point`, `center` ou `origin`).
+    /// Un clic : le point cliqué (`point`, `center`, `origin` ou `position`).
     Point,
     /// Un clic sur un objet hôte : `<hôte>_id` et `offset`, position le long de l'hôte (mm).
     Host,
@@ -98,7 +104,9 @@ pub fn fills(gesture: Gesture, host: Option<&str>, schema: &Value) -> Result<Vec
     };
     let found = match gesture {
         Gesture::Apply => return Ok(Vec::new()),
-        Gesture::Point => first(&[&["point"], &["center"], &["origin"]]),
+        Gesture::Point => first(&[&["point"], &["center"], &["origin"], &["position"]]),
+        // Hôte `face` (S24.14) : la face visée, en cible (`target`) ou en objet et face nommée.
+        Gesture::Host if host == Some("face") => first(&[&["target"], &["object_id", "face"]]),
         Gesture::Host => {
             let host = host.ok_or("host")?;
             // Hôte visé par rapport à un autre objet, pris dans la sélection (`to_wall_id`).
@@ -106,12 +114,20 @@ pub fn fills(gesture: Gesture, host: Option<&str>, schema: &Value) -> Result<Vec
             if has(&target) {
                 return Ok(vec![target]);
             }
+            // Hôte composé (S24.20) : `host: {wall_id}` et le point cliqué dans `position`.
             let id = format!("{host}_id");
-            // Position le long de l'hôte facultative : une élévation ne prend que le mur.
+            if has("host") && has("position") && !has(&id) {
+                return Ok(vec![format!("host.{id}"), "position".to_owned()]);
+            }
+            // Position le long de l'hôte, ou côté visé (doublage, élévation), facultatifs.
             has(&id).then(|| {
                 let mut v = vec![id];
-                if let Some(f) = ["offset", "at"].into_iter().find(|f| has(f)) {
+                if let Some(f) = ["offset", "at", "side"].into_iter().find(|f| has(f)) {
                     v.push(f.to_owned());
+                    // Côté d'un mur qui peut border plusieurs pièces : aussi l'endroit visé.
+                    if f == "side" && has("wall_offset") {
+                        v.push("wall_offset".to_owned());
+                    }
                 }
                 v
             })
@@ -123,7 +139,7 @@ pub fn fills(gesture: Gesture, host: Option<&str>, schema: &Value) -> Result<Vec
             &["origin", "direction_deg"],
         ]),
         Gesture::Polyline => first(&[&["points"]]),
-        Gesture::Polygon | Gesture::Rectangle => first(&[&["polygon"], &["points"]]),
+        Gesture::Polygon | Gesture::Rectangle => first(&[&["polygon"], &["points"], &["zone"]]),
         Gesture::Anchors => first(&[
             &["anchors"],
             &["target", "text_point"],
@@ -200,6 +216,65 @@ const fn with(mut t: ToolSpec, defaults: &'static str) -> ToolSpec {
     t
 }
 
+/// Outil d'un type de sanitaire (S24.9/REQ-01) : `plumb.fixture.place` avec sa sorte, geste
+/// `point`, palette avancée.
+const fn plumb(
+    id: &'static str,
+    defaults: &'static str,
+    icon: &'static str,
+    rank: u32,
+) -> ToolSpec {
+    with(
+        by(
+            tool(
+                id,
+                "plumb.fixture.place",
+                "water",
+                icon,
+                rank,
+                Mode::Advanced,
+            ),
+            Gesture::Point,
+        ),
+        defaults,
+    )
+}
+
+/// Outil d'un type d'appareil électrique (S24.8/REQ-01) : `elec.place` avec sa sorte, geste
+/// `point`, palette avancée.
+const fn elec(id: &'static str, defaults: &'static str, icon: &'static str, rank: u32) -> ToolSpec {
+    with(
+        by(
+            tool(id, "elec.place", "electricity", icon, rank, Mode::Advanced),
+            Gesture::Point,
+        ),
+        defaults,
+    )
+}
+
+/// Outil d'un type d'équipement de chauffage ou de ventilation (S24.20/REQ-01) : `hvac.place`
+/// avec son type. Le geste suit le premier support du type dans `data/hvac/types.json` : un mur
+/// à viser, un point au sol ou au plafond, le contour d'un plancher chauffant.
+const fn hvac(
+    id: &'static str,
+    defaults: &'static str,
+    icon: &'static str,
+    rank: u32,
+    gesture: Gesture,
+) -> ToolSpec {
+    let mut t = with(
+        by(
+            tool(id, "hvac.place", "hvac", icon, rank, Mode::Simple),
+            gesture,
+        ),
+        defaults,
+    );
+    if matches!(gesture, Gesture::Host) {
+        t.host = Some("wall");
+    }
+    t
+}
+
 use Gesture::{Anchors, Point, Polygon, Polyline, Segment};
 use Mode::{Advanced, Simple};
 
@@ -270,13 +345,19 @@ pub const TOOLS: &[ToolSpec] = &[
         ),
         r#"{"distance": 100.0}"#,
     ),
-    tool(
-        "lining",
-        "lining.create",
-        "structure",
-        "lining",
-        30,
-        Advanced,
+    with(
+        on(
+            tool(
+                "lining",
+                "lining.create",
+                "structure",
+                "lining",
+                30,
+                Advanced,
+            ),
+            "wall",
+        ),
+        r#"{"mode": "glued", "insulation": 100.0, "board": 12.5}"#,
     ),
     by(
         tool("slab", "slab.create", "structure", "slab", 40, Advanced),
@@ -296,6 +377,36 @@ pub const TOOLS: &[ToolSpec] = &[
         ),
         r#"{"usage": "shaft"}"#,
     ),
+    // Hauteurs, sections et entraxes : valeurs de départ, modifiables dans la barre de commande ;
+    // les seuils réglementaires restent au référentiel (`railing.check`, INV-7).
+    with(
+        by(
+            tool(
+                "dropceiling",
+                "dropceiling.create",
+                "structure",
+                "dropceiling",
+                52,
+                Simple,
+            ),
+            Polygon,
+        ),
+        r#"{"height": 2400.0}"#,
+    ),
+    with(
+        by(
+            tool(
+                "boxing",
+                "boxing.create",
+                "structure",
+                "boxing",
+                55,
+                Advanced,
+            ),
+            Polyline,
+        ),
+        r#"{"section": {"width": 200.0, "height": 200.0}, "against": "wall"}"#,
+    ),
     with(
         by(
             tool("stair", "stair.create", "structure", "stair", 60, Simple),
@@ -304,8 +415,45 @@ pub const TOOLS: &[ToolSpec] = &[
         r#"{"shape": "straight", "width": 900.0}"#,
     ),
     with(
-        tool("roof", "roof.generate", "structure", "roof", 70, Simple),
-        r#"{"shape": "gable"}"#,
+        by(
+            tool(
+                "railing",
+                "railing.create",
+                "structure",
+                "railing",
+                65,
+                Simple,
+            ),
+            Polyline,
+        ),
+        r#"{"kind": "guard", "height_mm": 1000.0, "infill": {"type": "balusters", "spacing": 110.0}}"#,
+    ),
+    // Rénovation (S24.19) : un clic démolit l'élément existant visé, Entrée la sélection.
+    key(
+        tool(
+            "renovation-demolish",
+            "phase.demolish",
+            "structure",
+            "ph-demo",
+            80,
+            Advanced,
+        ),
+        "X",
+    ),
+    // Désordre constaté en visite (S24.19) : un clic pose le repère, à préciser ensuite.
+    with(
+        by(
+            tool(
+                "defect-add",
+                "defect.add",
+                "structure",
+                "defect",
+                90,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "crack", "severity": 2}"#,
     ),
     // Ouvertures
     key(
@@ -370,7 +518,32 @@ pub const TOOLS: &[ToolSpec] = &[
         tool("text", "annotation.text", "rooms", "text", 20, Simple),
         Point,
     ),
-    tool("table", "schedule.create", "rooms", "table", 30, Advanced),
+    with(
+        tool("table", "schedule.create", "rooms", "table", 30, Advanced),
+        r#"{"category": "rooms"}"#,
+    ),
+    // Matériaux (S24.14) : pinceau et pipette sur la face visée (hôte `face`).
+    key(
+        on(
+            tool("brush", "material.apply", "rooms", "brush", 40, Simple),
+            "face",
+        ),
+        "B",
+    ),
+    key(
+        on(
+            tool(
+                "eyedropper",
+                "material.pick",
+                "rooms",
+                "eyedropper",
+                50,
+                Simple,
+            ),
+            "face",
+        ),
+        "I",
+    ),
     // Électricité
     with(
         by(
@@ -411,6 +584,166 @@ pub const TOOLS: &[ToolSpec] = &[
         "circuit",
         50,
         Advanced,
+    ),
+    // Liaison commande → points commandés (S24.8/REQ-05) : outil propre de la vue.
+    key(
+        tool(
+            "elec-link",
+            "elec.link",
+            "electricity",
+            "switch",
+            45,
+            Advanced,
+        ),
+        "L",
+    ),
+    // Un outil par type d'appareil de data/elec/devices.json (S24.8/REQ-01).
+    elec(
+        "elec-double-switch",
+        r#"{"kind": "double_switch"}"#,
+        "switch",
+        100,
+    ),
+    elec(
+        "elec-two-way-switch",
+        r#"{"kind": "two_way_switch"}"#,
+        "switch",
+        101,
+    ),
+    elec(
+        "elec-intermediate-switch",
+        r#"{"kind": "intermediate_switch"}"#,
+        "switch",
+        102,
+    ),
+    elec(
+        "elec-pilot-light-switch",
+        r#"{"kind": "pilot_light_switch"}"#,
+        "switch",
+        103,
+    ),
+    elec(
+        "elec-push-button",
+        r#"{"kind": "push_button"}"#,
+        "switch",
+        104,
+    ),
+    elec("elec-dimmer", r#"{"kind": "dimmer"}"#, "switch", 105),
+    elec(
+        "elec-shutter-control",
+        r#"{"kind": "shutter_control"}"#,
+        "switch",
+        106,
+    ),
+    elec("elec-wall-light", r#"{"kind": "wall_light"}"#, "light", 107),
+    elec("elec-spotlight", r#"{"kind": "spotlight"}"#, "light", 108),
+    elec(
+        "elec-batten-light",
+        r#"{"kind": "batten_light"}"#,
+        "light",
+        109,
+    ),
+    elec(
+        "elec-waterproof-light",
+        r#"{"kind": "waterproof_light"}"#,
+        "light",
+        110,
+    ),
+    elec(
+        "elec-switched-socket",
+        r#"{"kind": "switched_socket"}"#,
+        "outlet",
+        111,
+    ),
+    elec(
+        "elec-waterproof-socket",
+        r#"{"kind": "waterproof_socket"}"#,
+        "outlet",
+        112,
+    ),
+    elec("elec-rj45", r#"{"kind": "rj45"}"#, "outlet", 113),
+    elec("elec-tv-socket", r#"{"kind": "tv_socket"}"#, "outlet", 114),
+    elec(
+        "elec-usb-socket",
+        r#"{"kind": "usb_socket"}"#,
+        "outlet",
+        115,
+    ),
+    elec(
+        "elec-cable-outlet",
+        r#"{"kind": "cable_outlet"}"#,
+        "outlet",
+        116,
+    ),
+    elec("elec-socket32a", r#"{"kind": "socket32a"}"#, "outlet", 117),
+    elec("elec-hob", r#"{"kind": "hob"}"#, "outlet", 118),
+    elec("elec-oven", r#"{"kind": "oven"}"#, "outlet", 119),
+    elec(
+        "elec-washing-machine",
+        r#"{"kind": "washing_machine"}"#,
+        "outlet",
+        120,
+    ),
+    elec(
+        "elec-dishwasher",
+        r#"{"kind": "dishwasher"}"#,
+        "outlet",
+        121,
+    ),
+    elec("elec-dryer", r#"{"kind": "dryer"}"#, "outlet", 122),
+    elec(
+        "elec-water-heater",
+        r#"{"kind": "water_heater"}"#,
+        "outlet",
+        123,
+    ),
+    elec(
+        "elec-heating-outlet",
+        r#"{"kind": "heating_outlet"}"#,
+        "outlet",
+        124,
+    ),
+    elec(
+        "elec-ev-charger",
+        r#"{"kind": "ev_charger"}"#,
+        "outlet",
+        125,
+    ),
+    elec(
+        "elec-distribution-board",
+        r#"{"kind": "distribution_board"}"#,
+        "panel",
+        126,
+    ),
+    elec(
+        "elec-communication-box",
+        r#"{"kind": "communication_box"}"#,
+        "panel",
+        127,
+    ),
+    elec(
+        "elec-junction-box",
+        r#"{"kind": "junction_box"}"#,
+        "outlet",
+        128,
+    ),
+    elec(
+        "elec-ventilation",
+        r#"{"kind": "ventilation"}"#,
+        "outlet",
+        129,
+    ),
+    elec(
+        "elec-smoke-detector",
+        r#"{"kind": "smoke_detector"}"#,
+        "outlet",
+        130,
+    ),
+    elec(
+        "elec-earth-electrode",
+        r#"{"kind": "earth_electrode"}"#,
+        "outlet",
+        131,
     ),
     // Eau
     with(
@@ -455,6 +788,124 @@ pub const TOOLS: &[ToolSpec] = &[
         ),
         r#"{"kind": "shower"}"#,
     ),
+    // Outil Réseau (S24.9/REQ-04) : réseau, diamètre et pente choisis dans la barre.
+    key(
+        with(
+            by(
+                tool(
+                    "plumb-network",
+                    "plumb.pipe.create",
+                    "water",
+                    "drop",
+                    60,
+                    Advanced,
+                ),
+                Polyline,
+            ),
+            r#"{"network": "cold"}"#,
+        ),
+        "E",
+    ),
+    // Un outil par type de data/plumbing/fixtures.json (S24.9/REQ-01).
+    plumb("plumb-basin", r#"{"kind": "basin"}"#, "sink", 100),
+    plumb(
+        "plumb-shower-tray",
+        r#"{"kind": "shower_tray"}"#,
+        "shower",
+        101,
+    ),
+    plumb("plumb-bathtub", r#"{"kind": "bathtub"}"#, "shower", 102),
+    plumb(
+        "plumb-wall-hung-wc",
+        r#"{"kind": "wall_hung_wc"}"#,
+        "wc",
+        103,
+    ),
+    plumb("plumb-bidet", r#"{"kind": "bidet"}"#, "wc", 104),
+    plumb("plumb-sink", r#"{"kind": "sink"}"#, "sink", 105),
+    plumb(
+        "plumb-washing-machine",
+        r#"{"kind": "washing_machine"}"#,
+        "drop",
+        106,
+    ),
+    plumb("plumb-dishwasher", r#"{"kind": "dishwasher"}"#, "drop", 107),
+    plumb(
+        "plumb-water-heater",
+        r#"{"kind": "water_heater"}"#,
+        "drop",
+        108,
+    ),
+    plumb(
+        "plumb-outdoor-tap",
+        r#"{"kind": "outdoor_tap"}"#,
+        "drop",
+        109,
+    ),
+    // Un outil par type de data/hvac/types.json (S24.20/REQ-01).
+    hvac(
+        "hvac-radiator",
+        r#"{"type": "radiator"}"#,
+        "hvac-radiator",
+        10,
+        Gesture::Host,
+    ),
+    hvac(
+        "hvac-underfloor-heating",
+        r#"{"type": "underfloor_heating"}"#,
+        "hvac-underfloor-heating",
+        20,
+        Polygon,
+    ),
+    hvac(
+        "hvac-heat-pump-indoor",
+        r#"{"type": "heat_pump_indoor"}"#,
+        "hvac-heat-pump-indoor",
+        30,
+        Gesture::Host,
+    ),
+    hvac(
+        "hvac-heat-pump-outdoor",
+        r#"{"type": "heat_pump_outdoor"}"#,
+        "hvac-heat-pump-outdoor",
+        40,
+        Point,
+    ),
+    hvac(
+        "hvac-boiler",
+        r#"{"type": "boiler"}"#,
+        "hvac-boiler",
+        50,
+        Gesture::Host,
+    ),
+    hvac(
+        "hvac-water-tank",
+        r#"{"type": "water_tank"}"#,
+        "hvac-water-tank",
+        60,
+        Point,
+    ),
+    hvac(
+        "hvac-ventilation-unit",
+        r#"{"type": "ventilation_unit"}"#,
+        "hvac-ventilation-unit",
+        70,
+        Point,
+    ),
+    hvac(
+        "hvac-extract-vent",
+        r#"{"type": "extract_vent"}"#,
+        "hvac-extract-vent",
+        80,
+        Point,
+    ),
+    hvac(
+        "hvac-air-inlet",
+        r#"{"type": "air_inlet"}"#,
+        "hvac-air-inlet",
+        90,
+        Gesture::Host,
+    ),
     // Cuisine et bains
     with(
         by(
@@ -490,7 +941,7 @@ pub const TOOLS: &[ToolSpec] = &[
             ),
             Point,
         ),
-        r#"{"kind": "sink", "width": 800.0, "depth": 450.0}"#,
+        r#"{"kind": "sink"}"#,
     ),
     tool(
         "backsplash",
@@ -512,7 +963,34 @@ pub const TOOLS: &[ToolSpec] = &[
             ),
             Point,
         ),
-        r#"{"kind": "hob"}"#,
+        r#"{"kind": "hob", "attach": true}"#,
+    ),
+    // Toiture (S24.23) : lucarne et fenêtre de toit posées d'un clic sur un pan ; types et
+    // dimensions de `roof_opening.types` (S15.10).
+    with(
+        tool("roof", "roof.generate", "roof", "roof", 10, Simple),
+        r#"{"shape": "gable"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "roof-window",
+                "roof_window.place",
+                "roof",
+                "roof-window",
+                20,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"operation": "pivot", "width_mm": 780.0, "height_mm": 980.0}"#,
+    ),
+    with(
+        by(
+            tool("dormer", "dormer.create", "roof", "dormer", 30, Simple),
+            Point,
+        ),
+        r#"{"kind": "gable", "width_mm": 1200.0, "height_mm": 1000.0}"#,
     ),
     // Cotation et vues : cotes et annotations à la souris (S24.10/REQ-01)
     key(
@@ -601,6 +1079,18 @@ pub const TOOLS: &[ToolSpec] = &[
         20,
         Simple,
     ),
+    // Fond de plan à l'échelle : les deux bouts d'une cote connue, puis sa longueur.
+    by(
+        tool(
+            "underlay-scale",
+            "underlay.scale",
+            "dimensions",
+            "scan",
+            22,
+            Simple,
+        ),
+        Segment,
+    ),
     with(
         by(
             tool(
@@ -630,8 +1120,165 @@ pub const TOOLS: &[ToolSpec] = &[
         ),
         r#"{"kind": "interior", "side": "left"}"#,
     ),
+    // Façade du mur cliqué, vue de dehors.
+    with(
+        on(
+            tool(
+                "facade",
+                "elevation.create",
+                "dimensions",
+                "elevation",
+                42,
+                Advanced,
+            ),
+            "wall",
+        ),
+        r#"{"kind": "facade"}"#,
+    ),
     // Mise en page
-    tool("sheet", "sheet.create", "layout", "sheet", 10, Advanced),
+    with(
+        tool("sheet", "sheet.create", "layout", "sheet", 10, Advanced),
+        r#"{"format": "A3", "orientation": "landscape"}"#,
+    ),
+    // Terrain (S24.15) : contour de la parcelle saisi à la main (cadastre hors ligne), puis
+    // éléments du site posés d'un clic (une clôture : ligne brisée).
+    by(
+        tool(
+            "site-parcel",
+            "site.parcel.set",
+            "site",
+            "site-parcel",
+            5,
+            Simple,
+        ),
+        Polygon,
+    ),
+    with(
+        by(
+            tool(
+                "site-access",
+                "site.feature.place",
+                "site",
+                "site-access",
+                10,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "access"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "site-parking",
+                "site.feature.place",
+                "site",
+                "site-parking",
+                20,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "parking"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "site-fence",
+                "site.feature.place",
+                "site",
+                "site-fence",
+                30,
+                Simple,
+            ),
+            Polyline,
+        ),
+        r#"{"kind": "fence"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "site-tree",
+                "site.feature.place",
+                "site",
+                "site-tree",
+                40,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "tree"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "site-water",
+                "site.feature.place",
+                "site",
+                "site-water",
+                50,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "water"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "site-electricity",
+                "site.feature.place",
+                "site",
+                "site-electricity",
+                60,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "electricity"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "site-sewer",
+                "site.feature.place",
+                "site",
+                "site-sewer",
+                70,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "sewer"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "site-telecom",
+                "site.feature.place",
+                "site",
+                "site-telecom",
+                80,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "telecom"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "site-gas",
+                "site.feature.place",
+                "site",
+                "site-gas",
+                90,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "gas"}"#,
+    ),
 ];
 
 /// Bloc `tool` d'une commande, tel que `command.list` le rend (REQ-02).

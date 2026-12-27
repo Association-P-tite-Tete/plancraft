@@ -4,7 +4,8 @@
 //!   versionné qui vieillirait avec le format) : maison R+1 sur cave d'environ 90 m² habitables
 //!   ([`house`], REQ-01, REQ-02) et immeuble R+8 de 120 logements ([`tower`], REQ-08).
 //! - Mesures : ouverture par `project.open` ([`measure_open`], REQ-03), temps de trame en plan et
-//!   en 3D ([`measure_frames`], REQ-08), taille compressée du wasm ([`gzip_size`], REQ-09).
+//!   en 3D ([`measure_frames`], REQ-08), pas du curseur du soleil dans l'application
+//!   ([`measure_sun_step`]), taille compressée du wasm ([`gzip_size`], REQ-09).
 //! - Budgets de l'architecture (ADR 0001, § 4) et comparaison avec la branche principale
 //!   ([`Report::check`], REQ-04, REQ-05, REQ-09).
 
@@ -22,6 +23,7 @@ pub use immeuble::immeuble;
 use plancraft_commands::view::PlanView;
 use plancraft_commands::view3d::View3d;
 use plancraft_commands::{CommandError, Env, IoError, Registry, Workspace};
+use plancraft_desktop::Desktop;
 use plancraft_model::{LevelKind, Project, ProjectId};
 use plancraft_render::{plan_scene, Adapter, PlanRenderer};
 use serde::{Deserialize, Serialize};
@@ -35,6 +37,8 @@ pub const OPEN_BUDGET_MS: f64 = 2000.0;
 pub const PLAN_FRAME_BUDGET_MS: f64 = 1000.0 / 120.0;
 /// Vue 3D à 60 images par seconde : temps de trame p99 (REQ-09).
 pub const FRAME_3D_BUDGET_MS: f64 = 1000.0 / 60.0;
+/// Ombres de l'heure choisie au curseur du soleil : temps de trame p99 (S24.24/REQ-06).
+pub const SUN_FRAME_BUDGET_MS: f64 = 100.0;
 /// Paquet wasm compressé : 15 Mo (REQ-09).
 pub const WASM_BUDGET_BYTES: u64 = 15 * 1000 * 1000;
 /// Hausse de la médiane d'ouverture au-delà de laquelle la PR reçoit un avertissement (REQ-05).
@@ -43,6 +47,8 @@ pub const REGRESSION_RATIO: f64 = 0.20;
 pub const OPEN_RUNS: usize = 10;
 /// Images par mesure de trame.
 pub const FRAME_RUNS: usize = 120;
+/// Nombre de pas du curseur du soleil mesurés, un par quart d'heure de 6 h à 21 h.
+pub const SUN_STEP_RUNS: usize = 60;
 /// Taille de la fenêtre des mesures de trame, en pixels.
 pub const VIEWPORT: [u32; 2] = [1280, 720];
 
@@ -533,6 +539,13 @@ pub struct Frames {
     pub plan: Stats,
     #[serde(rename = "3d")]
     pub view3d: Stats,
+    /// 3D quand l'heure du soleil change (S24.24/REQ-06) ; absent d'un ancien rapport.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sun: Option<Stats>,
+    /// Pas entier du curseur du soleil dans l'application, plan et 3D côte à côte (#674) ;
+    /// absent d'un ancien rapport.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sun_step: Option<Stats>,
 }
 
 /// Mesure `runs` images en plan (déplacement de la vue sur le niveau du milieu) et en 3D
@@ -590,12 +603,94 @@ pub fn measure_frames(p: &Project, runs: usize) -> Option<Frames> {
             d
         })
         .collect();
+    let mut located = p.clone();
+    located.site.location = Some(plancraft_model::Location {
+        lat: 47.32,
+        lon: 5.04,
+        timezone: "Europe/Paris".into(),
+    });
+    let _ = r.render_3d(&located, &view, VIEWPORT);
+    let sun: Vec<Duration> = (0..runs)
+        .map(|i| {
+            // De 6 h à 21 h le 21 juin, comme le curseur.
+            let minutes = 6 * 60 + 15 * 60 * i / runs;
+            let v = View3d {
+                sun_preview: Some(format!(
+                    "2026-06-21T{:02}:{:02}",
+                    minutes / 60,
+                    minutes % 60
+                )),
+                ..view.clone()
+            };
+            let start = Instant::now();
+            let img = r.render_3d(&located, &v, VIEWPORT);
+            let d = start.elapsed();
+            assert_eq!(img.width, VIEWPORT[0]);
+            d
+        })
+        .collect();
     Some(Frames {
         adapter,
         software,
         plan: Stats::of(&plan),
         view3d: Stats::of(&frames3d),
+        sun: Some(Stats::of(&sun)),
+        sun_step: None,
     })
+}
+
+/// Mesure `runs` pas du curseur du soleil comme l'application les fait (#674), plan et 3D côte à
+/// côte : la commande, ce que les panneaux relisent, puis l'image de la zone de dessin. `None`
+/// sans adaptateur graphique.
+pub fn measure_sun_step(path: &Path, runs: usize) -> Option<Stats> {
+    let env = plancraft_commands::SystemEnv::with_data_dir(work_dir().join("bureau"));
+    let mut d = Desktop::with_adapter(Arc::new(env), "fr", Adapter::Auto);
+    d.resize(VIEWPORT[0], VIEWPORT[1]);
+    let path = path.to_str().expect("chemin en UTF-8");
+    d.open(path).expect("ouverture du projet");
+    let doc = d.doc().expect("projet ouvert").to_owned();
+    let call = |d: &mut Desktop, name: &str, input: Value| {
+        d.ui_call(name, input)
+            .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+    };
+    call(
+        &mut d,
+        "site.set_location",
+        json!({ "lat": 47.32, "lon": 5.04 }),
+    );
+    let right = json!({ "doc": doc, "view": { "kind": "3d" }, "pane": "right" });
+    call(&mut d, "ui.views.open", right);
+    call(
+        &mut d,
+        "ui.views.split",
+        json!({ "doc": doc, "split": true }),
+    );
+    // Image d'échauffement, hors mesure. Seule l'absence d'adaptateur se passe de mesure.
+    match d.frame() {
+        Ok(_) => {}
+        Err(e) if e.code == "render_unavailable" => {
+            eprintln!("banc : {}, pas du soleil non mesuré", e.message);
+            return None;
+        }
+        Err(e) => panic!("image de la zone de dessin : {e:?}"),
+    }
+    let steps: Vec<Duration> = (0..runs)
+        .map(|i| {
+            let minutes = 6 * 60 + 15 * 60 * i / runs;
+            let instant = format!("2026-06-21T{:02}:{:02}", minutes / 60, minutes % 60);
+            let start = Instant::now();
+            call(
+                &mut d,
+                "view.3d.mode",
+                json!({ "doc": doc, "view_id": "3d", "sun_preview": instant }),
+            );
+            let _ = (d.status(), d.levels(), d.inspector(), d.variants());
+            let _ = (d.panels(), d.layout(), d.views_state());
+            d.frame().expect("image de la zone de dessin");
+            start.elapsed()
+        })
+        .collect();
+    Some(Stats::of(&steps))
 }
 
 /// Emprise en plan des murs du projet, en mm.
@@ -672,10 +767,16 @@ impl Report {
             }
         }
         if let Some(f) = &self.frames {
-            for (name, stats, budget) in [
+            let (sun, step) = (f.sun.as_ref(), f.sun_step.as_ref());
+            let measures = [
                 ("plan", &f.plan, PLAN_FRAME_BUDGET_MS),
                 ("3D", &f.view3d, FRAME_3D_BUDGET_MS),
-            ] {
+            ];
+            for (name, stats, budget) in measures
+                .into_iter()
+                .chain(sun.map(|s| ("3D au soleil", s, SUN_FRAME_BUDGET_MS)))
+                .chain(step.map(|s| ("du curseur du soleil", s, SUN_FRAME_BUDGET_MS)))
+            {
                 if stats.p99_ms > budget {
                     let msg = format!(
                         "trame {name} de l'immeuble R+8 : p99 {:.1} ms > budget {budget:.1} ms ({})",
@@ -730,6 +831,18 @@ impl Report {
                     "| Trame 3D R+8, p99 ({}) | {:.1} ms | {FRAME_3D_BUDGET_MS:.1} ms | — |\n",
                     f.adapter, f.view3d.p99_ms
                 );
+                if let Some(sun) = &f.sun {
+                    s += &format!(
+                        "| Trame 3D R+8 quand l'heure change, p99 ({}) | {:.1} ms | {SUN_FRAME_BUDGET_MS:.0} ms | — |\n",
+                        f.adapter, sun.p99_ms
+                    );
+                }
+                if let Some(step) = &f.sun_step {
+                    s += &format!(
+                        "| Pas du curseur du soleil R+8, plan et 3D, p99 ({}) | {:.1} ms | {SUN_FRAME_BUDGET_MS:.0} ms | — |\n",
+                        f.adapter, step.p99_ms
+                    );
+                }
             }
             None => {
                 s += "| Trames plan et 3D | non mesurées (pas d'adaptateur graphique) | — | — |\n"

@@ -307,6 +307,82 @@ fn req07_fichier_non_image_refuse() {
     assert!(t.project().defects.is_empty());
 }
 
+/// PNG reconnu à son en-tête mais coupé au milieu de ses pixels.
+fn cut_png() -> Vec<u8> {
+    let raster = Raster {
+        width: 16,
+        height: 12,
+        rgba: (0..16 * 12 * 4).map(|i| (i * 37 % 251) as u8).collect(),
+    };
+    let mut png = encode_image(&raster, Kind::Png);
+    png.truncate(png.len() / 2);
+    png
+}
+
+/// S24.19 : une image illisible, reconnue à son en-tête, est refusée à l'ajout (par fichier ou par
+/// ressource) au lieu de manquer au rapport.
+#[test]
+fn s24_19_photo_coupee_refusee() {
+    let mut t = T::new();
+    t.file("/visite/coupee.png", cut_png());
+    let asset = t.ok(
+        "asset.add",
+        json!({"path": "/visite/coupee.png", "media_type": "image/png"}),
+    )["asset_id"]
+        .clone();
+    let input = |key: &str, v: serde_json::Value| {
+        let mut i = json!({"level_id": t.level, "position": [0.0, 0.0], "kind": "other",
+                           "severity": 1});
+        i[key] = json!([v]);
+        i
+    };
+    let (by_path, by_asset) = (
+        input("photos", json!("/visite/coupee.png")),
+        input("asset_ids", asset),
+    );
+    for (i, at) in [(by_path, "/photos/0"), (by_asset, "/asset_ids/0")] {
+        let e = t.run("defect.add", i).unwrap_err();
+        assert_eq!(
+            (e.code.as_str(), e.path.as_str()),
+            ("unsupported_image", at)
+        );
+    }
+    assert!(t.project().defects.is_empty());
+}
+
+/// S24.19 : un projet d'avant ce contrôle garde sa photo illisible ; annuler, rétablir et rejouer
+/// ne perdent ni le désordre ni les suivants. Après quoi un ajout direct est encore contrôlé.
+#[test]
+fn s24_19_rejeu_d_une_photo_admise_avant_le_controle() {
+    let mut t = T::new();
+    t.file("/visite/p.jpg", photo(10, None));
+    let add = |photos: Value| {
+        json!({"level_id": t.level, "position": [0.0, 0.0], "kind": "wood", "severity": 3,
+               "photos": photos})
+    };
+    let (first, second) = (add(json!(["/visite/p.jpg"])), add(json!([])));
+    let id = t.ok("defect.add", first)["photos"][0].clone();
+    let id = id.as_str().unwrap().to_owned();
+    t.ok("defect.add", second);
+    let d = t.ws.docs.get_mut(&t.doc).unwrap();
+    d.assets.insert(id.clone(), Arc::new(cut_png()));
+    t.ok("history.undo", json!({}));
+    t.ok("history.undo", json!({}));
+    t.ok("history.redo", json!({}));
+    t.ok("history.redo", json!({}));
+    assert_eq!(t.project().defects.len(), 2);
+    assert_eq!(t.project().defects[0].photos, std::slice::from_ref(&id));
+    let copy = t.ok("history.replay", json!({}))["doc"].clone();
+    let copy = &t.ws.docs[copy.as_str().unwrap()].project;
+    assert_eq!(copy.defects, t.project().defects);
+    t.ok("history.undo", json!({}));
+    t.ok("history.undo", json!({}));
+    let direct = json!({"level_id": t.level, "position": [0.0, 0.0], "kind": "wood",
+                        "severity": 3, "asset_ids": [id]});
+    let e = t.run("defect.add", direct).unwrap_err();
+    assert_eq!(e.code, "unsupported_image");
+}
+
 #[test]
 fn rejeu_sans_relire_les_photos() {
     let mut t = T::new();
@@ -322,4 +398,432 @@ fn rejeu_sans_relire_les_photos() {
     assert!(t.project().defects.is_empty());
     t.ok("history.redo", json!({}));
     assert_eq!(t.project().defects[0].photos.len(), 1);
+}
+
+/// S24.19/REQ-09, REQ-10 : pièce déduite de la position (repère dans la pièce, sur son mur, loin
+/// dehors) ; un repère se sélectionne et se cadre ; retiré, il sort de la sélection.
+#[test]
+fn s24_19_piece_selection_et_cadrage() {
+    let mut t = T::new();
+    let level = t.level.clone();
+    t.run(
+        "wall.create",
+        json!({ "level_id": level, "points": [[0, 0], [4000, 0], [4000, 3000], [0, 3000]],
+                "closed": true, "thickness": 200 }),
+    )
+    .unwrap();
+    let mut ids = Vec::new();
+    for at in [[1000, 1000], [2000, 0], [2000, -5000]] {
+        let out = t
+            .run(
+                "defect.add",
+                json!({ "level_id": level, "position": at, "kind": "crack", "severity": 1 }),
+            )
+            .unwrap();
+        ids.push(out["defect_id"].clone());
+    }
+    let list = t.run("defect.list", json!({})).unwrap()["defects"].clone();
+    assert!(list[0]["room_name"].is_string(), "{list}");
+    assert_eq!(list[1]["room_id"], list[0]["room_id"]);
+    assert!(list[2]["room_id"].is_null() && list[2]["room_name"].is_null());
+    let sel = t
+        .run("selection.set", json!({ "object_ids": [ids[2]] }))
+        .unwrap();
+    assert_eq!(sel["selection"][0]["category"], "defect");
+    assert_eq!(sel["selection"][0]["update_command"], "defect.update");
+    let fit = t
+        .run(
+            "view.fit",
+            json!({ "view_id": "plan", "object_ids": [ids[2]] }),
+        )
+        .unwrap();
+    assert_eq!(fit["bbox"], json!([0.0, -7000.0, 4000.0, -3000.0]));
+    // Un repère n'est pas un élément du bâtiment : la description du projet n'en compte pas.
+    let d = t.run("project.describe", json!({})).unwrap();
+    assert!(!d.to_string().contains("\"defect\""));
+    t.run("defect.delete", json!({ "defect_id": ids[2] }))
+        .unwrap();
+    let sel = t.run("selection.get", json!({})).unwrap();
+    assert_eq!(sel["object_ids"], json!([]));
+}
+
+// --- S24.19 : désordre rattaché à un mur ---------------------------------------------------------
+
+impl T {
+    /// Mur seul de 200 mm d'épaisseur, tracé au milieu.
+    fn wall(&mut self, a: [f64; 2], b: [f64; 2]) -> String {
+        let input = json!({ "level_id": self.level, "points": [a, b], "closed": false,
+                            "thickness": 200 });
+        let out = self.ok("wall.create", input);
+        out["wall_ids"][0].as_str().unwrap().to_owned()
+    }
+
+    /// Désordre au point `at` ; `extra` complète l'entrée.
+    fn defect(&mut self, at: [f64; 2], extra: Value) -> Value {
+        let mut input = json!({ "level_id": self.level, "position": at, "kind": "crack",
+                                "severity": 2 });
+        for (k, v) in extra.as_object().unwrap() {
+            input[k] = v.clone();
+        }
+        self.ok("defect.add", input)
+    }
+
+    fn at(&self, i: usize) -> [f64; 2] {
+        self.project().defects[i].position
+    }
+
+    fn host(&self, i: usize) -> Option<String> {
+        let d = &self.project().defects[i];
+        d.wall.as_ref().map(|a| a.wall_id.to_string())
+    }
+
+    /// Exécute `name`, contrôle `check`, puis annuler, rétablir et rejouer redonnent les mêmes
+    /// désordres.
+    fn followed(&mut self, name: &str, input: Value, check: impl Fn(&T)) {
+        let before = self.project().defects.clone();
+        self.ok(name, input);
+        check(self);
+        let after = self.project().defects.clone();
+        self.ok("history.undo", json!({}));
+        assert_eq!(self.project().defects, before, "annuler {name}");
+        self.ok("history.redo", json!({}));
+        assert_eq!(self.project().defects, after, "rétablir {name}");
+        let copy = self.ok("history.replay", json!({}))["doc"].clone();
+        let copy = &self.ws.docs[copy.as_str().unwrap()].project;
+        assert_eq!(copy.defects, after, "rejouer {name}");
+    }
+}
+
+fn near(a: [f64; 2], b: [f64; 2]) {
+    let d = (a[0] - b[0]).hypot(a[1] - b[1]);
+    assert!(d < 0.02, "{a:?} attendu {b:?}");
+}
+
+/// Le mur est pris dans son épaisseur ou à moins de 200 mm ; la position notée ne bouge pas.
+#[test]
+fn s24_19_rattachement() {
+    let mut t = T::new();
+    let w = t.wall([0.0, 0.0], [4000.0, 0.0]);
+    for (at, extra, host) in [
+        ([1000.0, 30.0], json!({}), true),
+        ([1000.0, 250.0], json!({}), true),
+        ([1000.0, 400.0], json!({}), false),
+        ([1000.0, 400.0], json!({ "wall_id": w }), true),
+        ([1000.0, 0.0], json!({ "wall_id": null }), false),
+        ([-900.0, 0.0], json!({}), false),
+    ] {
+        let out = t.defect(at, extra.clone());
+        let i = t.project().defects.len() - 1;
+        assert_eq!(t.at(i), at);
+        assert_eq!(t.host(i), host.then(|| w.clone()), "{at:?} {extra}");
+        assert_eq!(out["wall_id"].as_str(), host.then_some(w.as_str()));
+    }
+    let list = t.ok("defect.list", json!({}))["defects"].clone();
+    assert_eq!(list[0]["wall_id"], json!(w));
+    assert!(list[2].get("wall_id").is_none());
+    // Mur inconnu, ou point au-delà de ses bouts : refusé, rien n'est ajouté.
+    let level = t.level.clone();
+    let bad = |at: [f64; 2], wall: &str| {
+        json!({ "level_id": level, "position": at, "kind": "crack", "severity": 1,
+                "wall_id": wall })
+    };
+    let e = t.run("defect.add", bad([0.0, 0.0], &level)).unwrap_err();
+    assert_eq!(e.code, "wall_not_found");
+    let e = t.run("defect.add", bad([-900.0, 0.0], &w)).unwrap_err();
+    assert_eq!(
+        (e.code.as_str(), e.path.as_str()),
+        ("invalid_input", "/wall_id")
+    );
+    assert_eq!(t.project().defects.len(), 6);
+    // Détacher, puis reposer contre le mur.
+    let id = list[0]["defect_id"].clone();
+    t.ok("defect.update", json!({ "defect_id": id, "wall_id": null }));
+    assert_eq!(t.host(0), None);
+    assert_eq!(t.at(0), [1000.0, 30.0]);
+    t.ok("defect.update", json!({ "defect_id": id, "severity": 3 }));
+    assert_eq!(t.host(0), None);
+    t.ok(
+        "defect.update",
+        json!({ "defect_id": id, "position": [2000, 50] }),
+    );
+    assert_eq!(t.host(0), Some(w));
+}
+
+/// Déplacer, tourner, retourner, étirer, épaissir : le désordre suit son mur.
+#[test]
+fn s24_19_le_desordre_suit_son_mur() {
+    let mut t = T::new();
+    let w = t.wall([0.0, 0.0], [4000.0, 0.0]);
+    // Sur la face gauche, en bout de mur (angle), et un désordre libre au même endroit.
+    t.defect([1000.0, 100.0], json!({ "view_dir_deg": 270.0 }));
+    t.defect([-80.0, 0.0], json!({}));
+    t.defect([1000.0, 100.0], json!({ "wall_id": null }));
+    t.followed(
+        "edit.move",
+        json!({ "ids": [w], "vector": [500, 300] }),
+        |t| {
+            near(t.at(0), [1500.0, 400.0]);
+            near(t.at(1), [420.0, 300.0]);
+            assert_eq!(t.at(2), [1000.0, 100.0]);
+        },
+    );
+    t.followed(
+        "edit.rotate",
+        json!({ "ids": [w], "center": [500, 300], "angle_deg": 90 }),
+        |t| {
+            near(t.at(0), [400.0, 1300.0]);
+            let dir = t.project().defects[0].view_dir_deg.unwrap();
+            assert!(dir.abs() < 0.01 || (dir - 360.0).abs() < 0.01, "{dir}");
+        },
+    );
+    t.followed(
+        "edit.mirror",
+        json!({ "ids": [w], "axis": [[0, 0], [0, 1000]], "copy": false }),
+        |t| {
+            near(t.at(0), [-400.0, 1300.0]);
+            near(t.at(1), [-500.0, 220.0]);
+            let dir = t.project().defects[0].view_dir_deg.unwrap();
+            assert!((dir - 180.0).abs() < 0.01, "{dir}");
+        },
+    );
+}
+
+/// Mur pivoté par ses extrémités (`wall.update`) : la direction de la photo tourne avec lui ;
+/// étiré dans son axe, elle ne change pas.
+#[test]
+fn s24_19_direction_de_photo_mur_pivote() {
+    let mut t = T::new();
+    let w = t.wall([0.0, 0.0], [4000.0, 0.0]);
+    t.defect([1000.0, 100.0], json!({ "view_dir_deg": 270.0 }));
+    t.defect(
+        [1000.0, 100.0],
+        json!({ "wall_id": null, "view_dir_deg": 270.0 }),
+    );
+    let dir = |t: &T, i: usize| t.project().defects[i].view_dir_deg.unwrap();
+    t.followed(
+        "wall.update",
+        json!({ "wall_id": w, "end": [6000, 0] }),
+        |t| assert_eq!(dir(t, 0), 270.0),
+    );
+    t.followed(
+        "wall.update",
+        json!({ "wall_id": w, "end": [0, 4000] }),
+        |t| {
+            near(t.at(0), [-100.0, 1000.0]);
+            let d = dir(t, 0);
+            assert!(d.min(360.0 - d) < 0.01, "{d}");
+            assert_eq!(dir(t, 1), 270.0, "désordre libre");
+        },
+    );
+    // Voisin entraîné par le décalage du mur auquel il tient par un angle : il pivote aussi.
+    let mut t = T::new();
+    let moved = t.wall([0.0, 0.0], [0.0, 3000.0]);
+    let next = t.wall([0.0, 0.0], [4000.0, 0.0]);
+    t.wall([0.0, 3000.0], [4000.0, 1000.0]);
+    t.defect([2000.0, 2100.0], json!({ "view_dir_deg": 270.0 }));
+    t.defect(
+        [2000.0, 100.0],
+        json!({ "wall_id": next, "view_dir_deg": 270.0 }),
+    );
+    let angle = |t: &T, i: usize| {
+        let d = &t.project().defects[i];
+        let id = d.wall.as_ref().unwrap().wall_id;
+        let w = t.project().levels[0]
+            .walls
+            .iter()
+            .find(|w| w.id == id)
+            .unwrap()
+            .clone();
+        let a = (w.end[1] - w.start[1])
+            .atan2(w.end[0] - w.start[0])
+            .to_degrees();
+        (d.view_dir_deg.unwrap() - a).rem_euclid(360.0)
+    };
+    let was = [angle(&t, 0), angle(&t, 1)];
+    t.followed(
+        "wall.offset",
+        json!({ "wall_ids": [moved], "distance": 1000 }),
+        |t| {
+            assert_ne!(dir(t, 0), 270.0, "le voisin a pivoté");
+            assert!((angle(t, 0) - was[0]).abs() < 0.01);
+            assert!((angle(t, 1) - was[1]).abs() < 0.01);
+        },
+    );
+}
+
+/// Étirer : sans effet tant que le désordre reste sur le mur ; raccourci, il reste au bout, et
+/// retrouve sa place si le mur est rallongé. Épaissi, le désordre reste sur la face.
+#[test]
+fn s24_19_mur_etire_ou_epaissi() {
+    let mut t = T::new();
+    let w = t.wall([0.0, 0.0], [4000.0, 0.0]);
+    t.defect([3000.0, 100.0], json!({}));
+    let end = |x: f64| json!({ "wall_id": w, "end": [x, 0.0] });
+    t.followed("wall.update", end(6000.0), |t| {
+        near(t.at(0), [3000.0, 100.0])
+    });
+    t.followed("wall.update", end(2000.0), |t| {
+        near(t.at(0), [2200.0, 100.0])
+    });
+    t.followed("wall.update", end(5000.0), |t| {
+        near(t.at(0), [3000.0, 100.0])
+    });
+    t.followed(
+        "wall.update",
+        json!({ "wall_id": w, "thickness": 400 }),
+        |t| near(t.at(0), [3000.0, 200.0]),
+    );
+    // Prolongé par son départ jusqu'à un autre mur : la place dans le plan est gardée.
+    let to = t.wall([-1000.0, -2000.0], [-1000.0, 2000.0]);
+    t.followed(
+        "wall.extend",
+        json!({ "wall_id": w, "to_wall_id": to, "end": "start" }),
+        |t| near(t.at(0), [3000.0, 200.0]),
+    );
+}
+
+/// Couper donne le désordre au morceau qui le porte ; réunir le rend au mur gardé, même quand
+/// le second mur est tracé dans l'autre sens.
+#[test]
+fn s24_19_mur_coupe_puis_reuni() {
+    let mut t = T::new();
+    let w = t.wall([0.0, 0.0], [4000.0, 0.0]);
+    t.defect([1000.0, 100.0], json!({}));
+    t.defect([3000.0, -130.0], json!({}));
+    t.followed("wall.split", json!({ "wall_id": w, "at": 2000 }), |t| {
+        near(t.at(0), [1000.0, 100.0]);
+        near(t.at(1), [3000.0, -130.0]);
+        assert_eq!(t.host(0), Some(w.clone()));
+        assert!(t.host(1).is_some() && t.host(1) != t.host(0));
+    });
+    let second = t.host(1).unwrap();
+    t.followed(
+        "edit.move",
+        json!({ "ids": [second], "vector": [0, 500] }),
+        |t| {
+            near(t.at(0), [1000.0, 100.0]);
+            near(t.at(1), [3000.0, 370.0]);
+        },
+    );
+    t.ok("edit.move", json!({ "ids": [second], "vector": [0, -500] }));
+    t.followed("wall.join", json!({ "wall_ids": [w, second] }), |t| {
+        near(t.at(1), [3000.0, -130.0]);
+        assert_eq!(t.host(1), Some(w.clone()));
+    });
+    // Second mur tracé à l'envers.
+    let back = t.wall([7000.0, 0.0], [4000.0, 0.0]);
+    t.defect([5000.0, 110.0], json!({}));
+    assert_eq!(t.host(2), Some(back.clone()));
+    t.followed("wall.join", json!({ "wall_ids": [w, back] }), |t| {
+        near(t.at(2), [5000.0, 110.0]);
+        assert_eq!(t.host(2), Some(w.clone()));
+    });
+    t.followed(
+        "edit.move",
+        json!({ "ids": [w], "vector": [10, 20] }),
+        |t| {
+            near(t.at(2), [5010.0, 130.0]);
+        },
+    );
+}
+
+/// Mur supprimé : le désordre reste noté à sa place, libre ; annuler le rattache.
+#[test]
+fn s24_19_mur_supprime() {
+    let mut t = T::new();
+    let w = t.wall([0.0, 0.0], [4000.0, 0.0]);
+    t.defect([1000.0, 100.0], json!({}));
+    for (name, input) in [
+        ("wall.delete", json!({ "wall_id": w })),
+        ("edit.delete", json!({ "ids": [w] })),
+    ] {
+        t.followed(name, input, |t| {
+            assert_eq!(t.at(0), [1000.0, 100.0]);
+            assert_eq!(t.host(0), None);
+            assert_eq!(t.project().defects[0].wall_gap, 0.0);
+        });
+        t.ok("history.undo", json!({}));
+        assert_eq!(t.host(0), Some(w.clone()));
+    }
+}
+
+/// Mur passé à un autre niveau : le désordre l'accompagne.
+#[test]
+fn s24_19_mur_change_de_niveau() {
+    let mut t = T::new();
+    let w = t.wall([0.0, 0.0], [4000.0, 0.0]);
+    t.defect([1000.0, 100.0], json!({}));
+    let up = t.ok(
+        "level.create",
+        json!({ "name": "Étage", "kind": "storey", "storey_height": 2700, "floor_thickness": 200 }),
+    )["level_id"]
+        .clone();
+    t.followed(
+        "edit.move",
+        json!({ "ids": [w], "vector": [100, 0], "level_id": up }),
+        |t| {
+            near(t.at(0), [1100.0, 100.0]);
+            assert_eq!(json!(t.project().defects[0].level_id), up);
+            assert_eq!(t.host(0), Some(w.clone()));
+        },
+    );
+}
+
+/// Un désordre d'un projet v69 reste libre et garde sa position ; une opération enregistrée
+/// avant le rattachement se rejoue de même.
+#[test]
+fn s24_19_ancien_projet() {
+    let mut t = T::new();
+    let w = t.wall([0.0, 0.0], [4000.0, 0.0]);
+    t.defect([1000.0, 100.0], json!({ "wall_id": null }));
+    let bytes = plancraft_model::write_project(t.project());
+    let mut old: Value = serde_json::from_slice(&bytes).unwrap();
+    old["schema_version"] = 69.into();
+    let read = plancraft_model::read_project(&serde_json::to_vec(&old).unwrap()).unwrap();
+    assert_eq!(&read, t.project());
+    t.ok("edit.move", json!({ "ids": [w], "vector": [500, 0] }));
+    assert_eq!(t.at(0), [1000.0, 100.0]);
+}
+
+/// Vignette d'une photo : proportions gardées, grand côté borné, image illisible refusée.
+#[test]
+fn s24_19_vignette() {
+    let mut t = T::new();
+    let raster = Raster {
+        width: 400,
+        height: 200,
+        rgba: [200, 100, 50, 255].repeat(400 * 200),
+    };
+    t.file("/v/large.png", encode_image(&raster, Kind::Png));
+    t.file("/v/petite.jpg", photo(10, None));
+    let photos = t.defect(
+        [0.0, 0.0],
+        json!({ "photos": ["/v/large.png", "/v/petite.jpg"] }),
+    )["photos"]
+        .clone();
+    let out = t.ok("asset.thumbnail", json!({ "asset_id": photos[0] }));
+    assert_eq!((&out["width"], &out["height"]), (&json!(128), &json!(64)));
+    assert!(out["png_base64"]
+        .as_str()
+        .unwrap()
+        .starts_with("iVBORw0KGgo"));
+    let out = t.ok(
+        "asset.thumbnail",
+        json!({ "asset_id": photos[0], "size_px": 64 }),
+    );
+    assert_eq!(out["width"], 64);
+    let out = t.ok("asset.thumbnail", json!({ "asset_id": photos[1] }));
+    assert_eq!((&out["width"], &out["height"]), (&json!(16), &json!(12)));
+    let mut refused = |input: Value| t.run("asset.thumbnail", input).unwrap_err().code;
+    assert_eq!(refused(json!({ "asset_id": "absent" })), "asset_not_found");
+    assert_eq!(
+        refused(json!({ "asset_id": photos[0], "size_px": 5000 })),
+        "invalid_input"
+    );
+    let d = t.ws.docs.get_mut(&t.doc).unwrap();
+    d.assets.insert("coupee".into(), Arc::new(cut_png()));
+    let e = t
+        .run("asset.thumbnail", json!({ "asset_id": "coupee" }))
+        .unwrap_err();
+    assert_eq!(e.code, "unsupported_image");
 }

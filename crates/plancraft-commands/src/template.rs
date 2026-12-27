@@ -65,6 +65,8 @@ fn house(base: Project) -> Project {
         pipes: Vec::new(),
         cabinets: Vec::new(),
         roofs: Vec::new(),
+        railings: Vec::new(),
+        roof_attachments: Vec::new(),
         sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
@@ -72,6 +74,7 @@ fn house(base: Project) -> Project {
         wall_finish_zones: Vec::new(),
         drop_ceilings: Vec::new(),
         boxings: Vec::new(),
+        hvac: Vec::new(),
     };
     p.levels.push(level);
     p
@@ -178,8 +181,12 @@ pub(crate) fn instantiate(
         phase_styles: t.phase_styles,
         // Lots du gabarit (S05.5) : ses pièces y restent rattachées.
         lots: t.lots,
+        weighting: t.weighting,
         // Diagnostics (S21.1) : propres au bien, jamais repris dans un gabarit.
         diagnostics: Vec::new(),
+        // Données thermiques du gabarit (S19.3) : matériaux, menuiseries, pièces chauffées.
+        thermal: t.thermal,
+        ventilation: t.ventilation,
         electrical_links: t.electrical_links,
         // Tableaux du gabarit (S08.3) : leurs circuits visent ses appareils.
         electrical_panels: t.electrical_panels,
