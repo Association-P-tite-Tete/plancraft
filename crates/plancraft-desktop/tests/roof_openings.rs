@@ -271,3 +271,64 @@ fn rangs_du_groupe_nommes() {
     let e = d.set_tool_param("rows", json!("deux")).unwrap_err();
     assert_eq!(e.message, "Superposées : un nombre entier, comme 3.");
 }
+
+/// Une largeur de 0 ou -5 et une pente de 95° sont refusées à la saisie, dans l'outil comme dans
+/// l'inspecteur, avec le nom du réglage ; aucun refus ne montre d'identifiant. Une pente vidée
+/// revient à celle d'office (REQ-07, REQ-09).
+#[test]
+fn refus_lisibles() {
+    let _g = gpu();
+    let dir = Dir::new("refus");
+    let Some((mut d, doc)) = app(&dir) else {
+        return;
+    };
+    d.set_tool("dormer").unwrap();
+    let bad = [
+        ("width_mm", json!(0), "Largeur"),
+        ("width_mm", json!(-5), "Largeur"),
+        ("slope_deg", json!(95), "Pente du toit"),
+    ];
+    for (field, value, name) in &bad {
+        let e = d.set_tool_param(field, value.clone()).unwrap_err();
+        assert!(e.message.starts_with(name), "{}", e.message);
+    }
+    click(&mut d, [5000.0, 1200.0]).unwrap();
+    d.set_tool("select").unwrap();
+    click(&mut d, [5000.0, 1500.0]).unwrap();
+    for (field, value, name) in &bad {
+        let e = d.set_property(field, value.clone()).unwrap_err();
+        assert!(e.message.starts_with(name), "{}", e.message);
+    }
+    d.set_property("slope_deg", json!(50)).unwrap();
+    d.set_property("slope_deg", Value::Null).unwrap();
+    assert_eq!(placed(&mut d, &doc, "dormers")[0]["slope_deg"], Value::Null);
+    let e = d.set_property("width_mm", json!(20_000)).unwrap_err();
+    assert_eq!(e.code, "dormer_out_of_plane");
+    assert!(e.message.starts_with("Cette lucarne sort de son pan"));
+    assert!(e.message.contains("pente"), "{}", e.message);
+}
+
+/// L'emprise ne reste pas quand on change de niveau (REQ-06).
+#[test]
+fn emprise_effacee_au_changement_de_niveau() {
+    let _g = gpu();
+    let dir = Dir::new("niveau");
+    let Some((mut d, _)) = app(&dir) else {
+        return;
+    };
+    let level = d.levels().unwrap()["active"].as_str().unwrap().to_owned();
+    d.set_tool("dormer").unwrap();
+    for shown in [false, true] {
+        hover(&mut d, [5000.0, 1200.0]);
+        if shown {
+            assert!(d.roof_strokes().is_some());
+        }
+        d.show_roof_plan().unwrap();
+        assert!(
+            d.roof_strokes().is_none(),
+            "emprise déjà dessinée : {shown}"
+        );
+        d.choose_level(&level).unwrap();
+        assert!(d.roof_strokes().is_none());
+    }
+}

@@ -3884,7 +3884,7 @@ refusé (`invalid_input`).
 
 ## dormer.update
 
-- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?, placement?}` ; `placement` prend les mêmes valeurs qu'à la création ; `placement: "roof"` ou `"wall"` retire du mur la baie d'une lucarne pendante ; sortie `{dormer_id}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?, placement?}` ; `placement` prend les mêmes valeurs qu'à la création ; `placement: "roof"` ou `"wall"` retire du mur la baie d'une lucarne pendante ; `slope_deg: null` rend la pente d'office du type, et changer `kind` sans donner `slope_deg` la rend aussi (`slope_reset: true` si une pente réglée est ainsi effacée) ; sortie `{dormer_id, slope_reset?}` ; inverse : `roof.restore`
 - Erreurs : `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `facade_wall_not_found`, `bay_out_of_dormer`, `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
@@ -3963,7 +3963,7 @@ Fenêtres posées dans la pente d'un pan, qu'elles percent (S15.1).
 
 ## roof_opening.types
 
-- En bref : entrée `{}` ; sortie `{dormers: [{kind, name_key, icon, width_mm, height_mm}], placements: [{placement, name_key, icon}], windows: [{operation, name_key, icon, width_mm, height_mm}]}` ; `name_key` = clé de traduction, `icon` = dessin du manifeste des icônes, dimensions de départ en mm ; `placement` : `roof` (sur le toit), `wall` (à l'aplomb du mur) ou `hanging` (pendante)
+- En bref : entrée `{}` ; sortie `{dormers: [{kind, name_key, icon, width_mm, height_mm}], placements: [{placement, name_key, icon, action_key?}], windows: [{operation, name_key, icon, width_mm, height_mm}]}` ; `name_key` = clé de traduction, `icon` = dessin du manifeste des icônes, dimensions de départ en mm ; `placement` : `roof` (sur le toit), `wall` (à l'aplomb du mur) ou `hanging` (pendante) ; `action_key` : nom de l'action qui amène une lucarne posée à cette position, qui ne se garde pas (`wall`)
 - Les outils Lucarne et Fenêtre de toit lisent cette liste : un type ajouté ici apparaît dans l'interface
 - Erreurs : aucune
 - Story : S15.10

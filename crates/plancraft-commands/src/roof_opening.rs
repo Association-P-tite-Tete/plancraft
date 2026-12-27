@@ -45,6 +45,10 @@ pub struct DormerPlacementType {
     pub placement: PlacementChoice,
     pub name_key: String,
     pub icon: String,
+    /// Clé du nom de l'action qui la donne à une lucarne posée. Présente pour une position qui ne
+    /// se garde pas : la lucarne y est amenée une fois, puis reste posée sur le toit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub action_key: Option<String>,
 }
 
 /// Fenêtre de toit posable.
@@ -84,7 +88,7 @@ impl CommandInfo for RoofOpeningTypes {
     const SUMMARY_KEY: &'static str = "roof-opening-types-summary";
     const EXAMPLES: &'static [Example] = &[Example {
         input: "{}",
-        output: r#"{"dormers":[{"height_mm":1000.0,"icon":"dormer-gable","kind":"gable","name_key":"dormer-kind-gable","width_mm":1200.0},{"height_mm":1000.0,"icon":"dormer-hip","kind":"hip","name_key":"dormer-kind-hip","width_mm":1200.0},{"height_mm":900.0,"icon":"dormer-shed","kind":"shed","name_key":"dormer-kind-shed","width_mm":1800.0},{"height_mm":700.0,"icon":"dormer-reverse","kind":"reverse","name_key":"dormer-kind-reverse","width_mm":1000.0}],"placements":[{"icon":"dormer-on-roof","name_key":"dormer-placement-roof","placement":"roof"},{"icon":"dormer-on-wall","name_key":"dormer-placement-wall","placement":"wall"},{"icon":"dormer-on-hanging","name_key":"dormer-placement-hanging","placement":"hanging"}],"windows":[{"height_mm":980.0,"icon":"roof-window-pivot","name_key":"roof-window-operation-pivot","operation":"pivot","width_mm":780.0},{"height_mm":980.0,"icon":"roof-window-top-hung","name_key":"roof-window-operation-top-hung","operation":"top_hung","width_mm":780.0},{"height_mm":980.0,"icon":"roof-window-fixed","name_key":"roof-window-operation-fixed","operation":"fixed","width_mm":780.0}]}"#,
+        output: r#"{"dormers":[{"height_mm":1000.0,"icon":"dormer-gable","kind":"gable","name_key":"dormer-kind-gable","width_mm":1200.0},{"height_mm":1000.0,"icon":"dormer-hip","kind":"hip","name_key":"dormer-kind-hip","width_mm":1200.0},{"height_mm":900.0,"icon":"dormer-shed","kind":"shed","name_key":"dormer-kind-shed","width_mm":1800.0},{"height_mm":700.0,"icon":"dormer-reverse","kind":"reverse","name_key":"dormer-kind-reverse","width_mm":1000.0}],"placements":[{"icon":"dormer-on-roof","name_key":"dormer-placement-roof","placement":"roof"},{"action_key":"dormer-placement-wall-action","icon":"dormer-on-wall","name_key":"dormer-placement-wall","placement":"wall"},{"icon":"dormer-on-hanging","name_key":"dormer-placement-hanging","placement":"hanging"}],"windows":[{"height_mm":980.0,"icon":"roof-window-pivot","name_key":"roof-window-operation-pivot","operation":"pivot","width_mm":780.0},{"height_mm":980.0,"icon":"roof-window-top-hung","name_key":"roof-window-operation-top-hung","operation":"top_hung","width_mm":780.0},{"height_mm":980.0,"icon":"roof-window-fixed","name_key":"roof-window-operation-fixed","operation":"fixed","width_mm":780.0}]}"#,
     }];
 }
 
@@ -116,6 +120,8 @@ impl Query<Workspace> for RoofOpeningTypes {
                 placement,
                 name_key: format!("dormer-placement-{}", slug(&placement)),
                 icon: format!("dormer-on-{}", slug(&placement)),
+                action_key: (placement == PlacementChoice::Wall)
+                    .then(|| "dormer-placement-wall-action".into()),
             })
             .into(),
             windows: [Pivot, TopHung, Fixed]

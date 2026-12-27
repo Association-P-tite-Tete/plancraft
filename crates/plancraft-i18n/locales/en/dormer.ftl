@@ -9,4 +9,5 @@ dormer-kind-reverse = Reverse-slope dormer
 dormer-kind-hip = Hipped dormer
 dormer-placement-roof = On the roof
 dormer-placement-wall = Flush with the wall
+dormer-placement-wall-action = Move flush with the wall
 dormer-placement-hanging = Rising from the wall

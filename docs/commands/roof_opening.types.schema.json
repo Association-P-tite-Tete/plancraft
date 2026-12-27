@@ -43,6 +43,13 @@
       "DormerPlacementType": {
         "description": "Position proposée pour une lucarne.",
         "properties": {
+          "action_key": {
+            "description": "Clé du nom de l'action qui la donne à une lucarne posée. Présente pour une position qui ne\nse garde pas : la lucarne y est amenée une fois, puis reste posée sur le toit.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "icon": {
             "type": "string"
           },

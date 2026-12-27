@@ -16,7 +16,18 @@ use crate::{Desktop, Strokes, Tool, UiError};
 pub struct Preview {
     pub cursor: [f64; 2],
     pub aim: Aim,
+    plan: Plan,
 }
+
+/// Pointeur à viser, sur le plan où il se trouvait.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Pending {
+    cursor: [f64; 2],
+    plan: Plan,
+}
+
+/// Plan montré : le niveau affiché, et `true` pour le plan de toiture.
+type Plan = (Option<ProjectId>, bool);
 
 /// Toiture, pan et, s'il y en a un, lucarne ou fenêtre de toit sous un point du plan.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -57,14 +68,38 @@ impl Desktop {
         }
     }
 
-    /// Emprise proposée sous le pointeur (REQ-06).
-    pub fn roof_preview(&self) -> Option<&Preview> {
+    /// Emprise proposée sous le pointeur (REQ-06) ; aucune hors d'une toiture. La pose n'est
+    /// essayée qu'ici, au dessin de l'image : plusieurs mouvements entre deux images n'en
+    /// demandent qu'une.
+    pub fn roof_preview(&mut self) -> Option<&Preview> {
+        let plan = self.shown_plan();
+        if let Some(p) = self.roof_aim.take().filter(|p| p.plan == plan) {
+            self.roof_preview = self.aim_roof(p.cursor).map(|aim| Preview {
+                cursor: p.cursor,
+                aim,
+                plan,
+            });
+        }
+        // Un autre niveau est affiché : l'emprise n'y a pas de sens.
+        if self.roof_preview.as_ref().is_some_and(|p| p.plan != plan) {
+            self.roof_preview = None;
+        }
         self.roof_preview.as_ref()
     }
 
-    /// Recalcule l'emprise pour le pointeur au point `cursor` ; `None` hors d'une toiture.
-    pub(crate) fn update_roof_preview(&mut self, cursor: [f64; 2]) {
-        self.roof_preview = self.aim_roof(cursor).map(|aim| Preview { cursor, aim });
+    fn shown_plan(&self) -> Plan {
+        (self.active_level(), self.roof_plan())
+    }
+
+    /// Le pointeur est au point `cursor` : l'emprise le suivra à la prochaine image.
+    pub(crate) fn track_roof(&mut self, cursor: [f64; 2]) {
+        let plan = self.shown_plan();
+        self.roof_aim = Some(Pending { cursor, plan });
+    }
+
+    pub(crate) fn forget_roof_preview(&mut self) {
+        self.roof_preview = None;
+        self.roof_aim = None;
     }
 
     fn aim_roof(&mut self, cursor: [f64; 2]) -> Option<Aim> {
@@ -80,14 +115,18 @@ impl Desktop {
 
     /// Réglage changé pendant la visée (type, dimensions) : l'emprise suit.
     pub(crate) fn refresh_roof_preview(&mut self) {
-        if let Some(cursor) = self.roof_preview.as_ref().map(|p| p.cursor) {
-            self.update_roof_preview(cursor);
+        if self.roof_aim.is_none() {
+            let last = self.roof_preview.as_ref();
+            self.roof_aim = last.map(|p| Pending {
+                cursor: p.cursor,
+                plan: p.plan,
+            });
         }
     }
 
     /// Traits de l'emprise (mm) et leur couleur.
-    pub fn roof_strokes(&self) -> Option<(Strokes, [u8; 4])> {
-        let p = &self.roof_preview.as_ref()?.aim;
+    pub fn roof_strokes(&mut self) -> Option<(Strokes, [u8; 4])> {
+        let p = &self.roof_preview()?.aim;
         let closed = p
             .outlines
             .iter()
@@ -105,7 +144,7 @@ impl Desktop {
         let Some(command) = self.roof_command() else {
             return Ok(());
         };
-        let Some(p) = self.roof_preview.clone() else {
+        let Some(p) = self.roof_preview().cloned() else {
             return Err(self.ui_error("no_roof_here", "roof-tool-no-roof", json!({})));
         };
         if let Some(e) = &p.aim.error {
@@ -115,7 +154,7 @@ impl Desktop {
         if let Tool::Gesture(t) = &mut self.tool {
             t.done();
         }
-        self.update_roof_preview(p.cursor);
+        self.track_roof(p.cursor);
         self.publish_gesture();
         Ok(())
     }

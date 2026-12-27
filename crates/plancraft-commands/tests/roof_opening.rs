@@ -192,3 +192,60 @@ fn req07_refus() {
     let a = t.aim([5000.0, 4900.0], "roof_window.place", w).unwrap();
     assert_eq!(a.error.unwrap().code, "opening_out_of_plane");
 }
+
+/// REQ-08 : la pente réglée à la main vaut pour le type choisi ; un autre type repart de la sienne,
+/// `null` la rend sans changer le type, et l'annulation comme le rejeu retrouvent les mêmes.
+#[test]
+fn req08_pente_office_au_changement_de_type() {
+    let mut t = T::new();
+    let roof = t.ws.docs[&t.doc].project.levels[0].roofs[0].id;
+    let plane =
+        t.run("roof.pick", json!({"doc": t.doc, "point": [5000, 1200]}))["plane_index"].clone();
+    let id = t.run(
+        "dormer.create",
+        json!({"doc": t.doc, "roof_id": roof, "plane_id": plane, "kind": "hip", "position": [5000, 1200], "width_mm": 1200, "height_mm": 1000, "slope_deg": 50}),
+    )["dormer_id"]
+        .clone();
+    let slopes = |t: &mut T| {
+        let set = t.ws.docs[&t.doc].project.levels[0].roofs[0].dormers[0].slope_deg;
+        let shown = t.run("object.get", json!({"doc": t.doc, "object_id": id}));
+        (
+            set,
+            shown["object"]["properties"]["slope_deg"].as_f64().unwrap(),
+        )
+    };
+    let set = |t: &mut T, mut input: Value| {
+        input["doc"] = json!(t.doc);
+        input["dormer_id"] = id.clone();
+        t.run("dormer.update", input)["slope_reset"].clone()
+    };
+    assert_eq!(slopes(&mut t), (Some(50.0), 50.0));
+    assert_eq!(set(&mut t, json!({"kind": "hip"})), Value::Null);
+    assert_eq!(slopes(&mut t), (Some(50.0), 50.0), "même type");
+    assert_eq!(set(&mut t, json!({"kind": "shed"})), true);
+    assert_eq!(slopes(&mut t), (None, 15.0), "un tiers du pan");
+    set(&mut t, json!({"slope_deg": 20}));
+    assert_eq!(set(&mut t, json!({"kind": "reverse"})), true);
+    assert_eq!(slopes(&mut t), (None, 15.0));
+    let doc = json!({"doc": t.doc});
+    t.run("history.undo", doc.clone());
+    assert_eq!(slopes(&mut t), (Some(20.0), 20.0));
+    t.run("history.redo", doc.clone());
+    assert_eq!(slopes(&mut t), (None, 15.0));
+    set(&mut t, json!({"kind": "gable", "slope_deg": 30}));
+    assert_eq!(
+        slopes(&mut t),
+        (Some(30.0), 30.0),
+        "pente donnée avec le type"
+    );
+    set(&mut t, json!({"slope_deg": null}));
+    assert_eq!(slopes(&mut t), (None, 45.0));
+    let copy = t.run("history.replay", doc)["doc"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(
+        t.ws.docs[&copy].project.levels[0].roofs,
+        t.ws.docs[&t.doc].project.levels[0].roofs
+    );
+}

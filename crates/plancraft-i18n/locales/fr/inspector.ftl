@@ -4,6 +4,7 @@
 inspector-title = Propriétés
 inspector-empty = Aucun objet sélectionné.
 inspector-readonly = Cet objet n'a pas de propriété modifiable ici.
+inspector-first-only = Ces réglages ne changent que le premier objet sélectionné.
 inspector-selected = { $count } objet(s) sélectionné(s)
 inspector-category-wall = Mur
 inspector-category-partition = Cloison

@@ -5,12 +5,16 @@ import InspectorPanel from "./panels/InspectorPanel.svelte";
 import { setBackend } from "./lib/api.js";
 import { appState } from "./fixtures.js";
 import { showsInspector } from "../../../shared/ui/panels/layout.js";
+import { changes } from "../../../shared/ui/roof/roof.js";
 import RoofTypes from "../../../shared/ui/roof/RoofTypes.svelte";
 
 const type = (field, value, prefix, icon) => ({ [field]: value, name_key: `${prefix}-${value}`, icon });
 const TYPES = {
   dormers: ["gable", "hip", "shed", "reverse"].map((k) => type("kind", k, "dormer-kind", `dormer-${k}`)),
-  placements: ["roof", "wall", "hanging"].map((k) => type("placement", k, "dormer-placement", `dormer-on-${k}`)),
+  placements: ["roof", "wall", "hanging"].map((k) => ({
+    ...type("placement", k, "dormer-placement", `dormer-on-${k}`),
+    ...(k === "wall" && { action_key: "dormer-placement-wall-action" }),
+  })),
   windows: ["pivot", "top_hung", "fixed"].map((k) => type("operation", k, "roof-window-operation", `roof-window-${k.replace("_", "-")}`)),
 };
 
@@ -34,6 +38,27 @@ describe("types par petits dessins (S15.10)", () => {
     expect(container.querySelectorAll("[role=radiogroup][aria-label]").length).toBe(2);
     expect(radios("kind").map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "true", "false", "false"]);
     expect(radios("placement")[0].getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("garde les dimensions tapées et rend la pente d'office (REQ-02)", () => {
+    const item = (value, width_mm, height_mm) => ({ value, size: { width_mm, height_mm } });
+    const kinds = { field: "kind", items: [item("gable", 1200, 1000), item("shed", 1800, 900)] };
+    const values = { kind: "gable", width_mm: 1500, height_mm: 1000, slope_deg: 50 };
+    expect(changes("dormer.create", kinds, "shed", values)).toEqual([
+      ["kind", "shed"],
+      ["height_mm", 900],
+      ["slope_deg", null],
+    ]);
+    expect(changes("dormer.update", kinds, "shed", values)).toEqual([["kind", "shed"]]);
+  });
+
+  it("lucarne posée : l'aplomb du mur est un bouton, pas un état coché (REQ-04)", async () => {
+    const { container, set, radios } = await mount("dormer.update", { kind: "gable", placement: "roof" });
+    expect(radios("placement").map((r) => r.dataset.type)).toEqual(["roof", "hanging"]);
+    const action = container.querySelector("[data-type-action=wall]");
+    expect(action.textContent.trim()).toBe("dormer-placement-wall-action");
+    await fireEvent.click(action);
+    expect(set.mock.calls).toEqual([["placement", "wall"]]);
   });
 
   it("choisit au clic", async () => {
@@ -122,6 +147,9 @@ describe("types par petits dessins (S15.10)", () => {
     await fireEvent.click(container.querySelector("[data-type=hip]"));
     const sent = calls.filter(([c]) => c === "ui_set_property").map(([, a]) => [a.name ?? a.field, a.value]);
     expect(sent).toEqual([["kind", "hip"]]);
+    expect(container.querySelector("[data-first-only]")).toBeNull();
+    const two = render(InspectorPanel, { state: { ...state, selection_count: 2 }, t: (k) => k, run: (p) => p });
+    expect(two.container.querySelector("[data-first-only]").textContent).toBe("inspector-first-only");
   });
 
   it("dit pourquoi une ouverture sortie de son pan refuse ses réglages (ticket 719)", () => {

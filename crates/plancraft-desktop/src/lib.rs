@@ -418,6 +418,8 @@ pub struct Desktop {
     opening_preview: Option<openings::Preview>,
     /// Emprise de la lucarne ou de la fenêtre de toit visée (S15.10).
     roof_preview: Option<roof_ui::Preview>,
+    /// Pointeur dont la pose sur un toit reste à essayer (S15.10).
+    roof_aim: Option<roof_ui::Pending>,
     /// Fichiers survolés pendant un glisser-déposer (S25.9) : clé du texte de la zone de dépôt.
     dropping: Option<&'static str>,
     /// Page demandée au panneau Aide par F1 (S25.4).
@@ -561,6 +563,7 @@ impl Desktop {
             created: None,
             opening_preview: None,
             roof_preview: None,
+            roof_aim: None,
             dropping: None,
             help: Default::default(),
             export: Arc::default(),
@@ -1231,7 +1234,7 @@ impl Desktop {
 
     fn pick_tool(&mut self, name: &str) -> Result<(), UiError> {
         self.opening_preview = None;
-        self.roof_preview = None;
+        self.forget_roof_preview();
         self.demolition = None;
         let key = if name.starts_with("place:") {
             "place"
@@ -3214,7 +3217,7 @@ impl Desktop {
             return self.place_opening();
         }
         if matches!(event, Pointer::Click(_)) && self.roof_command().is_some() {
-            self.update_roof_preview(world);
+            self.track_roof(world);
             return self.place_on_roof();
         }
         match (&mut self.tool, event) {
@@ -3281,7 +3284,7 @@ impl Desktop {
                     self.update_opening_preview(Some(px), world);
                 }
                 if self.roof_command().is_some() {
-                    self.update_roof_preview(world);
+                    self.track_roof(world);
                 }
             }
             (Tool::Gesture(t), Pointer::Click(_))
@@ -4284,8 +4287,14 @@ impl Desktop {
             message: i18n::translate(&self.lang, "inspector-empty", &Default::default()),
             path: None,
         })?;
-        let input = inspector::update_input(&doc, &form, field, value);
-        self.execute(&form.command, input)
+        let input = inspector::update_input(&doc, &form, field, value.clone());
+        self.execute(&form.command, input).map_err(|e| {
+            // Valeur que le schéma refuse : le nom du réglage et sa borne, pas « /width_mm ».
+            let f = form.fields.iter().find(|f| f.name == field);
+            f.filter(|_| e.code == "invalid_input")
+                .and_then(|f| self.refused(&form.command, f, &value, commandbar::is_length(f)))
+                .unwrap_or(e)
+        })
     }
 
     /// Légende des phases du projet affiché et phase de la vue plan (S14.12/REQ-01, REQ-03).

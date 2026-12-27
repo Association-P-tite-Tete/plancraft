@@ -4,6 +4,7 @@
 inspector-title = Properties
 inspector-empty = No object selected.
 inspector-readonly = This object has no property editable here.
+inspector-first-only = These settings only change the first selected object.
 inspector-selected = { $count } object(s) selected
 inspector-category-wall = Wall
 inspector-category-partition = Partition
