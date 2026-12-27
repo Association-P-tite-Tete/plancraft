@@ -296,7 +296,7 @@ pub struct RenderImageOutput {
     pub ai_generated: bool,
 }
 
-fn too_large(path: &str, size: [u32; 2], max: [u32; 2]) -> CommandError {
+pub(crate) fn too_large(path: &str, size: [u32; 2], max: [u32; 2]) -> CommandError {
     CommandError::new("render_too_large")
         .param("width", size[0])
         .param("height", size[1])
@@ -305,7 +305,7 @@ fn too_large(path: &str, size: [u32; 2], max: [u32; 2]) -> CommandError {
         .at(path.to_owned())
 }
 
-fn write_failed(path: &str, detail: String) -> CommandError {
+pub(crate) fn write_failed(path: &str, detail: String) -> CommandError {
     CommandError::new("write_failed")
         .param("path", path.to_owned())
         .param("detail", detail)
@@ -313,7 +313,7 @@ fn write_failed(path: &str, detail: String) -> CommandError {
 }
 
 /// Mention dans la langue du projet.
-fn watermark_label(p: &plancraft_model::Project) -> String {
+pub(crate) fn watermark_label(p: &plancraft_model::Project) -> String {
     plancraft_commands::i18n::translate(
         &plancraft_commands::notes::language(p),
         "render-watermark",

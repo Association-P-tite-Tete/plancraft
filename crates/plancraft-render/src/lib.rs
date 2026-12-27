@@ -15,6 +15,8 @@ pub mod command;
 pub mod defect;
 pub mod dimension;
 pub mod dossier;
+#[cfg(not(target_arch = "wasm32"))]
+mod dress;
 pub mod dxf;
 pub mod elec;
 pub mod elevation;
@@ -46,6 +48,8 @@ pub mod phase;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod print3d;
 pub mod proposal;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod realistic;
 pub mod roof_plan;
 pub mod room_label;
 pub mod scene;

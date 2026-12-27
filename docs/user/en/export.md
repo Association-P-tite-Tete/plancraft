@@ -27,6 +27,21 @@ An export makes a file that other people can open without PlanCraft. Your projec
 | See the house in augmented reality on a phone | USDZ |
 | Print a scale model in 3D | STL or 3MF, with a scale to choose |
 
+## Realistic image
+
+In the {{t:menu-file-export}} dialog, the {{t:export-format-png_realistic}} format computes an image of
+the current 3D view, with sun and sky light, soft shadows, reflections and materials. First place the
+3D view where you want it, then choose:
+
+- the quality: {{t:export-value-draft}} for a test, {{t:export-value-standard}} for a document,
+  {{t:export-value-high}} for a large print;
+- the lights on, for an evening image;
+- the lawn and horizon around the house;
+- a horizontal cut, for a furnished plan seen from above.
+
+It takes from a few seconds to several minutes depending on size and quality; you can cancel it. No AI
+model is used.
+
 ## Print
 
 **{{t:menu-file-print}}** (Ctrl+P) prints the ticked sheets; keep the actual size (100 %) so that the
