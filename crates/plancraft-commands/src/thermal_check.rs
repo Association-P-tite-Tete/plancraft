@@ -11,15 +11,15 @@
 //! superficielles) est comparé au minimum de `fr.thermal.opaque_min_r` pour un mur extérieur, un mur
 //! sur local non chauffé, un plancher bas, un plancher de combles ou une toiture-terrasse. Les
 //! menuiseries : Uw d'une fenêtre de plus de la petite surface de la règle ou d'une porte-fenêtre,
-//! Ud d'une porte (donné comme Uw par `opening.set_thermal`), et Sw d'une baie neuve munie d'un
+//! Ud de la porte d'entrée d'une maison (seule porte extérieure, ou porte d'une pièce Entrée ; donné comme Uw par `opening.set_thermal`), et Sw d'une baie neuve munie d'un
 //! volet (protection déployée).
 //!
 //! Ce que le modèle ou la règle ne permet pas de trancher n'est jamais passé sous silence : il sort
 //! dans `data_missing` ou, avec son motif, dans `not_checked`.
 
 use plancraft_model::{
-    Layer as TypeLayer, LayerFunction, Level, LevelKind, Lining, OpeningKind, PhaseState, Project,
-    ProjectId, RegulatoryProfile, Room, RoomUsage, Wall,
+    Layer as TypeLayer, LayerFunction, Level, LevelKind, Lining, LotKind, OpeningKind, PhaseState,
+    Project, ProjectId, RegulatoryProfile, Room, RoomUsage, Wall,
 };
 use plancraft_rules::{Referential, Resolved};
 use schemars::JsonSchema;
@@ -89,6 +89,12 @@ pub enum Reason {
     SolarProtection,
     /// Fenêtre de toit : la règle fournie ne dit pas si elle la vise.
     RoofWindow,
+    /// Menuiserie vers un local non chauffé : les exigences visent celles qui donnent dehors.
+    UnheatedSide,
+    /// Porte extérieure dont rien ne dit qu'elle est l'entrée d'une maison individuelle.
+    Door,
+    /// Baie d'un local professionnel : le Sw exigé dépend de l'exposition et des masques.
+    ProfessionalSw,
 }
 
 /// Élément travaillé que le contrôle laisse à l'examen.
@@ -104,7 +110,7 @@ pub struct Finding {
     pub rule_id: String,
     /// Mur, plancher ou ouverture.
     pub object_id: ProjectId,
-    /// `wall_r`, `low_floor_r`, `attic_floor_r`, `flat_roof_r` (R trop faible), `window_uw`, `door_ud` (U trop fort), `window_sw` (Sw trop fort).
+    /// `wall_r`, `low_floor_r`, `attic_floor_r`, `flat_roof_r` (R trop faible), `window_uw`, `door_ud` (U trop fort), `window_sw` (Sw trop fort, protection déployée).
     pub key: String,
     pub found: f64,
     pub required: f64,
@@ -387,6 +393,21 @@ pub fn check(
     if let Some(r) = &glazing {
         apply(r, &mut rule_ids, &mut warnings);
         let small = r.number("small_window_area_max").unwrap_or(0.5) * 1e6;
+        let room = |id: ProjectId| p.levels.iter().flat_map(|l| &l.rooms).find(|x| x.id == id);
+        let lot = |id: ProjectId| {
+            let lot = room(id)?.lot_id?;
+            p.lots.iter().find(|x| x.id == lot).map(|x| x.kind)
+        };
+        let professional = |id: ProjectId| lot(id) == Some(LotKind::Professional);
+        // Immeuble : l'exigence de porte ne vise que l'entrée d'une maison individuelle.
+        let of_kind = |k: LotKind| p.lots.iter().filter(|x| x.kind == k).count();
+        let collective = of_kind(LotKind::Dwelling) > 1 || of_kind(LotKind::CommonPart) > 0;
+        let is_door = |k: OpeningKind| !k.is_window() && k != OpeningKind::FrenchDoor;
+        let doors = thermal
+            .windows
+            .iter()
+            .filter(|x| x.boundary == Boundary::Exterior && x.kind.is_some_and(is_door))
+            .count();
         for win in &thermal.windows {
             if let Some(roof) = win.roof_id {
                 if is_new(p, win.opening_id) || is_new(p, roof) {
@@ -397,7 +418,14 @@ pub fn check(
                 }
                 continue;
             }
-            if !is_new(p, win.opening_id) || win.boundary != Boundary::Exterior {
+            if !is_new(p, win.opening_id) {
+                continue;
+            }
+            if win.boundary != Boundary::Exterior {
+                not_checked.push(NotChecked {
+                    object_id: win.opening_id,
+                    reason: Reason::UnheatedSide,
+                });
                 continue;
             }
             let opening = p
@@ -424,8 +452,22 @@ pub fn check(
                 }
                 ("window_uw", r.number("window_uw_max"))
             } else {
+                let hall = room(win.room_id).is_some_and(|x| x.usage == Some(RoomUsage::Entrance));
+                if collective || professional(win.room_id) || !(hall || doors == 1) {
+                    not_checked.push(NotChecked {
+                        object_id: o.id,
+                        reason: Reason::Door,
+                    });
+                    continue;
+                }
                 ("door_ud", r.number("entrance_door_ud_max"))
             };
+            if glazed && professional(win.room_id) && r.number("nonres_window_sw_max").is_some() {
+                not_checked.push(NotChecked {
+                    object_id: o.id,
+                    reason: Reason::ProfessionalSw,
+                });
+            }
             let Some(required) = limit else { continue };
             match win.uw {
                 None => data_missing.push(win.opening_id),

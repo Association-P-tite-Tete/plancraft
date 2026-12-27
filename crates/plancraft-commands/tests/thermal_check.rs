@@ -644,3 +644,102 @@ fn req02_isolant_dans_un_mur_existant() {
     assert_eq!(out["findings"].as_array().unwrap().len(), 1, "{out}");
     assert_eq!(count(&out), None);
 }
+
+fn reasons(out: &Value, id: &str) -> Vec<String> {
+    let all = out["not_checked"].as_array().unwrap().iter();
+    all.filter(|x| x["object_id"] == id)
+        .map(|x| x["reason"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+impl T {
+    fn door(&mut self, wall: &str, offset: f64, ud: f64) -> String {
+        let id = self.run(
+            "door.place",
+            json!({"wall_id": wall, "offset": offset, "width": 900, "height": 2100, "kind": "swing"}),
+        )["opening_id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        self.run(
+            "opening.set_thermal",
+            json!({"opening_ids": [id], "uw": ud}),
+        );
+        id
+    }
+}
+
+/// REQ-05 : Ud 2,0 ne vise que l'entrée d'une maison individuelle : seule porte extérieure, ou porte
+/// de la pièce Entrée ; une autre porte est laissée à l'examen.
+#[test]
+fn req05_porte_d_entree() {
+    let mut t = T::new();
+    let (south, north) = (t.outer[0].clone(), t.outer[2].clone());
+    let front = t.door(&south, 500.0, 2.01);
+    let f = t.findings();
+    assert_eq!(f.len(), 1, "{f:?}");
+    assert_eq!(f[0]["key"], "door_ud");
+    t.run(
+        "opening.set_thermal",
+        json!({"opening_ids": [front], "uw": 2.0}),
+    );
+    assert_eq!(t.findings(), Vec::<Value>::new());
+    t.run(
+        "opening.set_thermal",
+        json!({"opening_ids": [front], "uw": 2.5}),
+    );
+    let back = t.door(&north, 500.0, 2.5);
+    let out = t.check();
+    assert_eq!(out["findings"], json!([]));
+    assert_eq!(reasons(&out, &front), ["door"]);
+    assert_eq!(reasons(&out, &back), ["door"]);
+    let rooms = t.run("room.list", json!({}))["rooms"].clone();
+    let hall = t.run("thermal.report", json!({}))["windows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|w| w["opening_id"] == front)
+        .unwrap()["room_id"]
+        .clone();
+    assert!(!rooms.as_array().unwrap().is_empty());
+    t.run("room.update", json!({"room_id": hall, "usage": "entrance"}));
+    let f = t.findings();
+    assert!(f.iter().any(|x| x["object_id"] == front), "{f:?}");
+}
+
+/// REQ-05 : menuiserie neuve vers un local non chauffé, et baie d'un local professionnel : laissées
+/// à l'examen, jamais passées sous silence.
+#[test]
+fn req05_local_non_chauffe_et_professionnel() {
+    let mut t = T::new();
+    let level = &t.ws.docs[&t.doc].project.levels[0];
+    let partition = level.walls[4].id.to_string();
+    let rooms: Vec<String> = level.rooms.iter().map(|r| r.id.to_string()).collect();
+    t.run(
+        "room.set_heated",
+        json!({"room_ids": [rooms[0]], "heated": false}),
+    );
+    let door = t.door(&partition, 500.0, 4.0);
+    let out = t.check();
+    assert_eq!(out["findings"], json!([]));
+    assert_eq!(reasons(&out, &door), ["unheated_side"]);
+
+    let mut t = T::new();
+    let win = t.window(0, json!({}));
+    t.run(
+        "opening.set_thermal",
+        json!({"opening_ids": [win], "uw": 1.4}),
+    );
+    assert_eq!(reasons(&t.check(), &win), Vec::<String>::new());
+    let lot = t.run("lot.create", json!({"number": "1", "kind": "professional"}))["lot_id"].clone();
+    let rooms: Vec<String> = t.ws.docs[&t.doc].project.levels[0]
+        .rooms
+        .iter()
+        .map(|r| r.id.to_string())
+        .collect();
+    t.run(
+        "lot.assign_rooms",
+        json!({"lot_id": lot, "room_ids": rooms}),
+    );
+    assert_eq!(reasons(&t.check(), &win), ["professional_sw"]);
+}
