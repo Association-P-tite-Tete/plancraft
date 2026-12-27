@@ -211,6 +211,11 @@ impl History {
         self.depth += 1;
     }
 
+    /// Un groupe est-il ouvert (geste fait de plusieurs opérations) ?
+    pub(crate) fn grouping(&self) -> bool {
+        self.open_group.is_some()
+    }
+
     /// Ferme le groupe ouvert ; `false` si aucun ne l'est.
     pub fn end_group(&mut self) -> bool {
         if self.depth == 0 {

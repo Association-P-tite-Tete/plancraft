@@ -19,7 +19,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::file::{load_document, Warning};
-use crate::project::Workspace;
+use crate::project::{Env, IoError, Workspace};
 use crate::{CommandError, CommandInfo, Query, Registry, Session};
 
 /// Marque de session, relative au stockage de l'application.
@@ -40,6 +40,12 @@ fn index_key(id: ProjectId) -> String {
     format!("{INDEX_DIR}/{id}.json")
 }
 
+/// Projet d'une fiche, d'après sa clé.
+fn indexed(key: &str) -> Option<ProjectId> {
+    let name = key.strip_prefix(&format!("{INDEX_DIR}/"))?;
+    name.strip_suffix(".json")?.parse().ok()
+}
+
 fn recovery_key(id: ProjectId) -> String {
     format!("projects/{id}/recovery.plancraft")
 }
@@ -51,14 +57,17 @@ struct IndexEntry {
     path: Option<String>,
 }
 
-/// Écrit la fiche d'une récupération (appelé par `autosave.tick`).
-pub(crate) fn note_recovery(ws: &Workspace, id: ProjectId, path: Option<&str>) {
+/// Écrit la fiche d'une récupération (appelé par la sauvegarde automatique, avant elle).
+pub(crate) fn note_recovery(
+    env: &dyn Env,
+    id: ProjectId,
+    path: Option<&str>,
+) -> Result<(), IoError> {
     let entry = IndexEntry {
         path: path.map(str::to_owned),
     };
-    if let Ok(bytes) = serde_json::to_vec(&entry) {
-        let _ = ws.env().data_write(&index_key(id), &bytes);
-    }
+    let bytes = serde_json::to_vec(&entry).unwrap_or_default();
+    env.data_write(&index_key(id), &bytes)
 }
 
 /// Retire la fiche d'une récupération (projet enregistré, fermé ou récupération abandonnée).
@@ -75,6 +84,14 @@ pub fn begin_session(ws: &mut Workspace) -> bool {
     let unclean = env.data_read(SESSION_LOCK).is_ok();
     let stamp = format!("{}\n", env.now_millis());
     let _ = env.data_write(SESSION_LOCK, stamp.as_bytes());
+    // Fiche restée seule : arrêt entre son écriture et celle de la récupération.
+    for (key, _) in env.data_list(INDEX_DIR).unwrap_or_default() {
+        let Some(id) = indexed(&key) else { continue };
+        let folder = env.data_list(&format!("projects/{id}"));
+        if folder.is_ok_and(|files| files.iter().all(|(k, _)| *k != recovery_key(id))) {
+            let _ = env.data_delete(&key);
+        }
+    }
     ws.unclean_exit = unclean;
     unclean
 }
@@ -127,13 +144,7 @@ impl Query<Workspace> for RecoveryList {
         let env = ws.env();
         let mut items = Vec::new();
         for (key, _) in env.data_list(INDEX_DIR).unwrap_or_default() {
-            let Some(id) = key
-                .strip_prefix(&format!("{INDEX_DIR}/"))
-                .and_then(|n| n.strip_suffix(".json"))
-                .and_then(|s| s.parse::<ProjectId>().ok())
-            else {
-                continue;
-            };
+            let Some(id) = indexed(&key) else { continue };
             let entry: IndexEntry = env
                 .data_read(&key)
                 .ok()
@@ -221,6 +232,7 @@ impl Session<Workspace> for RecoveryOpen {
         document.path = entry.path;
         let doc = ws.insert(document);
         ws.touch(&doc);
+        crate::autosave::recovered(ws, &doc);
         Ok(OpenOutput { doc, warnings })
     }
 }
@@ -256,8 +268,8 @@ impl Session<Workspace> for RecoveryDiscard {
             .map_err(|_| not_found(id))?;
         // Archive datée (REQ-05), sans rétention : une récupération abandonnée n'est jamais
         // effacée directement.
-        let archived_as =
-            crate::autosave::store_archive(ws, id, &bytes).map_err(|e| e.into_command_error())?;
+        let archived_as = crate::autosave::store_archive(ws.env(), id, &bytes)
+            .map_err(|e| e.into_command_error())?;
         crate::autosave::forget_recovery(ws, id);
         Ok(DiscardOutput { archived_as })
     }
