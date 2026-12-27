@@ -211,16 +211,14 @@ impl Graph {
         }
         // Sens d'écoulement (évacuation) : depuis les appareils, de proche en proche.
         // Une chute sans appareil descend, quel que soit le tronçon qu'elle touche, sauf si l'eau
-        // arrivée à son pied ne peut sortir que par elle : c'est alors une montée.
+        // d'un appareil ne peut sortir que par elle : c'est alors une montée.
+        let paths = Paths::of(pipes, &ends, &contacts);
         let mut dir: Vec<Option<bool>> = (0..n)
             .map(|i| match (ends[i][0].is_empty(), ends[i][1].is_empty()) {
                 (false, true) => Some(true),
                 (true, false) => Some(false),
                 _ if pipes[i].network != PipeNetwork::Waste => None,
-                _ => chute_top(&pipes[i]).map(|top| {
-                    let climbs = no_way_out(pipes, &ends, &contacts, i, other(top));
-                    (top == End::Start) != climbs
-                }),
+                _ => chute_top(&pipes[i]).map(|top| (top == End::Start) != paths.climbs(i, top)),
             })
             .collect();
         loop {
@@ -303,50 +301,149 @@ impl Graph {
     }
 }
 
-/// L'eau amenée au `foot` du tronçon `i` ne peut-elle sortir que par lui ? Vrai quand les
-/// tronçons reliés à ce pied, sans passer par `i`, reçoivent un appareil et n'ont aucun bout libre
-/// à la hauteur du pied ou plus bas. S'ils rejoignent aussi son bout haut, l'eau a un autre chemin.
-fn no_way_out(
-    pipes: &[Pipe],
-    ends: &[[Vec<(ProjectId, FixtureKind)>; 2]],
-    contacts: &[(usize, End, usize, Touch)],
-    i: usize,
-    foot: End,
-) -> bool {
-    let at = |e: End| end_point(&pipes[i], e);
-    let near = |k: usize, e: End| touches(&pipes[k], at(e), JOIN_TOLERANCE).is_some();
-    let mut seen: BTreeSet<usize> = contacts
-        .iter()
-        .filter(|c| c.0 == i || c.2 == i)
-        .map(|c| if c.0 == i { c.2 } else { c.0 })
-        .filter(|&k| near(k, foot))
-        .collect();
-    let mut todo: Vec<usize> = seen.iter().copied().collect();
-    let mut fed = false;
-    while let Some(k) = todo.pop() {
-        if near(k, other(foot)) {
+/// Chemins possibles de l'eau dans les évacuations d'un niveau : un nœud par sommet de tronçon et
+/// par raccord, relié au suivant.
+#[derive(Default)]
+struct Paths {
+    /// Tronçon et altitude de chaque nœud.
+    nodes: Vec<(usize, f64)>,
+    /// Nœuds du premier et du dernier point de chaque tronçon.
+    ends: Vec<[usize; 2]>,
+    /// Voisins de chaque nœud ; `true` si l'eau remonte en y allant.
+    links: Vec<Vec<(usize, bool)>>,
+    /// Bouts libres par où l'eau peut sortir : ni appareil, ni raccord, ni haut d'une chute (une
+    /// ventilation).
+    exits: Vec<usize>,
+    /// Bouts qui reçoivent un appareil.
+    sources: Vec<usize>,
+    /// L'eau de ce nœud atteint-elle une sortie sans remonter ?
+    drains: Vec<bool>,
+}
+
+impl Paths {
+    fn of(
+        pipes: &[Pipe],
+        fixtures: &[[Vec<(ProjectId, FixtureKind)>; 2]],
+        contacts: &[(usize, End, usize, Touch)],
+    ) -> Self {
+        let mut w = Self::default();
+        let mut joints: Vec<Option<usize>> = vec![None; contacts.len()];
+        for (k, p) in pipes.iter().enumerate() {
+            // Raccords posés au milieu du tronçon, rangés par segment.
+            let mut inner: Vec<Vec<(f64, f64, usize)>> = vec![Vec::new(); p.points.len() - 1];
+            for (c, &(i, e, j, t)) in contacts.iter().enumerate() {
+                if j != k || t != Touch::Interior {
+                    continue;
+                }
+                let q = end_point(&pipes[i], e);
+                let (s, _, z, at) = (p.points.windows(2).enumerate())
+                    .map(|(s, w)| {
+                        let (x, at) = closest_on_segment(q, w[0], w[1]);
+                        (s, norm(sub(q, x)), x[2], at)
+                    })
+                    .min_by(|a, b| a.1.total_cmp(&b.1))
+                    .expect("un tronçon a au moins un segment");
+                inner[s].push((at, z, c));
+            }
+            let first = w.node(k, p.points[0][2]);
+            let mut last = first;
+            for (s, points) in inner.iter_mut().zip(p.points.windows(2)) {
+                let climb = points[1][2] - points[0][2];
+                s.sort_by(|a, b| a.0.total_cmp(&b.0));
+                for &(_, z, c) in s.iter() {
+                    let n = w.node(k, z);
+                    joints[c] = Some(n);
+                    w.link(last, n, climb);
+                    last = n;
+                }
+                let n = w.node(k, points[1][2]);
+                w.link(last, n, climb);
+                last = n;
+            }
+            w.ends.push([first, last]);
+        }
+        for (joint, &(i, e, j, t)) in joints.iter().zip(contacts) {
+            let to = match t {
+                Touch::Start => w.end(j, End::Start),
+                Touch::End => w.end(j, End::End),
+                Touch::Interior => joint.expect("raccord rangé au-dessus"),
+            };
+            w.link(w.end(i, e), to, 0.0);
+        }
+        for (k, p) in pipes.iter().enumerate() {
+            for (side, e) in [End::Start, End::End].into_iter().enumerate() {
+                if !fixtures[k][side].is_empty() {
+                    w.sources.push(w.end(k, e));
+                } else if !contacts.iter().any(|c| c.0 == k && c.1 == e) && !falls_from(p, e) {
+                    w.exits.push(w.end(k, e));
+                }
+            }
+        }
+        // En partant des sorties, on remonte le courant.
+        w.drains = w.reach(w.exits.clone(), |_, _, climbs_back| !climbs_back);
+        w
+    }
+
+    fn node(&mut self, pipe: usize, z: f64) -> usize {
+        self.nodes.push((pipe, z));
+        self.links.push(Vec::new());
+        self.nodes.len() - 1
+    }
+
+    fn end(&self, pipe: usize, e: End) -> usize {
+        self.ends[pipe][usize::from(e == End::End)]
+    }
+
+    /// Relie deux nœuds ; `climb` : dénivelé du segment, de `a` vers `b`.
+    fn link(&mut self, a: usize, b: usize, climb: f64) {
+        self.links[a].push((b, climb > LEVEL_TOLERANCE));
+        self.links[b].push((a, -climb > LEVEL_TOLERANCE));
+    }
+
+    /// Nœuds atteints depuis `from`, par les passages que `open` accepte : départ, arrivée, et si
+    /// l'eau remonte de l'arrivée vers le départ.
+    fn reach(&self, from: Vec<usize>, open: impl Fn(usize, usize, bool) -> bool) -> Vec<bool> {
+        let mut seen = vec![false; self.nodes.len()];
+        for &n in &from {
+            seen[n] = true;
+        }
+        let mut todo = from;
+        while let Some(a) = todo.pop() {
+            for &(b, _) in &self.links[a] {
+                let back = self.links[b].iter().any(|&(x, up)| x == a && up);
+                if !seen[b] && open(a, b, back) {
+                    seen[b] = true;
+                    todo.push(b);
+                }
+            }
+        }
+        seen
+    }
+
+    /// L'eau doit-elle remonter le tronçon raide `i`, de son pied vers `top` ? Oui quand l'eau d'un
+    /// appareil relié à son pied n'atteint aucune sortie sans remonter, et que le haut en a une. Une
+    /// autre montée n'est pas une sortie. Tant qu'aucune sortie n'est dessinée, le tronçon descend.
+    fn climbs(&self, i: usize, top: End) -> bool {
+        let (top, foot) = (self.end(i, top), self.end(i, other(top)));
+        if self.drains[foot] {
             return false;
         }
-        for (side, e) in [End::Start, End::End].into_iter().enumerate() {
-            let q = end_point(&pipes[k], e);
-            fed |= !ends[k][side].is_empty();
-            let free = ends[k][side].is_empty() && !contacts.iter().any(|c| c.0 == k && c.1 == e);
-            if free && q[2] <= at(foot)[2] + LEVEL_TOLERANCE {
-                return false;
-            }
+        let around = |n: usize| -> Vec<usize> {
+            (self.links[n].iter().map(|l| l.0))
+                .filter(|&b| self.nodes[b].0 != i)
+                .collect()
+        };
+        let below = self.reach(around(foot), |_, b, _| self.nodes[b].0 != i);
+        if !self.sources.iter().any(|&s| below[s] && !self.drains[s]) {
+            return false;
         }
-        for c in contacts {
-            let next = match (c.0 == k, c.2 == k) {
-                (true, _) => c.2,
-                (_, true) => c.0,
-                _ => continue,
-            };
-            if next != i && seen.insert(next) {
-                todo.push(next);
-            }
-        }
+        // Le haut a une sortie : par la pente, ou plus haut par d'autres montées.
+        let middle = (self.nodes[top].1 + self.nodes[foot].1) / 2.0;
+        let above = self.reach(around(top), |_, b, _| {
+            self.nodes[b].0 != i && self.nodes[b].1 > middle
+        });
+        self.drains[top] || self.exits.iter().any(|&x| above[x])
     }
-    fed
 }
 
 // --- Règles ----------------------------------------------------------------------------------
