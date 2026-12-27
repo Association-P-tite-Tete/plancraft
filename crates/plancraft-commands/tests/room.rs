@@ -214,6 +214,238 @@ fn req05_piece_non_fermee() {
     assert_eq!(t.rooms()[0]["state"], json!("closed"));
 }
 
+/// WC fermé dessiné dans une pièce dont le tracé a un jeu : il devient une pièce à part, et la
+/// grande garde son nom, son usage et le reste de son contour. Le jeu refermé, tout se ferme.
+#[test]
+fn req05_local_ferme_dans_une_piece_ouverte() {
+    let mut t = T::new();
+    let w = t.rect();
+    let id = t.rooms()[0]["room_id"].clone();
+    t.run(
+        "room.update",
+        json!({"room_id": id, "name": "Séjour", "usage": "living"}),
+    );
+    let l0 = t.l0.clone();
+    t.run("wall.delete", json!({"wall_id": w[1]}));
+    t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[5100, 500], [5100, 4100]], "thickness": 200}),
+    );
+    assert_eq!(t.rooms()[0]["state"], json!("not_closed"));
+    // WC de 1000 × 1000 dans l'angle haut gauche, cloison de 100.
+    let wc = T::ids(&t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[1050, 4100], [1050, 2950], [-100, 2950]], "thickness": 100}),
+    ));
+    let rooms = t.rooms();
+    assert_eq!(rooms.len(), 2);
+    assert_eq!(rooms[0]["room_id"], id);
+    assert_eq!(rooms[0]["name"], json!("Séjour"));
+    assert_eq!(rooms[0]["usage"], json!("living"));
+    assert_eq!(rooms[0]["state"], json!("not_closed"));
+    assert!(close(region_area(&rooms[0]["polygon"]), 19_000_000.0));
+    assert_eq!(rooms[1]["state"], json!("closed"));
+    assert!(close(region_area(&rooms[1]["polygon"]), 1_000_000.0));
+    // Le jeu refermé, les deux pièces sont fermées, sans l'emprise des cloisons.
+    t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[5100, -100], [5100, 500]], "thickness": 200}),
+    );
+    let rooms = t.rooms();
+    assert_eq!(rooms.len(), 2);
+    assert_eq!(rooms[0]["room_id"], id);
+    assert_eq!(rooms[0]["state"], json!("closed"));
+    assert!(close(region_area(&rooms[0]["polygon"]), 18_790_000.0));
+    // WC effacé : une seule pièce, d'origine.
+    t.run("edit.delete", json!({"ids": wc}));
+    let rooms = t.rooms();
+    assert_eq!(rooms.len(), 1);
+    assert_eq!(rooms[0]["room_id"], id);
+    assert!(close(region_area(&rooms[0]["polygon"]), 20_000_000.0));
+}
+
+/// Extension effacée puis redessinée plus petite : elle reprend la pièce restée ouverte.
+#[test]
+fn req05_extension_redessinee_plus_petite() {
+    let mut t = T::new();
+    t.rect();
+    let l0 = t.l0.clone();
+    let ext = |t: &mut T, x: i32, y: i32| {
+        T::ids(&t.run(
+            "wall.create",
+            json!({"level_id": l0, "points": [[5100, -100], [x, -100], [x, y], [5100, y]], "thickness": 200}),
+        ))
+    };
+    let first = ext(&mut t, 9000, 4100);
+    let id = t.rooms()[1]["room_id"].clone();
+    t.run("edit.delete", json!({"ids": first}));
+    ext(&mut t, 6500, 2000);
+    let rooms = t.rooms();
+    assert_eq!(rooms.len(), 2);
+    assert_eq!(rooms[1]["room_id"], id);
+    assert_eq!(rooms[1]["state"], json!("closed"));
+}
+
+/// Ticket #714 : pièce redessinée par étapes à moins de la moitié (mur droit effacé, nouveau mur, puis
+/// murs du haut et du bas raccourcis) : le local fermé reprend le nom et l'usage, sans reste ouvert.
+#[test]
+fn req05_piece_redessinee_a_moins_de_la_moitie() {
+    for named in [false, true] {
+        let mut t = T::new();
+        let w = t.rect();
+        let l0 = t.l0.clone();
+        let id = t.rooms()[0]["room_id"].clone();
+        t.run(
+            "room.update",
+            json!({"room_id": id, "name": "Séjour", "usage": "living"}),
+        );
+        t.run("wall.delete", json!({"wall_id": w[1]}));
+        t.run(
+            "wall.create",
+            json!({"level_id": l0, "points": [[1900, -100], [1900, 4100]], "thickness": 200}),
+        );
+        let rooms = t.rooms();
+        assert_eq!(rooms.len(), 2);
+        assert_eq!(rooms[0]["state"], "not_closed");
+        if named {
+            // Un local que l'utilisateur a nommé reste lui-même.
+            let other = rooms[1]["room_id"].clone();
+            t.run("room.update", json!({"room_id": other, "name": "Bureau"}));
+        }
+        t.run("wall.update", json!({"wall_id": w[0], "end": [1900, -100]}));
+        t.run(
+            "wall.update",
+            json!({"wall_id": w[2], "start": [1900, 4100]}),
+        );
+        let after = t.rooms();
+        if named {
+            assert_eq!(after.len(), 2);
+            assert_eq!(after[1]["name"], "Bureau");
+            continue;
+        }
+        assert_eq!(after.len(), 1, "{after:?}");
+        assert_eq!(after[0]["room_id"], id);
+        assert_eq!(after[0]["name"], "Séjour");
+        assert_eq!(after[0]["usage"], "living");
+        assert_eq!(after[0]["state"], "closed");
+        assert!(close(region_area(&after[0]["polygon"]), 7_200_000.0));
+        t.run("history.undo", json!({}));
+        t.run("history.undo", json!({}));
+        assert_eq!(t.rooms(), rooms);
+    }
+}
+
+/// Séjour (ou garage…) dont le mur de droite est effacé puis refait à 1900 mm, puis les murs du haut
+/// et du bas raccourcis. `saisie` s'applique au local avant ce dernier pas. Renvoie la pièce
+/// d'origine et le local.
+fn redessine(t: &mut T, piece: Value, saisie: &[(&str, Value)]) -> (String, String) {
+    let w = t.rect();
+    let l0 = t.l0.clone();
+    let id = t.rooms()[0]["room_id"].as_str().unwrap().to_owned();
+    let set = |t: &mut T, name: &str, mut input: Value, id: &str| {
+        for (k, v) in input.as_object_mut().unwrap() {
+            if k == "room_id" {
+                *v = json!(id);
+            } else if k == "room_ids" {
+                *v = json!([id]);
+            } else if k == "target" {
+                v["id"] = json!(id);
+            }
+        }
+        t.run(name, input);
+    };
+    for (k, v) in piece.as_object().unwrap() {
+        if k == "heated" {
+            set(
+                t,
+                "room.set_heated",
+                json!({"room_ids": [], "heated": v}),
+                &id,
+            );
+        } else {
+            t.run("room.update", json!({"room_id": id, k: v}));
+        }
+    }
+    t.run("wall.delete", json!({"wall_id": w[1]}));
+    t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[1900, -100], [1900, 4100]], "thickness": 200}),
+    );
+    let other = t.rooms()[1]["room_id"].as_str().unwrap().to_owned();
+    for (name, input) in saisie {
+        set(t, name, input.clone(), &other);
+    }
+    t.run("wall.update", json!({"wall_id": w[0], "end": [1900, -100]}));
+    t.run(
+        "wall.update",
+        json!({"wall_id": w[2], "start": [1900, 4100]}),
+    );
+    (id, other)
+}
+
+/// Une donnée du projet, où qu'elle soit, cite `id`.
+fn cite(t: &T, id: &str) -> bool {
+    let p = &t.ws.docs[&t.doc].project;
+    serde_json::to_string(p).unwrap().contains(id)
+}
+
+/// Ticket #714 : un local où quelque chose est saisi garde son identité ; sinon il reprend celle de
+/// la pièce et son identifiant ne reste nulle part.
+#[test]
+fn req05_piece_redessinee_sans_rien_perdre() {
+    let cases: [(&str, Value); 5] = [
+        (
+            "material.apply",
+            json!({"target": {"kind": "room"}, "material_id": "tile"}),
+        ),
+        ("dropceiling.create", json!({"room_id": "", "height": 2400})),
+        (
+            "floor.layout.set",
+            json!({"room_id": "", "material_id": "tile", "tile": {"w": 600, "h": 600}, "joint": 0, "origin": [0, 0]}),
+        ),
+        ("room.set_heated", json!({"room_ids": [], "heated": false})),
+        ("room.update", json!({"room_id": "", "usage": "office"})),
+    ];
+    for case in cases {
+        let mut t = T::new();
+        let (id, other) = redessine(
+            &mut t,
+            json!({"usage": "living"}),
+            std::slice::from_ref(&case),
+        );
+        let rooms = t.rooms();
+        assert_eq!(rooms.len(), 2, "{case:?}");
+        assert_eq!(rooms[0]["room_id"], id);
+        assert_eq!(rooms[1]["room_id"], other);
+    }
+    // Garage, cave, combles, véranda, ou pièce déclarée non chauffée : le local en a déjà l'usage ou
+    // l'état, il reprend la pièce.
+    for piece in [
+        json!({"usage": "garage"}),
+        json!({"usage": "cellar"}),
+        json!({"usage": "attic"}),
+        json!({"usage": "veranda"}),
+        json!({"usage": "living", "heated": false}),
+        json!({"usage": "garage", "heated": true}),
+    ] {
+        let mut t = T::new();
+        let (id, other) = redessine(&mut t, piece.clone(), &[]);
+        let rooms = t.rooms();
+        assert_eq!(rooms.len(), 1, "{piece} {rooms:?}");
+        assert_eq!(rooms[0]["room_id"], id);
+        assert_eq!(rooms[0]["usage"], piece["usage"]);
+        assert!(!cite(&t, &other), "{piece}");
+        t.run("history.undo", json!({}));
+        t.run("history.undo", json!({}));
+        assert_eq!(t.rooms().len(), 2);
+        assert!(cite(&t, &other));
+        let heated = &t.ws.docs[&t.doc].project.thermal.heated_rooms;
+        let of = |id: &str| heated.get(&id.parse().unwrap()).copied();
+        // L'annulation rend au local l'état non chauffé qu'il tenait de sa pièce.
+        assert_eq!(of(&other), of(&id).filter(|h| !h), "{piece}");
+    }
+}
+
 #[test]
 fn req06_req07_nom_usage_couleur() {
     let mut t = T::new();
