@@ -247,24 +247,36 @@ const drop = (page, name, bytes) =>
   }, [name, bytes]);
 const saveNow = (page) => page.evaluate(() => window.plancraft.backend.call("ui_action", { name: "save" }));
 
-test("S14.2 : un projet créé ensuite n'écrase pas le fichier choisi", async ({ page }) => {
-  await start(page);
-  await page.locator("[data-file=new]").click();
-  await page.evaluate(() => {
-    window.written = 0;
-    const file = { createWritable: async () => ({ write: async () => window.written++, close: async () => {} }) };
-    window.showSaveFilePicker = async () => file;
+// Safari n'écrit pas dans le stockage privé de la page : le second projet y demande son propre fichier.
+for (const kept of [true, false]) {
+  test(`S14.2 : un projet créé ensuite n'écrase pas le fichier choisi${kept ? "" : ", sans stockage privé"}`, async ({ page }) => {
+    await start(page);
+    await page.locator("[data-file=new]").click();
+    await page.evaluate((kept) => {
+      if (!kept) {
+        navigator.storage.getDirectory = async () => {
+          throw new DOMException("indisponible", "SecurityError");
+        };
+      }
+      /** Écritures dans chaque fichier choisi, un nouveau à chaque choix. */
+      window.written = [];
+      window.showSaveFilePicker = async () => {
+        const i = window.written.push(0) - 1;
+        return { createWritable: async () => ({ write: async () => window.written[i]++, close: async () => {} }) };
+      };
+    }, kept);
+    const first = () => page.evaluate(() => window.written[0]);
+    await page.locator("[data-file=save_as]").click();
+    await expect.poll(first).toBe(1);
+    await page.locator("[data-file=save]").click();
+    await expect.poll(first).toBe(2);
+    await page.locator("[data-file=new]").click();
+    // Appel direct, pour attendre la fin de l'enregistrement.
+    await saveNow(page);
+    expect(await first()).toBe(2);
+    if (!kept) expect(await page.evaluate(() => window.written)).toEqual([2, 1]);
   });
-  const written = () => page.evaluate(() => window.written);
-  await page.locator("[data-file=save_as]").click();
-  await expect.poll(written).toBe(1);
-  await page.locator("[data-file=save]").click();
-  await expect.poll(written).toBe(2);
-  await page.locator("[data-file=new]").click();
-  // Appel direct, pour attendre la fin de l'enregistrement.
-  await saveNow(page);
-  expect(await written()).toBe(2);
-});
+}
 
 test("S14.2 : deux fichiers du même nom, chacun s'ouvre et s'enregistre à sa place", async ({ page }) => {
   await start(page);
