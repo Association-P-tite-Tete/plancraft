@@ -122,6 +122,14 @@
         ],
         "x-plancraft-mode": "simple"
       },
+      "locale": {
+        "description": "Langue des noms (`fr`, `en`…) ; absente : celle du projet.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "phase_filter": {
         "description": "États de phase retenus (S16.3) ; absents : toutes les lignes. Une ligne sans phase\n(pièce, finition) est écartée dès qu'un filtre est donné.",
         "items": {
@@ -237,6 +245,10 @@
               "null"
             ]
           },
+          "name": {
+            "description": "Nom lisible de l'ouvrage dans la langue demandée ; `kind` garde le code.",
+            "type": "string"
+          },
           "object_ids": {
             "description": "Objets qui produisent la ligne (REQ-09).",
             "items": {
@@ -276,6 +288,7 @@
           "category",
           "trade",
           "description_key",
+          "name",
           "quantity",
           "unit",
           "level_id",
@@ -311,6 +324,10 @@
               "null"
             ]
           },
+          "name": {
+            "description": "Nom lisible de l'ouvrage dans la langue demandée ; `kind` garde le code.",
+            "type": "string"
+          },
           "object_ids": {
             "items": {
               "format": "uuid",
@@ -329,6 +346,7 @@
         "required": [
           "group",
           "category",
+          "name",
           "quantity",
           "unit",
           "object_ids"

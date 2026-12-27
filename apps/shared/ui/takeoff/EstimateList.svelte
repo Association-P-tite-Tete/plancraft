@@ -43,7 +43,7 @@
       {@const frozen = frozenInfo(line, projectPrices, userPrices)}
       <tr data-estimate-line={line.line_id} class:missing={!line.code}>
         <td>
-          {designation(t, line)}
+          {designation(line)}
           {#if !line.code}
             <span class="flag" data-price-missing>{t("panel-estimate-price-missing")}</span>
             <span class="set">

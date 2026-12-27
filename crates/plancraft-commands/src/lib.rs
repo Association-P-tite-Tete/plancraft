@@ -159,6 +159,7 @@ pub mod sun;
 pub mod surface;
 pub mod table_export;
 pub mod takeoff;
+pub mod takeoff_name;
 pub mod takeoff_shape;
 pub mod template;
 pub mod testing;
