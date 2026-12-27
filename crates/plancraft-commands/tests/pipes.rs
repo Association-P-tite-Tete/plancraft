@@ -568,3 +568,61 @@ fn branchement_qui_remonte_vers_un_troncon() {
     assert_eq!(issues.len(), 1, "{issues:?}");
     assert_eq!(issues[0]["kind"], "counter_slope");
 }
+
+/// #516 : un lavabo se vide dans un tronçon bas, puis une montée raide remonte l'eau au milieu du
+/// collecteur de la douche. C'est une contre-pente, quels que soient l'ordre et le sens de saisie,
+/// et le lavabo compte en amont du collecteur. Avec une sortie basse au pied, la même pièce est une
+/// chute.
+#[test]
+fn montee_raide_vers_le_milieu_d_un_collecteur() {
+    for outlet in [false, true] {
+        for case in 0..12 {
+            let mut t = T::new();
+            let shower = t.place("shower", [600.0, 1250.0], json!({}));
+            let basin = t.place("basin", [2200.0, 2200.0], json!({}));
+            let (c, h) = t.connection(&shower, "waste");
+            let (l, lh) = t.connection(&basin, "waste");
+            let mid = c[0] + 1000.0;
+            let low = h - 600.0;
+            let collector = vec![[c[0], c[1], h], [c[0] + 2000.0, c[1], h - 40.0]];
+            let branch = vec![[l[0], l[1], lh], [l[0], l[1], low + 20.0], [mid, c[1], low]];
+            let mut riser = vec![[mid, c[1], low], [mid, c[1], h - 20.0]];
+            if case % 2 == 1 {
+                riser.reverse();
+            }
+            let mut order = [(0, collector), (1, branch), (2, riser)];
+            order.rotate_left(case / 2 % 3);
+            if case >= 6 {
+                order.reverse();
+            }
+            if outlet {
+                let sewer = json!([[mid, c[1], low], [mid, c[1] - 1000.0, low - 20.0]]);
+                t.pipe("waste", sewer, json!({}));
+            }
+            let mut ids = [Value::Null, Value::Null, Value::Null];
+            for (k, points) in order {
+                ids[k] = t.pipe("waste", json!(points), json!({}))["pipe_id"].clone();
+            }
+            let issues = t.issues();
+            let up: Vec<&Value> = issues
+                .iter()
+                .filter(|i| i["kind"] == "counter_slope")
+                .map(|i| &i["pipe_id"])
+                .collect();
+            let listed = t.pipes();
+            let feeds = |id: &Value, fixture: &Value| {
+                let row = listed.iter().find(|p| p["pipe_id"] == *id).unwrap();
+                let upstream = row["upstream"].as_array().unwrap();
+                upstream.contains(&fixture["fixture_id"])
+            };
+            if outlet {
+                assert!(up.is_empty(), "cas {case} : {issues:?}");
+                assert!(feeds(&ids[2], &shower) && !feeds(&ids[2], &basin));
+            } else {
+                assert_eq!(up, [&ids[2]], "cas {case} : {issues:?}");
+                assert!(feeds(&ids[2], &basin) && !feeds(&ids[2], &shower));
+                assert!(feeds(&ids[0], &basin) && !feeds(&ids[1], &shower));
+            }
+        }
+    }
+}

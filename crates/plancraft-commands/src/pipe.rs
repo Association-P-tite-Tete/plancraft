@@ -121,7 +121,7 @@ fn touches(p: &Pipe, q: [f64; 3], tol: f64) -> Option<Touch> {
         .then_some(Touch::Interior)
 }
 
-/// Le tronçon `p` descend-il de son bout `e` par une chute, plus raide que 45° ?
+/// Le tronçon `p` part-il de son bout `e` par une descente plus raide que 45° ?
 fn falls_from(p: &Pipe, e: End) -> bool {
     let n = p.points.len();
     let (a, b) = match e {
@@ -129,6 +129,20 @@ fn falls_from(p: &Pipe, e: End) -> bool {
         End::End => (p.points[n - 1], p.points[n - 2]),
     };
     a[2] - b[2] > LEVEL_TOLERANCE && slope(a, b).is_none()
+}
+
+/// Bout haut d'une chute : le tronçon en part à plus de 45° et finit plus bas.
+fn chute_top(p: &Pipe) -> Option<End> {
+    [End::Start, End::End].into_iter().find(|&e| {
+        falls_from(p, e) && end_point(p, e)[2] - end_point(p, other(e))[2] > LEVEL_TOLERANCE
+    })
+}
+
+fn other(e: End) -> End {
+    match e {
+        End::Start => End::End,
+        End::End => End::Start,
+    }
 }
 
 /// Longueur parcourue par l'eau dans le tronçon `p` jusqu'à l'endroit le plus proche de `q`.
@@ -196,11 +210,17 @@ impl Graph {
             }
         }
         // Sens d'écoulement (évacuation) : depuis les appareils, de proche en proche.
+        // Une chute sans appareil descend, quel que soit le tronçon qu'elle touche, sauf si l'eau
+        // arrivée à son pied ne peut sortir que par elle : c'est alors une montée.
         let mut dir: Vec<Option<bool>> = (0..n)
             .map(|i| match (ends[i][0].is_empty(), ends[i][1].is_empty()) {
                 (false, true) => Some(true),
                 (true, false) => Some(false),
-                _ => None,
+                _ if pipes[i].network != PipeNetwork::Waste => None,
+                _ => chute_top(&pipes[i]).map(|top| {
+                    let climbs = no_way_out(pipes, &ends, &contacts, i, other(top));
+                    (top == End::Start) != climbs
+                }),
             })
             .collect();
         loop {
@@ -212,9 +232,8 @@ impl Graph {
                 let Some(fj) = dir[j] else { continue };
                 let downstream_j = if fj { Touch::End } else { Touch::Start };
                 // Depuis le bout aval de j : i le prolonge et part de `e` ; ailleurs : i s'y
-                // déverse et finit en `e`, sauf une chute, qui descend de `e` et reçoit son eau.
-                let leaves_e = t == downstream_j || falls_from(&pipes[i], e);
-                dir[i] = Some(leaves_e == (e == End::Start));
+                // déverse et finit en `e`.
+                dir[i] = Some((t == downstream_j) == (e == End::Start));
                 changed = true;
             }
             if !changed {
@@ -246,7 +265,11 @@ impl Graph {
         loop {
             let mut changed = false;
             for &(i, e, j, t) in &contacts {
-                let (from, to) = if e == downstream(i) {
+                let outlet_j = if forward[j] { Touch::End } else { Touch::Start };
+                let (from, to) = if e == downstream(i) && t == outlet_j {
+                    // Les deux se vident au même endroit : le suivant les reçoit, pas eux.
+                    continue;
+                } else if e == downstream(i) {
                     (upstream[i].clone(), j)
                 } else if t == Touch::Interior {
                     let reach = |a: usize, x: End| {
@@ -278,6 +301,52 @@ impl Graph {
             upstream,
         }
     }
+}
+
+/// L'eau amenée au `foot` du tronçon `i` ne peut-elle sortir que par lui ? Vrai quand les
+/// tronçons reliés à ce pied, sans passer par `i`, reçoivent un appareil et n'ont aucun bout libre
+/// à la hauteur du pied ou plus bas. S'ils rejoignent aussi son bout haut, l'eau a un autre chemin.
+fn no_way_out(
+    pipes: &[Pipe],
+    ends: &[[Vec<(ProjectId, FixtureKind)>; 2]],
+    contacts: &[(usize, End, usize, Touch)],
+    i: usize,
+    foot: End,
+) -> bool {
+    let at = |e: End| end_point(&pipes[i], e);
+    let near = |k: usize, e: End| touches(&pipes[k], at(e), JOIN_TOLERANCE).is_some();
+    let mut seen: BTreeSet<usize> = contacts
+        .iter()
+        .filter(|c| c.0 == i || c.2 == i)
+        .map(|c| if c.0 == i { c.2 } else { c.0 })
+        .filter(|&k| near(k, foot))
+        .collect();
+    let mut todo: Vec<usize> = seen.iter().copied().collect();
+    let mut fed = false;
+    while let Some(k) = todo.pop() {
+        if near(k, other(foot)) {
+            return false;
+        }
+        for (side, e) in [End::Start, End::End].into_iter().enumerate() {
+            let q = end_point(&pipes[k], e);
+            fed |= !ends[k][side].is_empty();
+            let free = ends[k][side].is_empty() && !contacts.iter().any(|c| c.0 == k && c.1 == e);
+            if free && q[2] <= at(foot)[2] + LEVEL_TOLERANCE {
+                return false;
+            }
+        }
+        for c in contacts {
+            let next = match (c.0 == k, c.2 == k) {
+                (true, _) => c.2,
+                (_, true) => c.0,
+                _ => continue,
+            };
+            if next != i && seen.insert(next) {
+                todo.push(next);
+            }
+        }
+    }
+    fed
 }
 
 // --- Règles ----------------------------------------------------------------------------------
