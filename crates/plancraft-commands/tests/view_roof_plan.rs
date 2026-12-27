@@ -185,3 +185,20 @@ fn req07_vue_enregistree_quitte_la_toiture() {
     t.ok("view.apply", json!({"view_id": saved["view_id"]}));
     assert_eq!(t.view(), applied);
 }
+
+/// #655 : le plan de toiture ne s'enregistre pas en silence comme le plan d'un étage ; un niveau
+/// donné, si.
+#[test]
+fn t655_plan_de_toiture_pas_enregistre_comme_un_etage() {
+    let mut t = T::house();
+    let rdc = t.level("Rez-de-chaussée");
+    t.set(json!({"roof_plan": true}));
+    assert_eq!(
+        t.run("view.save", json!({"name": "Toits"})),
+        Err(("roof_view_not_saved".into(), "/from_view_id".into()))
+    );
+    t.ok("view.save", json!({"name": "Bas", "level_id": rdc}));
+    // Rejeu d'un historique d'avant : l'identifiant enregistré y est donné.
+    let id = "018f8e60-0000-7000-8000-000000000655";
+    t.ok("view.save", json!({"name": "Avant", "view_id": id}));
+}

@@ -203,7 +203,7 @@ fn draw_text(
 
 /// Logo du cartouche en image, réduit à `dpi` points par pouce dans sa zone.
 fn draw_logo(surface: &mut Surface<'_>, bytes: &[u8], rect: [f64; 4], dpi: u32) {
-    let Ok(raster) = plancraft_io::underlay::decode_image(bytes) else {
+    let Ok(raster) = plancraft_io::underlay::decode_upright(bytes) else {
         return;
     };
     let (w, h) = (

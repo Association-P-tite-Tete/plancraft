@@ -220,11 +220,44 @@ pub struct Hidden {
     pub trades: BTreeSet<Trade>,
     /// Objets masqués un à un (S24.22/REQ-09) ; un mur emporte ce qu'il porte.
     pub objects: BTreeSet<ProjectId>,
+    /// Objets montrés un à un malgré leur métier masqué.
+    shown: BTreeSet<ProjectId>,
 }
 
 impl Hidden {
     pub fn is_empty(&self) -> bool {
         self.trades.is_empty() && self.objects.is_empty()
+    }
+
+    /// Même affichage sans exception : un métier dont un objet est montré quand même n'est plus
+    /// masqué, ses autres objets le sont un à un.
+    fn resolved(mut self, p: &Project) -> Self {
+        if self.shown.is_empty() {
+            return self;
+        }
+        let all = objects(p);
+        let off = masked(p, &self.trades);
+        let shown = std::mem::take(&mut self.shown);
+        let split: BTreeSet<Trade> = all
+            .iter()
+            .filter(|(id, ..)| off.contains(id) && shown.contains(id))
+            .map(|(_, _, t)| *t)
+            .collect();
+        self.trades.retain(|t| !split.contains(t));
+        self.objects.extend(
+            all.iter()
+                .filter(|(id, _, t)| split.contains(t) && off.contains(id) && !shown.contains(id))
+                .map(|(id, ..)| *id),
+        );
+        self
+    }
+
+    /// Oublie les exceptions des métiers qui ne sont plus masqués.
+    fn forget_shown(&mut self, p: &Project) {
+        if !self.shown.is_empty() {
+            let off = masked(p, &self.trades);
+            self.shown.retain(|id| off.contains(id));
+        }
     }
 
     /// Objets que la vue ne dessine pas : aucun de leurs métiers n'est montré, ou ils sont
@@ -254,8 +287,18 @@ impl Hidden {
     }
 }
 
-/// Ce que masque la vue plan `view_id`.
+/// Ce que masque la vue plan `view_id` : métiers entiers, puis objets un à un, y compris les
+/// autres objets d'un métier dont un seul est montré.
 pub fn hidden(ws: &Workspace, doc: &str, view_id: &str) -> Hidden {
+    let h = stored(ws, doc, view_id);
+    match ws.doc(doc) {
+        Ok(d) => h.resolved(&d.project),
+        Err(_) => h,
+    }
+}
+
+/// Réglage de la vue plan `view_id`, tel que l'utilisateur l'a fait.
+fn stored(ws: &Workspace, doc: &str, view_id: &str) -> Hidden {
     let of = |t: &crate::ui_views::ViewTabs| Hidden {
         trades: t
             .hidden_trades
@@ -266,6 +309,13 @@ pub fn hidden(ws: &Workspace, doc: &str, view_id: &str) -> Hidden {
             .collect(),
         objects: t
             .hidden_objects
+            .get(view_id)
+            .into_iter()
+            .flatten()
+            .copied()
+            .collect(),
+        shown: t
+            .shown_objects
             .get(view_id)
             .into_iter()
             .flatten()
@@ -306,6 +356,12 @@ fn hide(ws: &mut Workspace, doc: &str, view_id: &str, hidden: &Hidden) -> Result
         let ids = hidden.objects.iter().copied().collect();
         tabs.hidden_objects.insert(view_id.to_owned(), ids);
     }
+    if hidden.shown.is_empty() {
+        tabs.shown_objects.remove(view_id);
+    } else {
+        let ids = hidden.shown.iter().copied().collect();
+        tabs.shown_objects.insert(view_id.to_owned(), ids);
+    }
     let level = crate::view::view(ws, doc, view_id)?.active_level(&ws.doc(doc)?.project);
     let d = ws.doc_mut(doc)?;
     let all = match std::mem::take(&mut tabs.set_aside) {
@@ -314,7 +370,7 @@ fn hide(ws: &mut Workspace, doc: &str, view_id: &str, hidden: &Hidden) -> Result
         }
         _ => d.selection.clone(),
     };
-    let off = hidden.masked(&d.project);
+    let off = hidden.clone().resolved(&d.project).masked(&d.project);
     let kept: Vec<ProjectId> = all.iter().copied().filter(|id| !off.contains(id)).collect();
     d.selection.clone_from(&kept);
     if kept != all {
@@ -358,9 +414,10 @@ pub fn reveal(
     view_id: &str,
     trades: &[Trade],
 ) -> Result<bool, CommandError> {
-    let before = hidden(ws, doc, view_id);
+    let before = stored(ws, doc, view_id);
     let mut after = before.clone();
     after.trades.retain(|t| !trades.contains(t));
+    after.forget_shown(&ws.doc(doc)?.project);
     if after == before {
         return Ok(false);
     }
@@ -385,6 +442,9 @@ pub struct TradeState {
     pub id: Trade,
     /// Dessiné dans la vue.
     pub visible: bool,
+    /// Métier masqué dont un objet au moins est montré quand même.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub partial: bool,
     /// Nombre d'objets de ce métier au niveau affiché.
     pub count: usize,
 }
@@ -395,6 +455,9 @@ pub struct GetOutput {
     pub trades: Vec<TradeState>,
     /// Objets masqués un à un.
     pub hidden: Vec<ProjectId>,
+    /// Objets montrés un à un malgré leur métier masqué.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shown: Vec<ProjectId>,
 }
 
 /// `view.visibility.get` : métiers montrés et masqués d'une vue plan.
@@ -415,7 +478,8 @@ impl Query<Workspace> for ViewVisibilityGet {
         let v = crate::view::view(ws, &input.doc, &input.view_id)?;
         let p = &ws.doc(&input.doc)?.project;
         let level = v.active_level(p);
-        let hidden = hidden(ws, &input.doc, &input.view_id);
+        let hidden = stored(ws, &input.doc, &input.view_id);
+        let whole = hidden.clone().resolved(p).trades;
         let mut counts: BTreeMap<Trade, usize> = BTreeMap::new();
         for (_, at, t) in objects(p) {
             if at.is_some() && at == level {
@@ -427,12 +491,14 @@ impl Query<Workspace> for ViewVisibilityGet {
             .map(|id| TradeState {
                 id,
                 visible: !hidden.trades.contains(&id),
+                partial: hidden.trades.contains(&id) && !whole.contains(&id),
                 count: counts.get(&id).copied().unwrap_or(0),
             })
             .collect();
         Ok(GetOutput {
             trades,
-            hidden: existing(p, &hidden),
+            hidden: existing(p, &hidden.objects),
+            shown: existing(p, &hidden.shown),
         })
     }
 }
@@ -452,7 +518,8 @@ pub struct SetInput {
     /// Objets à masquer un à un ; un mur emporte ses ouvertures, ses niches et ses doublages.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hide: Option<Vec<ProjectId>>,
-    /// Objets à montrer de nouveau, avec leur métier et le mur qui les porte.
+    /// Objets à montrer de nouveau, avec le mur qui les porte ; le reste d'un métier masqué le
+    /// reste.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub show: Option<Vec<ProjectId>>,
 }
@@ -465,13 +532,13 @@ pub struct SetOutput {
     pub hidden: Vec<ProjectId>,
 }
 
-/// Objets masqués qui existent encore : un objet supprimé puis rétabli reste masqué.
-fn existing(p: &Project, hidden: &Hidden) -> Vec<ProjectId> {
-    if hidden.objects.is_empty() {
+/// Objets de `ids` qui existent encore : un objet supprimé puis rétabli garde son réglage.
+fn existing(p: &Project, ids: &BTreeSet<ProjectId>) -> Vec<ProjectId> {
+    if ids.is_empty() {
         return Vec::new();
     }
     let known: BTreeSet<ProjectId> = objects(p).into_iter().map(|(id, _, _)| id).collect();
-    hidden.objects.intersection(&known).copied().collect()
+    ids.intersection(&known).copied().collect()
 }
 
 /// `view.visibility.set` : choisit les métiers dessinés dans une vue plan (REQ-02, REQ-03).
@@ -495,12 +562,13 @@ impl CommandInfo for ViewVisibilitySet {
 impl Session<Workspace> for ViewVisibilitySet {
     fn run(&self, input: SetInput, ws: &mut Workspace) -> Result<SetOutput, CommandError> {
         crate::view::view(ws, &input.doc, &input.view_id)?;
-        let mut h = hidden(ws, &input.doc, &input.view_id);
+        let mut h = stored(ws, &input.doc, &input.view_id);
         if let Some(shown) = &input.trades {
             h.trades = Trade::ALL
                 .into_iter()
                 .filter(|t| !shown.contains(t))
                 .collect();
+            h.forget_shown(&ws.doc(&input.doc)?.project);
         }
         if input.hide.is_some() || input.show.is_some() {
             let p = &ws.doc(&input.doc)?.project;
@@ -520,7 +588,13 @@ impl Session<Workspace> for ViewVisibilitySet {
             let show = input.show.unwrap_or_default();
             check(&hide, "hide")?;
             check(&show, "show")?;
-            h.objects.extend(hide);
+            for id in hide {
+                // Montré malgré son métier masqué : il le rejoint, sans être masqué en plus.
+                if !h.shown.remove(&id) {
+                    h.objects.insert(id);
+                }
+                h.shown.retain(|x| hosts.get(x) != Some(&id));
+            }
             let by_trade = masked(p, &h.trades);
             for id in &show {
                 h.objects.remove(id);
@@ -528,7 +602,11 @@ impl Session<Workspace> for ViewVisibilitySet {
                     h.objects.remove(w);
                 }
                 if by_trade.contains(id) {
-                    h.trades.remove(&trades[id]);
+                    // Un mur revient avec ce qu'il porte, une ouverture avec son mur.
+                    h.shown.insert(*id);
+                    h.shown.extend(hosts.get(id));
+                    let held = hosts.iter().filter(|(_, w)| *w == id);
+                    h.shown.extend(held.map(|(x, _)| *x));
                 }
             }
         }
@@ -538,7 +616,7 @@ impl Session<Workspace> for ViewVisibilitySet {
                 .into_iter()
                 .filter(|t| !h.trades.contains(t))
                 .collect(),
-            hidden: existing(&ws.doc(&input.doc)?.project, &h),
+            hidden: existing(&ws.doc(&input.doc)?.project, &h.objects),
         })
     }
 }

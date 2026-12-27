@@ -496,8 +496,11 @@ fn req03_zone_de_revetement_texturee() {
             }
             for (i, q) in part.triangles[k].into_iter().zip([a, b, c]) {
                 let uv = part.uvs[i as usize].map(f64::from);
+                // Face à gauche du mur : l'image va vers le départ du tracé (#624).
+                let left = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > 0.0;
+                let way = if left { -1.0 } else { 1.0 };
                 assert!(
-                    (uv[0] - (q[0] - 1200.0) / side).abs() < 1e-3,
+                    (uv[0] - way * (q[0] - 1200.0) / side).abs() < 1e-3,
                     "{uv:?} {q:?}"
                 );
                 assert!((uv[1] - q[2] / side).abs() < 1e-3, "{uv:?} {q:?}");
@@ -537,6 +540,37 @@ fn req03_zone_de_revetement_texturee() {
     check(&t.part(&t.scene(), "finish_zone", &zone), 300.0);
 }
 
+/// #624 : vue de face, l'image va de gauche à droite sur les deux faces d'un mur ; ses bords
+/// restent où ils étaient.
+#[test]
+fn t624_image_a_l_endroit_sur_les_deux_faces() {
+    let mut t = T::new();
+    // Mur vers la droite : la face droite se regarde depuis le bas du plan (x va vers la droite),
+    // la face gauche depuis le haut (x va vers la gauche).
+    let w = t.walls[0].clone();
+    for (face, right) in [("right", 1.0), ("left", -1.0)] {
+        t.ok(
+            "material.apply",
+            json!({"material_id": "brick", "target": {"kind": "face", "id": w, "face": face}}),
+        );
+        t.ok(
+            "material.texture.set",
+            json!({"object_id": w, "face": face, "scale_mm": 1000, "offset_mm": [250, 0]}),
+        );
+        let s = t.scene();
+        let film = s
+            .parts
+            .iter()
+            .find(|p| p.category == "finish" && p.face == Some(face))
+            .unwrap();
+        for (q, uv) in film.positions.iter().zip(&film.uvs) {
+            let u = right * (q[0] - 250.0) / 1000.0;
+            assert!((f64::from(uv[0]) - u).abs() < 1e-3, "{face} {q:?} {uv:?}");
+            assert!((f64::from(uv[1]) - q[2] / 1000.0).abs() < 1e-3);
+        }
+    }
+}
+
 /// Mur en brique au placement par défaut, coupé puis réuni : aucune couture, aucune entrée de trop.
 #[test]
 fn req03_mur_coupe_sans_couture() {
@@ -557,7 +591,7 @@ fn req03_mur_coupe_sans_couture() {
         for p in films {
             for (q, uv) in p.positions.iter().zip(&p.uvs) {
                 assert!(
-                    (f64::from(uv[0]) - q[0] / 900.0).abs() < 1e-3,
+                    (f64::from(uv[0]) + q[0] / 900.0).abs() < 1e-3,
                     "{uv:?} {q:?}"
                 );
             }

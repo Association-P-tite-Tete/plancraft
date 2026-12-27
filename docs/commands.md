@@ -16251,6 +16251,7 @@ Sortie :
 | `hidden_objects` | objet | non | Objets masqués un à un à l'écran, par vue plan (S24.22). |
 | `hidden_trades` | objet | non | Métiers masqués à l'écran, par vue plan (S24.21) ; identifiants de [`crate::visibility::Trade`], un inconnu est ignoré. |
 | `ratio` | nombre | oui |  |
+| `shown_objects` | objet | non | Objets montrés malgré leur métier masqué, par vue plan. |
 | `split` | booléen | oui |  |
 | `tabs` | tableau de Tab | oui |  |
 
@@ -17562,7 +17563,8 @@ Schéma : [`commands/view.restore.schema.json`](commands/view.restore.schema.jso
 - En bref : entrée `{doc, name, from_view_id?, level_id?, layers?, phase?: "existing"|"demolition"|"project"|"overlay", scale?: "1:50", style_id?, bbox?: [xmin, ymin, xmax, ymax], view_id?}` ; sortie `{view_id}` ; inverse : `view.restore`
 - Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Les réglages partent de la vue ouverte `from_view_id` (`plan` par défaut) : niveau affiché, calques non masqués (absent s'il n'y a rien de masqué : tous les calques, même ceux créés ensuite), phase, échelle, style, partie visible ; les champs donnés les remplacent. Nom unique sans tenir compte de la casse.
-- Erreurs : `doc_not_found`, `view_not_found`, `view_name_taken`, `level_not_found`, `layer_not_found`, `style_not_found`, `invalid_scale`, `invalid_input`
+- Plan de toiture affiché : refusé sans `level_id` (`roof_view_not_saved`), une vue enregistrée montre un niveau
+- Erreurs : `doc_not_found`, `view_not_found`, `roof_view_not_saved`, `view_name_taken`, `level_not_found`, `layer_not_found`, `style_not_found`, `invalid_scale`, `invalid_input`
 - Story : S06.6
 
 Entrée :
@@ -17586,7 +17588,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `view_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `layer_not_found`, `level_not_found`, `style_not_found`, `view_name_taken`, `view_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `layer_not_found`, `level_not_found`, `roof_view_not_saved`, `style_not_found`, `view_name_taken`, `view_not_found`.
 
 Schéma : [`commands/view.save.schema.json`](commands/view.save.schema.json)
 
@@ -17694,7 +17696,7 @@ Schéma : [`commands/view.update.schema.json`](commands/view.update.schema.json)
 
 **read** : Donne les métiers montrés et masqués dans une vue plan, avec le nombre d'objets de chacun au niveau affiché.
 
-- En bref : entrée `{doc, view_id}` ; sortie `{trades: [{id, visible, count}], hidden}`, un état par métier dans l'ordre des boutons : `structure` (murs, ouvertures, planchers, escaliers, toitures), `rooms` (pièces, étiquettes, calepinages), `electricity`, `water` (réseaux, production d'eau chaude), `kitchen_bath` (aménagement : cuisine, bains, mobilier), `dimensions` (cotes, textes, repères de coupe et d'élévation) ; `count` compte les objets du niveau affiché ; `hidden` : objets masqués un à un
+- En bref : entrée `{doc, view_id}` ; sortie `{trades: [{id, visible, partial, count}], hidden, shown}`, un état par métier dans l'ordre des boutons : `structure` (murs, ouvertures, planchers, escaliers, toitures), `rooms` (pièces, étiquettes, calepinages), `electricity`, `water` (réseaux, production d'eau chaude), `kitchen_bath` (aménagement : cuisine, bains, mobilier), `dimensions` (cotes, textes, repères de coupe et d'élévation) ; `count` compte les objets du niveau affiché ; `hidden` : objets masqués un à un ; `shown` : objets montrés un à un alors que leur métier ou leur mur est masqué ; `partial` : le métier n'est montré qu'en partie
 - Erreurs : `doc_not_found`, `view_not_found`
 - Story : S24.21
 
@@ -17710,6 +17712,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `hidden` | tableau de texte | oui | Objets masqués un à un. |
+| `shown` | tableau de texte | non | Objets montrés un à un malgré leur métier masqué. |
 | `trades` | tableau de TradeState | oui | Un état par métier, dans l'ordre des boutons. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
@@ -17766,7 +17769,7 @@ Schéma : [`commands/view.visibility.get.schema.json`](commands/view.visibility.
 
 **session** : Choisit les métiers dessinés dans une vue plan (murs, pièces, électricité, eau, aménagement, cotes), sans changer le projet.
 
-- En bref : entrée `{doc, view_id, trades?, hide?, show?}` ; `trades` est la liste des métiers dessinés, les autres sont masqués ; `hide` et `show` masquent ou montrent des objets un à un (un mur emporte ses ouvertures, niches et doublages ; montrer un objet remontre son métier et son mur) ; sortie `{trades, hidden}` ; hors historique et hors fichier, gardé avec les onglets de vues du projet
+- En bref : entrée `{doc, view_id, trades?, hide?, show?}` ; `trades` est la liste des métiers dessinés, les autres sont masqués ; `hide` et `show` masquent ou montrent des objets un à un (un mur emporte ses ouvertures, niches et doublages ; montrer un objet ne montre que lui, même si son métier ou son mur reste masqué) ; sortie `{trades, hidden}` ; hors historique et hors fichier, gardé avec les onglets de vues du projet
 - Portée : la vue plan à l'écran ; `view.render` et `view.plan.pick` la suivent sur demande (`screen_filters: true`) ; `view.app`, `view.export`, les feuilles, les vues enregistrées et les aperçus de proposition ou de validation montrent toujours tout ; un appareil sanitaire se voit dès que `water` ou `kitchen_bath` est montré ; un calque masqué le reste même si son métier est montré ; terrain et désordres de visite ne sont jamais masqués
 - Un objet masqué ne se choisit plus au clic et quitte la sélection ; il y revient quand il se montre de nouveau, si la sélection n'a pas été changée ni vidée entre-temps ; choisir un outil montre de nouveau son métier
 - Erreurs : `doc_not_found`, `view_not_found`, `object_not_found`, `invalid_input` (métier inconnu) : rien ne change
@@ -17778,7 +17781,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `hide` | tableau de texte ou `null` | non | Objets à masquer un à un ; un mur emporte ses ouvertures, ses niches et ses doublages. |
-| `show` | tableau de texte ou `null` | non | Objets à montrer de nouveau, avec leur métier et le mur qui les porte. |
+| `show` | tableau de texte ou `null` | non | Objets à montrer de nouveau, avec le mur qui les porte ; le reste d'un métier masqué le reste. |
 | `trades` | tableau de `structure`, `rooms`, `electricity`, `water`, `kitchen_bath`, `dimensions` ou `null` | non | Métiers dessinés, les autres sont masqués ; absent : inchangés. |
 | `view_id` | texte | oui | Vue plan visée (`plan`). |
 

@@ -571,3 +571,22 @@ fn t606_mise_a_l_echelle_depuis_la_vue() {
         "{out}"
     );
 }
+
+/// #626 : photo prise téléphone debout (orientation EXIF) : enregistrée à l'endroit, et rétablie
+/// à l'identique sans son fichier.
+#[test]
+fn t626_photo_importee_a_l_endroit() {
+    let mut t = T::new("exif");
+    let jpeg = encode_image(&raster(40, 20), Kind::Jpeg);
+    let mut exif =
+        b"\xff\xe1\x00\x22Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0".to_vec();
+    exif.extend([6, 0, 0, 0, 0, 0, 0]);
+    let photo = [&jpeg[..2], &exif, &jpeg[2..]].concat();
+    t.import("photo.jpg", &photo, json!({}));
+    let u = t.underlays()[0].clone();
+    assert_eq!((u.width_px, u.height_px), (20, 40));
+    std::fs::remove_file(t.dir.join("photo.jpg")).unwrap();
+    t.ok("history.undo", json!({}));
+    t.ok("history.redo", json!({}));
+    assert_eq!(t.underlays()[0], u);
+}

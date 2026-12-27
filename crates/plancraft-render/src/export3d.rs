@@ -88,7 +88,8 @@ fn texture(assets: &Assets, id: &str) -> Option<Texture> {
     Some(Texture {
         name: String::new(),
         media_type: media.into(),
-        bytes: bytes.to_vec(),
+        // Les formats 3D ignorent l'orientation EXIF : pixels enregistrés à l'endroit (#626).
+        bytes: plancraft_io::underlay::upright(bytes).into_owned(),
     })
 }
 

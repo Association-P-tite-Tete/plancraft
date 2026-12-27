@@ -23,8 +23,6 @@ const SAMPLE_POS: [[f32; 2]; 4] = [
 const BAND: u32 = 256;
 /// Côté des tuiles d'un grand export (la mémoire du navigateur est comptée).
 pub const SOFT_TILE: u32 = 2048;
-/// Côté des tuiles de pavage, en mm : même découpage, donc même ordre de dessin, que le GPU.
-const TILE_MM: f64 = crate::TILE_MM;
 
 /// Rendu logiciel d'un plan, d'une élévation, d'une coupe ou d'une feuille.
 #[derive(Default)]
@@ -185,8 +183,8 @@ impl SoftRenderer {
     }
 }
 
-/// Maillages d'un niveau par tuile, dans l'ordre du GPU : tuiles de [`TILE_MM`] dans l'ordre
-/// des clés, repères `label…` en dernier ; `ghost_origin` : niveau fantôme en contours seuls.
+/// Maillages d'un niveau par tuile, dans l'ordre du GPU (clés de [`crate::Paving`]) ;
+/// `ghost_origin` : niveau fantôme en contours seuls.
 fn level_meshes(
     scene: &Scene,
     view: &PlanView,
@@ -204,20 +202,14 @@ fn level_meshes(
             .flat_map(|&i| scene.items[i].shape.points().iter()),
     );
     let origin = ghost_origin.unwrap_or([(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0]);
-    let mut tiles: std::collections::BTreeMap<(i64, i64), ([f64; 4], Mesh)> =
+    let mut paving = crate::Paving::default();
+    let mut tiles: std::collections::BTreeMap<crate::TileKey, ([f64; 4], Mesh)> =
         std::collections::BTreeMap::new();
     let scale = f64::from(view.scale);
     for &i in &indices {
         let item = &scene.items[i];
         let ib = item.bbox();
-        let key = if item.category.starts_with("label") {
-            (i64::MAX, i64::MAX)
-        } else {
-            (
-                (((ib[0] + ib[2]) / 2.0) / TILE_MM).floor() as i64,
-                (((ib[1] + ib[3]) / 2.0) / TILE_MM).floor() as i64,
-            )
-        };
+        let key = paving.key(item, ib);
         let (tb, m) = tiles.entry(key).or_insert((
             [
                 f64::INFINITY,

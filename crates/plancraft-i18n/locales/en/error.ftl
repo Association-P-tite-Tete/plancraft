@@ -44,6 +44,7 @@ error-stair-not-found = Staircase "{ $stair_id }" does not exist.
 error-image-too-large = Image too large: at most { $max } pixels per side.
 error-render-unavailable = No renderer is available on this machine.
 error-view-name-taken = A view named "{ $name }" already exists.
+error-roof-view-not-saved = The roof plan cannot be saved as a view: show the level to keep first.
 error-layer-name-taken = A layer named "{ $name }" already exists.
 error-layer-not-found = Layer "{ $layer_id }" does not exist.
 error-layer-protected = Layer "{ $layer }" is the default layer of a category: it cannot be deleted.

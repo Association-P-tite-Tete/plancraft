@@ -578,20 +578,18 @@ fn plan_drawing_framed<'w>(
         scene.items.extend(crate::model::roof_slopes(&shown));
     }
     if !roofs {
-        let masked = masked.trades;
+        let (masked, alone) = (masked.trades, masked.objects);
         let drawn = |t: Trade| !masked.contains(&t);
         if !masked.is_empty() {
             hide_trades(&mut scene, p, &masked);
         }
         if drawn(Trade::Dimensions) {
             // Cotes automatiques (S07.1), à l'échelle de la vue.
-            scene
-                .items
-                .extend(crate::dimension::plan_items(p, v.scale, &v.hidden_layers)?);
+            let mut notes = crate::dimension::plan_items(p, v.scale, &v.hidden_layers)?;
             // Textes, repères et légendes (S07.3), taille en mm papier à l'échelle de la vue.
-            scene
-                .items
-                .extend(crate::annotation::plan_items(p, v.scale, &v.hidden_layers));
+            notes.extend(crate::annotation::plan_items(p, v.scale, &v.hidden_layers));
+            notes.retain(|it| !alone.contains(&it.object_id));
+            scene.items.extend(notes);
         }
         // Désordres de visite (S21.3).
         scene.items.extend(crate::defect::plan_items(p, v.scale));

@@ -258,9 +258,14 @@ impl Mutation<Workspace> for UnderlayImport {
             }
             // TIFF : stocké converti en PNG (format de ressource du projet).
             if kind == Kind::Tiff {
-                let r = io::decode_image(&bytes).map_err(|e| convert(e, page))?;
+                let r = io::decode_upright(&bytes).map_err(|e| convert(e, page))?;
                 (r.width, r.height, Arc::new(r.to_png()), Vec::new())
             } else {
+                // Photo prise debout : enregistrée à l'endroit, une fois pour toutes (#626).
+                let bytes = match io::upright(&bytes) {
+                    std::borrow::Cow::Owned(b) => Arc::new(b),
+                    std::borrow::Cow::Borrowed(_) => bytes.clone(),
+                };
                 let (w, h) = io::image_size(&bytes).map_err(|e| convert(e, page))?;
                 (w, h, bytes, Vec::new())
             }

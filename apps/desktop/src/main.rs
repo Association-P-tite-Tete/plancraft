@@ -146,7 +146,12 @@ impl Shell {
     /// Redessine la vue et prévient les panneaux. Le bandeau de proposition (S14.13) apparaît,
     /// grandit ou disparaît : la vue et les panneaux sont replacés.
     pub fn refresh(&self) {
-        let band = (self.desktop().band_height() * 100.0) as u32;
+        // Lus ensemble : un cœur occupé un instant ne doit pas laisser l'accueil caché après la
+        // fermeture du projet.
+        let (band, open) = {
+            let d = self.desktop();
+            ((d.band_height() * 100.0) as u32, d.doc().is_some())
+        };
         let moved = self.band.swap(band, Ordering::SeqCst) != band;
         self.dirty.store(true, Ordering::SeqCst);
         if let Some(app) = self.app.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
@@ -162,21 +167,8 @@ impl Shell {
                     shell.dirty.store(true, Ordering::SeqCst);
                 });
             }
-            self.place_home(app);
+            place_home(app, open);
             let _ = app.emit(REFRESH, ());
-        }
-    }
-
-    /// Écran d'accueil (S25.1/REQ-01) : montré à la place de la vue plan quand aucun projet
-    /// n'est ouvert. Le cœur occupé ailleurs : visibilité reprise au rafraîchissement suivant.
-    fn place_home(&self, app: &tauri::AppHandle) {
-        let Ok(d) = self.desktop.try_lock() else {
-            return;
-        };
-        let open = d.doc().is_some();
-        drop(d);
-        if let Some(w) = app.get_webview(HOME) {
-            let _ = if open { w.hide() } else { w.show() };
         }
     }
 
@@ -293,6 +285,8 @@ struct UiState {
     levels: Option<Value>,
     inspector: Option<plancraft_desktop::inspector::Form>,
     selection_count: usize,
+    /// Empreinte de la sélection : les panneaux ne la relisent que si elle change.
+    selection_key: String,
     /// Variantes du projet (S13.3/REQ-05), pour le sélecteur et la comparaison.
     variants: Option<Value>,
     /// « Remplacer partout » pour la sélection (S14.6).
@@ -318,11 +312,7 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
     // Outil choisi par un assistant (`tool.set`) : la barre de commande le suit (S14.10).
     d.sync_tool();
     let open = d.doc().is_some();
-    let selection_count = if open {
-        d.selection().map(|s| s.object_ids.len()).unwrap_or(0)
-    } else {
-        0
-    };
+    let (selection_count, selection_key) = d.selection_state();
     Ok(UiState {
         lang: d.lang().to_owned(),
         strings: shell.strings(),
@@ -334,6 +324,7 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
             None
         },
         selection_count,
+        selection_key,
         variants: if open { d.variants().ok() } else { None },
         replace: if open {
             d.replace_options().ok().flatten()
@@ -886,6 +877,14 @@ fn ui_text_scale(app: tauri::AppHandle, shell: tauri::State<'_, Arc<Shell>>, pix
         #[cfg(target_os = "linux")]
         shell.place_view();
         shell.dirty.store(true, Ordering::SeqCst);
+    }
+}
+
+/// Écran d'accueil (S25.1/REQ-01) : montré à la place de la vue plan quand aucun projet n'est
+/// ouvert.
+fn place_home(app: &tauri::AppHandle, open: bool) {
+    if let Some(w) = app.get_webview(HOME) {
+        let _ = if open { w.hide() } else { w.show() };
     }
 }
 

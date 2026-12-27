@@ -4327,6 +4327,21 @@ impl Desktop {
         self.execute("object.replace_all", input)
     }
 
+    /// Nombre d'objets choisis et empreinte de la sélection, sans mesurer les objets : lus à
+    /// chaque état envoyé à l'interface. Tant que l'empreinte ne change pas, `selection.get`
+    /// rend la même réponse.
+    pub fn selection_state(&self) -> (usize, String) {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let ws = self.ws();
+        let Some(d) = self.doc.as_deref().and_then(|doc| ws.doc(doc).ok()) else {
+            return (0, String::new());
+        };
+        let mut h = DefaultHasher::new();
+        (d.selection.as_slice(), d.save_state.revision).hash(&mut h);
+        let count = plancraft_commands::selection::current(&d.project, &d.selection).len();
+        (count, format!("{:x}", h.finish()))
+    }
+
     pub fn selection(&mut self) -> Result<SelectionOutput, UiError> {
         let doc = self.doc_or_err()?;
         let out = {

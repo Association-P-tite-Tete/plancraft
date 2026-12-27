@@ -77,7 +77,7 @@
       <button
         type="button"
         class="one"
-        aria-pressed={trade.visible}
+        aria-pressed={trade.partial ? "mixed" : trade.visible}
         aria-label={name(trade.id)}
         title={idle ? t("views-trades-idle") : `${about(trade.id)}. ${t("views-trades-hint")}`}
         style:--trade={tradeColor(trade.id)}
@@ -101,6 +101,8 @@
   button:hover { background: var(--surface-hover); }
   button[aria-pressed="true"] { color: var(--ink); }
   .one[aria-pressed="true"] { background: color-mix(in srgb, var(--trade) 13%, var(--surface-panel)); }
+  /* Métier masqué dont un objet choisi dans l'arbre reste montré. */
+  [aria-pressed="mixed"] > .dot { background: linear-gradient(135deg, var(--trade) 50%, transparent 50%); }
   .dot { width: 11px; height: 11px; box-sizing: border-box; border: 2px solid var(--trade); border-radius: var(--radius-small); }
   [aria-pressed="true"] > .dot { background: var(--trade); }
   .icon { display: none; }
