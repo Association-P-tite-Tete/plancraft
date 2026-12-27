@@ -500,6 +500,11 @@ pub struct PlaceInput {
     /// d'origine.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub item_ids: Option<BTreeMap<String, String>>,
+    /// Bloc tel qu'il était à la pose (rejeu), au format de `block.json` : la bibliothèque n'est
+    /// pas relue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<serde_json::Map<String, Value>>")]
+    pub block: Option<Box<Block>>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -513,6 +518,10 @@ pub struct PlaceOutput {
     /// `block_no_host` (élément mural sans mur proche), et les avertissements des poses
     /// (`elec_outside_room`, `cabinet_conflict`).
     pub warnings: Vec<Value>,
+    /// Bloc posé, sans sa vignette, gardé pour le rejeu.
+    #[serde(skip)]
+    #[schemars(skip)]
+    placed: Option<Box<Block>>,
 }
 
 /// `block.place` (REQ-04, REQ-05, REQ-06) : pose une copie indépendante du bloc.
@@ -550,8 +559,23 @@ impl Mutation<Workspace> for BlockPlace {
         input: PlaceInput,
         ws: &mut Workspace,
     ) -> Result<Done<PlaceOutput>, CommandError> {
-        let Stored { block, assets } = load(ws, input.block_id, "/block_id")?;
         let doc = input.doc.clone();
+        // Rejeu : les maillages viennent des ressources gardées avec le projet.
+        let Stored { mut block, assets } = match input.block.clone() {
+            None => load(ws, input.block_id, "/block_id")?,
+            Some(block) => {
+                let kept = &ws.doc(&doc)?.assets;
+                let mut assets = BTreeMap::new();
+                for item in &block.imported_items {
+                    let bytes = kept
+                        .get(&item.asset_id)
+                        .ok_or_else(|| invalid_block("asset_missing", "/block"))?;
+                    assets.insert(item.asset_id.clone(), bytes.to_vec());
+                }
+                let block = *block;
+                Stored { block, assets }
+            }
+        };
         {
             let p = &ws.doc(&doc)?.project;
             if !p.levels.iter().any(|l| l.id == input.level_id) {
@@ -579,6 +603,7 @@ impl Mutation<Workspace> for BlockPlace {
         // l'objet entre dans la bibliothèque du projet avec sa ressource.
         let mut item_ids = BTreeMap::new();
         let mut added = Vec::new();
+        let mut added_assets = Vec::new();
         for item in &block.imported_items {
             let fresh = format!("{}{}", crate::imported::PREFIX, ws.new_id());
             let d = ws.doc_mut(&doc)?;
@@ -600,6 +625,9 @@ impl Mutation<Workspace> for BlockPlace {
                 return Err(invalid(Self::NAME, "/item_ids", "already_used"));
             }
             let bytes = assets.get(&item.asset_id).cloned().unwrap_or_default();
+            if !p.assets.contains_key(&item.asset_id) {
+                added_assets.push(item.asset_id.clone());
+            }
             p.assets
                 .entry(item.asset_id.clone())
                 .or_insert_with(|| Asset {
@@ -710,7 +738,8 @@ impl Mutation<Workspace> for BlockPlace {
             object_ids.push(done.output.cabinet_id);
             steps.push(done.inverse);
         }
-        // Annulation : poses défaites dans l'ordre inverse, puis objets importés retirés.
+        // Annulation : poses défaites dans l'ordre inverse, puis objets importés retirés
+        // avec la ressource que la pose a ajoutée.
         steps.reverse();
         for id in added.into_iter().rev() {
             steps.push(Inverse::new(
@@ -721,19 +750,27 @@ impl Mutation<Workspace> for BlockPlace {
                 },
             ));
         }
+        steps.extend(added_assets.into_iter().map(|asset_id| {
+            let doc = doc.clone();
+            let remove = crate::file::RemoveInput { doc, asset_id };
+            Inverse::new(crate::file::AssetRemove::NAME, remove)
+        }));
+        block.thumbnail.clear();
         Ok(Done {
             output: PlaceOutput {
                 object_ids,
                 item_ids,
                 warnings,
+                placed: Some(Box::new(block)),
             },
             inverse: Inverse::new(CommandSequence::NAME, SequenceInput { doc, steps }),
         })
     }
 
-    /// Rejeu : identifiants attribués imposés.
+    /// Rejeu : bloc posé et identifiants attribués imposés.
     fn recorded_input(&self, input: &Value, output: &PlaceOutput) -> Value {
         let mut v = input.clone();
+        v["block"] = json!(output.placed);
         v["object_ids"] = json!(output.object_ids);
         if !output.item_ids.is_empty() {
             v["item_ids"] = json!(output.item_ids);

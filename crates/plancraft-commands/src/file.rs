@@ -411,6 +411,24 @@ pub(crate) fn asset_used(p: &plancraft_model::Project, id: &str) -> bool {
     m.values().any(|v| cites(v, id))
 }
 
+/// Étape d'annulation `inverse` d'un import, suivie du retrait des ressources `added` qu'il a
+/// ajoutées au projet.
+pub(crate) fn and_remove(doc: &str, inverse: Inverse, added: Vec<String>) -> Inverse {
+    if added.is_empty() {
+        return inverse;
+    }
+    let mut steps = vec![inverse];
+    steps.extend(added.into_iter().map(|asset_id| {
+        let doc = doc.to_owned();
+        Inverse::new(AssetRemove::NAME, RemoveInput { doc, asset_id })
+    }));
+    let doc = doc.to_owned();
+    Inverse::new(
+        crate::room::CommandSequence::NAME,
+        crate::room::SequenceInput { doc, steps },
+    )
+}
+
 // --- asset.remove ----------------------------------------------------------------------------
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
