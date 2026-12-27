@@ -5,8 +5,8 @@
 //! `fr.thermal.climate_zone` ; en H3 au-dessus de l'altitude de la règle (terrain naturel,
 //! `site.ground_ngf`), les exigences de H2 s'appliquent.
 //!
-//! Seuls les éléments neufs de la phase projetée sont contrôlés (REQ-02) : un mur neuf, ou un mur
-//! existant qui reçoit un doublage isolant neuf ou un mur neuf accolé ; un plancher neuf ; une ouverture neuve. Les parois sont
+//! Seuls les éléments neufs de la phase projetée sont contrôlés (REQ-02) : un mur isolé neuf, ou un mur
+//! existant qui reçoit un doublage isolant neuf ou un mur isolé neuf accolé ; un plancher neuf ; une ouverture neuve. Les parois sont
 //! celles du rapport thermique (S19.3) : le R des couches (paroi + isolant, sans résistances
 //! superficielles) est comparé au minimum de `fr.thermal.opaque_min_r` pour un mur extérieur, un mur
 //! sur local non chauffé, un plancher bas, un plancher de combles ou une toiture-terrasse. Les
@@ -18,8 +18,8 @@
 //! dans `data_missing` ou, avec son motif, dans `not_checked`.
 
 use plancraft_model::{
-    Layer as TypeLayer, LayerFunction, Level, LevelKind, Lining, LotKind, OpeningKind, PhaseState,
-    Project, ProjectId, RegulatoryProfile, Room, RoomUsage, Wall,
+    Layer as TypeLayer, LayerFunction, Level, LevelKind, LotKind, OpeningKind, PhaseState, Project,
+    ProjectId, RegulatoryProfile, Room, RoomUsage, Wall,
 };
 use plancraft_rules::{country_of, Referential, Resolved, RuleError};
 use schemars::JsonSchema;
@@ -94,6 +94,8 @@ pub enum Reason {
     RoofWindow,
     /// Menuiserie vers un local non chauffé : les exigences visent celles qui donnent dehors.
     UnheatedSide,
+    /// Mur ou plancher neuf sans isolant : la règle vise les travaux d'isolation.
+    NoInsulation,
     /// Porte extérieure dont rien ne dit qu'elle est l'entrée d'une maison individuelle.
     Door,
     /// Baie d'un local professionnel : le Sw exigé dépend de l'exposition et des masques.
@@ -306,28 +308,20 @@ pub fn check(
                 .iter()
                 .any(|l| l.function == LayerFunction::Insulation)
         };
+        // Élément neuf sans isolant : rien ne dit s'il fallait l'isoler.
+        let mut plain: Vec<(ProjectId, bool)> = Vec::new();
+        let mut bare = |id, found: Option<f64>| push_once(&mut plain, (id, found.is_some()));
         for w in &thermal.walls {
-            let wall = p
-                .levels
-                .iter()
-                .flat_map(|l| &l.walls)
-                .find(|x| x.id == w.wall_id);
-            // La règle vise une paroi qu'on isole : une plaque sans isolant n'en fait pas partie.
-            let insulated = |l: &Lining| l.insulation > 0.0 && is_new(p, l.id);
-            let worked = is_new(p, w.wall_id)
-                || wall.is_some_and(|x| {
-                    x.linings.iter().any(|l| {
-                        insulated(l)
-                            && l.from.unwrap_or(0.0) < w.to
-                            && l.to.unwrap_or(x.length()) > w.from
-                    })
+            // La règle vise une paroi qu'on isole : une plaque, une cloison ou un muret sans isolant
+            // n'en font pas partie. Sur le mur vu de la pièce, un doublage compte là où il est.
+            let new_lining = |x: &Wall| {
+                x.linings.iter().any(|l| {
+                    l.insulation > 0.0
+                        && is_new(p, l.id)
+                        && (x.id != w.wall_id
+                            || l.from.unwrap_or(0.0) < w.to && l.to.unwrap_or(x.length()) > w.from)
                 })
-                // Mur accolé derrière celui-ci, neuf ou doublé à neuf : c'est la même paroi.
-                || p.levels
-                    .iter()
-                    .flat_map(|l| &l.walls)
-                    .filter(|x| w.behind_wall_ids.contains(&x.id))
-                    .any(|x| is_new(p, x.id) || x.linings.iter().any(insulated));
+            };
             let element = match w.boundary {
                 Boundary::Exterior => "wall_ext",
                 Boundary::Unheated => "wall_unheated",
@@ -339,15 +333,21 @@ pub fn check(
                         .iter()
                         .any(|t| Some(t.id) == x.walltype_id && insulating(&t.layers))
             };
-            if worked {
-                compare(w.wall_id, element, "wall_r", found);
-            } else if p
+            // Murs de la paroi, du côté chauffé vers le froid.
+            let parts: Vec<&Wall> = p
                 .levels
                 .iter()
                 .flat_map(|l| &l.walls)
                 .filter(|x| x.id == w.wall_id || w.behind_wall_ids.contains(&x.id))
-                .any(has_insulation)
-            {
+                .collect();
+            let worked = parts
+                .iter()
+                .any(|x| is_new(p, x.id) && has_insulation(x) || new_lining(x));
+            if worked {
+                compare(w.wall_id, element, "wall_r", found);
+            } else if parts.iter().all(|x| is_new(p, x.id)) {
+                bare(w.wall_id, found);
+            } else if parts.iter().any(|x| has_insulation(x)) {
                 keep(w.wall_id, element, found);
             }
         }
@@ -396,7 +396,9 @@ pub fn check(
                 }
             };
             let found = exact(f.r_layers_m2k_w, &f.layers);
-            if worked {
+            if worked && !has_insulation {
+                bare(id, found);
+            } else if worked {
                 compare(id, element, key, found);
             } else {
                 keep(id, element, found);
@@ -404,6 +406,20 @@ pub fn check(
         }
         for (object_id, reason) in left {
             push_once(&mut not_checked, NotChecked { object_id, reason });
+        }
+        for (id, known) in plain {
+            if known {
+                let reason = Reason::NoInsulation;
+                push_once(
+                    &mut not_checked,
+                    NotChecked {
+                        object_id: id,
+                        reason,
+                    },
+                );
+            } else {
+                push_once(&mut data_missing, id);
+            }
         }
         if !existing.is_empty() {
             let params = [("count", existing.len().to_string())];

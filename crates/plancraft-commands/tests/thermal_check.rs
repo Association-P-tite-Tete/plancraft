@@ -577,37 +577,70 @@ impl T {
     }
 }
 
-/// REQ-02 : un mur neuf monté contre la face extérieure d'une façade existante fait contrôler la
-/// paroi, sur le mur vu de la pièce.
+/// REQ-02 : un mur neuf accolé à une façade existante, dehors ou côté pièce, ne fait contrôler la
+/// paroi que s'il porte un isolant ; l'écart est sur le mur vu de la pièce.
 #[test]
-fn req02_mur_neuf_accole_dehors() {
+fn req02_mur_neuf_accole() {
+    for (y, insulated) in [
+        (-306.5, true),
+        (-306.5, false),
+        (106.5, true),
+        (106.5, false),
+    ] {
+        let mut t = T::new();
+        t.wool(0.1);
+        t.existing();
+        assert_eq!(t.findings(), Vec::<Value>::new());
+        let l0 = t.ws.docs[&t.doc].project.levels[0].id;
+        let mut layers = vec![
+            json!({"material_id": "plasterboard", "thickness": 60, "function": "structure", "load_bearing": true}),
+        ];
+        if insulated {
+            layers.push(json!({"material_id": "mineral_wool", "thickness": 20, "function": "insulation", "load_bearing": false}));
+        }
+        let ty = t.run(
+            "walltype.create",
+            json!({"name": "Accolé", "layers": layers}),
+        )["walltype_id"]
+            .clone();
+        let new = t.run(
+            "wall.create",
+            json!({"level_id": l0, "points": [[-100, y], [3000, y]], "thickness": 80}),
+        )["wall_ids"][0]
+            .clone();
+        t.run(
+            "wall.set_type",
+            json!({"wall_ids": [new], "walltype_id": ty}),
+        );
+        let out = t.check();
+        let f = out["findings"].as_array().unwrap();
+        let seen = if y < 0.0 { json!(t.outer[0]) } else { new };
+        assert_eq!(!f.is_empty(), insulated, "{y} {f:?}");
+        assert!(f.iter().all(|x| x["object_id"] == seen), "{y} {f:?}");
+        let left = out["not_checked"].as_array().unwrap();
+        assert!(left.iter().all(|x| x["reason"] != "no_insulation"));
+    }
+}
+
+/// REQ-04 : un mur neuf seul et sans isolant n'est pas un écart, mais il est nommé.
+#[test]
+fn req04_mur_neuf_sans_isolant() {
     let mut t = T::new();
-    t.wool(0.1);
-    t.existing();
-    assert_eq!(t.findings(), Vec::<Value>::new());
-    let l0 = t.ws.docs[&t.doc].project.levels[0].id;
     let ty = t.run(
         "walltype.create",
-        json!({"name": "Vêture", "layers": [
-            {"material_id": "plasterboard", "thickness": 100, "function": "structure", "load_bearing": true}
+        json!({"name": "Parpaing nu", "layers": [
+            {"material_id": "concrete_block", "thickness": 200, "function": "structure", "load_bearing": true}
         ]}),
     )["walltype_id"]
         .clone();
-    let out = t.run(
-        "wall.create",
-        json!({"level_id": l0, "points": [[-100, -300], [5100, -300]], "thickness": 100}),
-    )["wall_ids"][0]
-        .clone();
+    let bottom = t.outer[0].clone();
     t.run(
         "wall.set_type",
-        json!({"wall_ids": [out], "walltype_id": ty}),
+        json!({"wall_ids": [bottom], "walltype_id": ty}),
     );
-    let f = t.findings();
-    let bottom = json!(t.outer[0]);
-    assert!(
-        !f.is_empty() && f.iter().all(|x| x["object_id"] == bottom),
-        "{f:?}"
-    );
+    let out = t.check();
+    assert_eq!(out["findings"], json!([]));
+    assert_eq!(reasons(&out, &bottom), ["no_insulation"]);
 }
 
 /// REQ-02 : une plaque sans isolant n'isole pas la paroi : pas de contrôle.
