@@ -535,3 +535,61 @@ fn req05_fenetre_de_toit() {
         .unwrap()
         .contains(&json!({"object_id": window, "reason": "roof_window"})));
 }
+
+impl T {
+    /// Tous les murs du tour passent en existant.
+    fn existing(&mut self) {
+        let outer = self.outer.clone();
+        self.run(
+            "phase.set",
+            json!({"object_ids": outer, "created": "existing"}),
+        );
+    }
+}
+
+/// REQ-02 : un mur neuf monté contre la face extérieure d'une façade existante fait contrôler la
+/// paroi, sur le mur vu de la pièce.
+#[test]
+fn req02_mur_neuf_accole_dehors() {
+    let mut t = T::new();
+    t.wool(0.1);
+    t.existing();
+    assert_eq!(t.findings(), Vec::<Value>::new());
+    let l0 = t.ws.docs[&t.doc].project.levels[0].id;
+    let ty = t.run(
+        "walltype.create",
+        json!({"name": "Vêture", "layers": [
+            {"material_id": "plasterboard", "thickness": 100, "function": "structure", "load_bearing": true}
+        ]}),
+    )["walltype_id"]
+        .clone();
+    let out = t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[-100, -300], [5100, -300]], "thickness": 100}),
+    )["wall_ids"][0]
+        .clone();
+    t.run(
+        "wall.set_type",
+        json!({"wall_ids": [out], "walltype_id": ty}),
+    );
+    let f = t.findings();
+    let bottom = json!(t.outer[0]);
+    assert!(
+        !f.is_empty() && f.iter().all(|x| x["object_id"] == bottom),
+        "{f:?}"
+    );
+}
+
+/// REQ-02 : une plaque sans isolant n'isole pas la paroi : pas de contrôle.
+#[test]
+fn req02_plaque_sans_isolant() {
+    let mut t = T::new();
+    t.wool(0.1);
+    t.existing();
+    let bottom = t.outer[0].clone();
+    t.run(
+        "lining.create",
+        json!({"wall_id": bottom, "side": "left", "mode": "glued", "insulation": 0, "board": 13}),
+    );
+    assert_eq!(t.findings(), Vec::<Value>::new());
+}

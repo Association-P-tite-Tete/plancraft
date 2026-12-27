@@ -6,7 +6,7 @@
 //! `site.ground_ngf`), les exigences de H2 s'appliquent.
 //!
 //! Seuls les éléments neufs de la phase projetée sont contrôlés (REQ-02) : un mur neuf, ou un mur
-//! existant qui reçoit un doublage neuf ; un plancher neuf ; une ouverture neuve. Les parois sont
+//! existant qui reçoit un doublage isolant neuf ou un mur neuf accolé ; un plancher neuf ; une ouverture neuve. Les parois sont
 //! celles du rapport thermique (S19.3) : le R des couches (paroi + isolant, sans résistances
 //! superficielles) est comparé au minimum de `fr.thermal.opaque_min_r` pour un mur extérieur, un mur
 //! sur local non chauffé, un plancher bas, un plancher de combles ou une toiture-terrasse. Les
@@ -18,7 +18,7 @@
 //! dans `data_missing` ou, avec son motif, dans `not_checked`.
 
 use plancraft_model::{
-    Level, LevelKind, OpeningKind, PhaseState, Project, ProjectId, RegulatoryProfile, Room,
+    Level, LevelKind, Lining, OpeningKind, PhaseState, Project, ProjectId, RegulatoryProfile, Room,
     RoomUsage,
 };
 use plancraft_rules::{Referential, Resolved};
@@ -241,20 +241,22 @@ pub fn check(
                 .iter()
                 .flat_map(|l| &l.walls)
                 .find(|x| x.id == w.wall_id);
+            // La règle vise une paroi qu'on isole : une plaque sans isolant n'en fait pas partie.
+            let insulated = |l: &Lining| l.insulation > 0.0 && is_new(p, l.id);
             let worked = is_new(p, w.wall_id)
                 || wall.is_some_and(|x| {
                     x.linings.iter().any(|l| {
-                        is_new(p, l.id)
+                        insulated(l)
                             && l.from.unwrap_or(0.0) < w.to
                             && l.to.unwrap_or(x.length()) > w.from
                     })
                 })
-                // Doublage neuf d'un mur accolé derrière celui-ci : c'est la même paroi.
+                // Mur accolé derrière celui-ci, neuf ou doublé à neuf : c'est la même paroi.
                 || p.levels
                     .iter()
                     .flat_map(|l| &l.walls)
                     .filter(|x| w.behind_wall_ids.contains(&x.id))
-                    .any(|x| x.linings.iter().any(|l| is_new(p, l.id)));
+                    .any(|x| is_new(p, x.id) || x.linings.iter().any(insulated));
             if worked {
                 let element = match w.boundary {
                     Boundary::Exterior => "wall_ext",
