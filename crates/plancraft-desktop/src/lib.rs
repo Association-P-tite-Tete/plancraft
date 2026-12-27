@@ -1741,11 +1741,13 @@ impl Desktop {
         };
         let target = {
             let ws = self.ws();
-            ws.doc(&doc)
-                .ok()
-                .and_then(|d| openings::Target::of(&d.project, wall, world))
+            ws.doc(&doc).ok().and_then(|d| {
+                let t = openings::Target::of(&d.project, wall, world)?;
+                let along = (t.t / t.length()).clamp(0.0, 1.0);
+                Some((t, openings::room_side(&d.project, wall, along)))
+            })
         };
-        let Some(target) = target else {
+        let Some((target, inside)) = target else {
             self.opening_preview = None;
             return;
         };
@@ -1757,6 +1759,10 @@ impl Desktop {
             .flatten();
         let mut params = t.params.clone();
         params.extend(target.fills(command, &t.params, typed));
+        // Sans choix de l'utilisateur, l'ouvrant va du côté de la pièce.
+        if let (true, Some(side)) = (openings::has_leaf(command), inside) {
+            params.entry("opens_to").or_insert_with(|| json!(side));
+        }
         let call = ApplyTool {
             id: t.id,
             command,
@@ -1836,8 +1842,19 @@ impl Desktop {
             r?;
             return Ok(true);
         }
+        let shown = self
+            .opening_preview
+            .as_ref()
+            .and_then(|p| p.input.get("opens_to").cloned());
         let used = match &mut self.tool {
             Tool::Gesture(t) => match key {
+                "f" | "F" if openings::has_leaf(command) => {
+                    // F retourne le sens affiché, même proposé d'après la pièce.
+                    if let Some(side) = shown {
+                        t.params.entry("opens_to").or_insert(side);
+                    }
+                    openings::key(command, &mut t.params, key)
+                }
                 "Backspace" if typed => {
                     t.handle(gesture::Input::Backspace);
                     true
