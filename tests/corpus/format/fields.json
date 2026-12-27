@@ -285,6 +285,9 @@
   "v80": [
    "levels[].roofs[].dormers[].recess",
    "levels[].roofs[].windows[].mullion"
+  ],
+  "v81": [
+   "elevations[].room_id"
   ]
  },
  "exempt": {
