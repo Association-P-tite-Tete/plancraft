@@ -52,6 +52,7 @@
     {t("status-above-wall", { count: aboveWall })}
   </button>
 {/if}
+{#if s.autosave_warning}<strong class="warning" role="status" data-autosave-warning title={s.autosave_warning}>{s.autosave_warning}</strong>{/if}
 {#if s.phases?.banner}<strong class="banner" data-phase-banner>{t(s.phases.banner)}</strong>{/if}
 {#if s.dropping}<strong data-dropping>{t(s.dropping)}</strong>{/if}
 <span class="spacer"></span>
@@ -59,5 +60,6 @@
 <span>{t("status-commands", { count: s.log_len })}</span>
 
 <style>
+  .warning { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--warn); }
   .alert { flex: none; min-height: 24px; padding: 0 8px; border: 1px solid var(--warn); border-radius: var(--radius-round); background: transparent; color: var(--warn); font: inherit; font-weight: 600; cursor: pointer; }
 </style>

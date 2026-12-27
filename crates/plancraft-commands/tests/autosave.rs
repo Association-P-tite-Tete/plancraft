@@ -214,6 +214,108 @@ fn req01_valeurs_par_defaut() {
     assert_eq!(e.code, "invalid_input");
 }
 
+/// L'application écrit sans retenir l'espace de travail : ce qui se passe pendant l'écriture ne
+/// perd rien et ne laisse pas de récupération périmée.
+#[test]
+fn ecriture_hors_de_l_espace_de_travail() {
+    use plancraft_commands::autosave::due;
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 10}));
+    let doc = t.saved_project();
+    t.modify(&doc, 1);
+    t.env.advance(10_000);
+    // Modifié pendant l'écriture : écrit de nouveau, un intervalle après l'instantané.
+    let snapshot = due(&t.ws).remove(0);
+    t.env.advance(3_000);
+    t.modify(&doc, 2);
+    snapshot.write().unwrap();
+    snapshot.finish(&mut t.ws);
+    assert_eq!(recovery_keys(&t.env).len(), 1);
+    assert!(due(&t.ws).is_empty());
+    t.env.advance(7_000);
+    let snapshot = due(&t.ws).remove(0);
+    // Enregistré pendant l'écriture : la récupération ne reste pas.
+    t.run(
+        "project.save",
+        json!({"doc": doc, "path": "maison.plancraft"}),
+    );
+    snapshot.write().unwrap();
+    snapshot.finish(&mut t.ws);
+    assert!(recovery_keys(&t.env).is_empty());
+    assert!(due(&t.ws).is_empty());
+    // Fermé pendant l'écriture : de même.
+    t.modify(&doc, 3);
+    t.env.advance(10_000);
+    let snapshot = due(&t.ws).remove(0);
+    t.run("project.close", json!({"doc": doc}));
+    snapshot.write().unwrap();
+    snapshot.finish(&mut t.ws);
+    assert!(recovery_keys(&t.env).is_empty());
+}
+
+/// Un geste fait de plusieurs opérations est attendu, sans retenir la sauvegarde pour toujours.
+#[test]
+fn groupe_ouvert_attendu() {
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 10}));
+    let doc = t.saved_project();
+    t.run(
+        "history.begin_group",
+        json!({"doc": doc, "label": "Déplacer"}),
+    );
+    t.modify(&doc, 1);
+    t.env.advance(11_000);
+    assert_eq!(t.tick()["written"], json!([]));
+    t.env.advance(9_000);
+    assert_eq!(t.tick()["written"], json!([doc]), "groupe jamais fermé");
+    t.modify(&doc, 2);
+    t.env.advance(11_000);
+    assert_eq!(t.tick()["written"], json!([]));
+    t.run("history.end_group", json!({"doc": doc}));
+    assert_eq!(t.tick()["written"], json!([doc]));
+}
+
+/// Une récupération laissée de côté n'est pas perdue quand le projet, rouvert depuis son
+/// fichier, est sauvegardé à son tour ; reprise, elle est remplacée.
+#[test]
+fn recuperation_non_reprise_gardee_en_archive() {
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.saved_project();
+    t.modify(&doc, 1);
+    t.env.advance(1500);
+    t.tick();
+    t.restart();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.run("project.open", json!({"path": "maison.plancraft"}))["doc"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for n in 2..4 {
+        t.modify(&doc, n);
+        t.env.advance(1500);
+        assert_eq!(t.tick()["written"], json!([doc]));
+    }
+    let archives = |t: &T| {
+        t.env
+            .data_keys()
+            .iter()
+            .filter(|k| k.contains("/archives/"))
+            .count()
+    };
+    assert_eq!(archives(&t), 1);
+    let id = t.ws.docs[&doc].project.id;
+    t.restart();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.run("recovery.open", json!({"project_id": id}))["doc"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    t.env.advance(1500);
+    assert_eq!(t.tick()["written"], json!([doc]));
+    assert_eq!(archives(&t), 1);
+}
+
 #[test]
 fn req02_fichier_du_projet_inchange() {
     let mut t = T::new();

@@ -1241,6 +1241,158 @@ fn s14_11_journal_survol_et_retour_cible() {
     assert!(d.strings().contains_key("journal-back-here"));
 }
 
+/// Attend que `done` soit vrai, dix secondes au plus.
+fn wait_for(what: &str, mut done: impl FnMut() -> bool) {
+    let start = std::time::Instant::now();
+    while !done() {
+        assert!(start.elapsed().as_secs() < 10, "{what}");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
+/// Récupérations présentes dans le stockage de l'application.
+fn recovery_files(dir: &Dir) -> Vec<std::path::PathBuf> {
+    std::fs::read_dir(dir.0.join("donnees/projects"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path().join("recovery.plancraft"))
+        .filter(|p| p.exists())
+        .collect()
+}
+
+fn add_wall(d: &mut Desktop) {
+    let doc = d.doc().unwrap().to_owned();
+    let level = d.levels().unwrap()["active"].clone();
+    d.execute(
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "points": [[0, 0], [4000, 0]], "thickness": 200 }),
+    )
+    .unwrap();
+}
+
+/// S01.7/REQ-01, REQ-04 : l'application sauvegarde d'elle-même, sans assistant ni appel de
+/// commande. Le même essai se relance dans un autre processus, tué net après la première
+/// récupération, puis reprend le travail.
+#[test]
+fn s01_7_sauvegarde_automatique_puis_processus_tue() {
+    const CHILD: &str = "PLANCRAFT_ESSAI_TUE";
+    if let Some(root) = std::env::var_os(CHILD) {
+        let env = Arc::new(SystemEnv::with_data_dir(
+            std::path::Path::new(&root).join("donnees"),
+        ));
+        let mut d = Desktop::with_adapter(env, "fr", Adapter::Software);
+        d.begin_session();
+        d.execute("autosave.configure", json!({ "interval_s": 1 }))
+            .unwrap();
+        d.new_project("Maison").unwrap();
+        add_wall(&mut d);
+        // Tué par le parent ; sort de lui-même si le parent a disparu.
+        std::thread::sleep(std::time::Duration::from_secs(20));
+        return;
+    }
+    let dir = Dir::new("tue");
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "s01_7_sauvegarde_automatique_puis_processus_tue"])
+        .env(CHILD, &dir.0)
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let start = std::time::Instant::now();
+    while recovery_files(&dir).is_empty() && start.elapsed().as_secs() < 15 {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    child.kill().unwrap();
+    child.wait().unwrap();
+    let mut d = app(&dir);
+    assert!(d.begin_session(), "arrêt non propre détecté");
+    let items = d.recoveries().unwrap();
+    assert_eq!(items.len(), 1, "aucune récupération écrite");
+    let id = items[0]["project_id"].as_str().unwrap().to_owned();
+    d.restore_recovery(&id).unwrap();
+    assert!(d.modified());
+    assert_eq!(walls(&mut d).len(), 1);
+}
+
+/// S01.7/REQ-09 et reste du réglage : rien si la sauvegarde est coupée ni avant l'intervalle, et
+/// le réglage changé en cours de session compte aussitôt.
+#[test]
+fn s01_7_minuterie_suit_le_reglage() {
+    let dir = Dir::new("minuterie");
+    let mut d = app(&dir);
+    d.begin_session();
+    d.new_project("Maison").unwrap();
+    add_wall(&mut d);
+    // Intervalle de deux minutes par défaut, puis sauvegarde coupée.
+    std::thread::sleep(std::time::Duration::from_millis(2300));
+    assert!(recovery_files(&dir).is_empty());
+    d.execute(
+        "autosave.configure",
+        json!({ "interval_s": 1, "enabled": false }),
+    )
+    .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(2300));
+    assert!(recovery_files(&dir).is_empty());
+    d.execute("autosave.configure", json!({ "enabled": true }))
+        .unwrap();
+    wait_for("récupération écrite", || {
+        !recovery_files(&dir).is_empty()
+    });
+    // La fermeture arrête la minuterie.
+    d.end_session();
+    let file = recovery_files(&dir).remove(0);
+    let before = std::fs::read(&file).unwrap();
+    add_wall(&mut d);
+    std::thread::sleep(std::time::Duration::from_millis(2300));
+    assert_eq!(std::fs::read(&file).unwrap(), before);
+}
+
+/// Pas d'écriture pendant une opération : l'espace de travail pris, la minuterie passe son tour.
+#[test]
+fn s01_7_attend_la_fin_de_l_operation() {
+    let dir = Dir::new("occupe");
+    let mut d = app(&dir);
+    d.begin_session();
+    d.execute("autosave.configure", json!({ "interval_s": 1 }))
+        .unwrap();
+    d.new_project("Maison").unwrap();
+    add_wall(&mut d);
+    let ws = d.shared_workspace();
+    let busy = ws.lock().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(2500));
+    assert!(recovery_files(&dir).is_empty());
+    drop(busy);
+    wait_for("récupération écrite", || {
+        !recovery_files(&dir).is_empty()
+    });
+}
+
+/// S01.7/REQ-10 : stockage refusé, la barre d'état le dit, le travail continue, puis
+/// l'avertissement part dès que l'écriture passe.
+#[test]
+fn s01_7_echec_affiche_puis_efface() {
+    let dir = Dir::new("echec");
+    let mut d = app(&dir);
+    d.begin_session();
+    d.execute("autosave.configure", json!({ "interval_s": 1 }))
+        .unwrap();
+    d.new_project("Maison").unwrap();
+    // Un fichier à la place du dossier des projets : aucune récupération possible.
+    let projects = dir.0.join("donnees/projects");
+    let _ = std::fs::remove_dir_all(&projects);
+    std::fs::write(&projects, b"").unwrap();
+    add_wall(&mut d);
+    wait_for("avertissement", || d.status().autosave_warning.is_some());
+    let text = d.status().autosave_warning.unwrap();
+    assert!(text.starts_with("La sauvegarde de récupération"), "{text}");
+    add_wall(&mut d);
+    std::fs::remove_file(&projects).unwrap();
+    wait_for("avertissement parti", || {
+        d.status().autosave_warning.is_none()
+    });
+    assert_eq!(recovery_files(&dir).len(), 1);
+}
+
 /// S25.10 : après un arrêt brutal, la reprise propose la récupération (REQ-01 à REQ-05).
 #[test]
 fn s25_10_reprise_apres_arret_brutal() {

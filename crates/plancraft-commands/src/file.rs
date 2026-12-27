@@ -22,7 +22,7 @@ pub const APPLICATION: &str = concat!("PlanCraft ", env!("CARGO_PKG_VERSION"));
 pub struct Nothing {}
 
 /// Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Warning {
     pub code: String,
     pub message_key: String,

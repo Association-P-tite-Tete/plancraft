@@ -5,9 +5,13 @@
 //! brutal) et `projects/<project_id>/archives/<ms>.plancraft` (versions précédentes du fichier).
 //! Le fichier du projet n'est jamais écrit par la sauvegarde automatique (REQ-02).
 //!
-//! L'application appelle `autosave.tick` à intervalle régulier (minuterie de l'interface,
-//! horloge simulée en test) : la commande écrit la récupération des documents modifiés dont
-//! l'intervalle est écoulé, depuis un instantané du modèle, entre deux commandes.
+//! `autosave.tick`, appelée à intervalle régulier par le serveur MCP, écrit la récupération des
+//! documents modifiés dont l'intervalle est écoulé, depuis un instantané du modèle, entre deux
+//! commandes. L'application de bureau prend le même instantané ([`due`]) sur sa propre minuterie
+//! et l'écrit sans retenir l'espace de travail.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use plancraft_model::{
     format_utc_millis, read_archive, write_archive, Project, ProjectId, Timestamp,
@@ -16,6 +20,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::file::{load_document, Warning, APPLICATION};
+use crate::history::History;
 use crate::project::{Env, IoError, Workspace};
 use crate::{CommandError, CommandInfo, Query, Registry, Session};
 
@@ -93,12 +98,7 @@ pub(crate) fn forget_recovery(ws: &Workspace, id: ProjectId) {
 
 /// Range `bytes` comme nouvelle archive datée du projet, sans rétention (récupération
 /// abandonnée, S25.10/REQ-05) ; rend son identifiant.
-pub(crate) fn store_archive(
-    ws: &Workspace,
-    id: ProjectId,
-    bytes: &[u8],
-) -> Result<String, IoError> {
-    let env = ws.env();
+pub(crate) fn store_archive(env: &dyn Env, id: ProjectId, bytes: &[u8]) -> Result<String, IoError> {
     let existing = list(env, id)?;
     let mut ms = env.now_millis().max(0);
     while existing.iter().any(|(a, _)| *a == format!("{ms:015}")) {
@@ -227,42 +227,128 @@ impl Session<Workspace> for AutosaveTick {
             written: Vec::new(),
             warnings: Vec::new(),
         };
-        if !ws.autosave.enabled {
-            return Ok(out);
-        }
-        let now_ms = ws.env().now_millis();
-        let interval_ms = i64::from(ws.autosave.interval_s) * 1000;
-        let due: Vec<String> = ws
-            .docs
-            .iter()
-            .filter(|(_, d)| {
-                let s = &d.save_state;
-                s.modified()
-                    && s.revision != s.recovered_revision
-                    && now_ms - s.dirty_since_ms >= interval_ms
-            })
-            .map(|(id, _)| id.clone())
-            .collect();
-        for doc in due {
-            let d = &ws.docs[&doc];
-            let extra = d.history.to_files(&d.project, &d.assets, ws.env())?;
-            let bytes = write_archive(&d.project, &d.assets, &extra, APPLICATION, ws.now());
-            match ws.env().data_write(&recovery_key(d.project.id), &bytes) {
+        for snapshot in due(ws) {
+            match snapshot.write() {
                 Ok(()) => {
-                    // Fiche de la récupération : fichier d'origine (S25.10).
-                    crate::recovery::note_recovery(ws, d.project.id, d.path.as_deref());
-                    let s = &mut ws.doc_mut(&doc)?.save_state;
-                    s.recovered_revision = s.revision;
-                    out.written.push(doc);
+                    snapshot.finish(ws);
+                    out.written.push(snapshot.doc);
                 }
-                Err(e) => {
-                    let mut w = warning("autosave_failed", &e);
-                    w.params.insert("doc".into(), doc.into());
-                    out.warnings.push(w);
-                }
+                Err(w) => out.warnings.push(w),
             }
         }
         Ok(out)
+    }
+}
+
+/// Document à sauvegarder, tel qu'il est entre deux commandes. Une application qui dessine prend
+/// l'instantané ([`due`]) puis rend l'espace de travail pendant [`Snapshot::write`] : compresser un
+/// gros projet n'arrête ni le dessin ni les commandes. [`Snapshot::finish`] clôt l'écriture.
+pub struct Snapshot {
+    pub doc: String,
+    project: Project,
+    assets: BTreeMap<String, Arc<Vec<u8>>>,
+    history: Arc<History>,
+    path: Option<String>,
+    revision: u64,
+    taken_ms: i64,
+    /// Une récupération déjà présente ne vient pas de ce document mais d'une session précédente.
+    foreign: bool,
+    env: Arc<dyn Env>,
+}
+
+/// Documents modifiés dont l'intervalle est écoulé ; aucun si la sauvegarde est désactivée. Un
+/// geste en cours (groupe d'opérations ouvert) est attendu, un intervalle de plus au maximum.
+pub fn due(ws: &Workspace) -> Vec<Snapshot> {
+    if !ws.autosave.enabled {
+        return Vec::new();
+    }
+    let taken_ms = ws.env().now_millis();
+    let interval_ms = i64::from(ws.autosave.interval_s) * 1000;
+    ws.docs
+        .iter()
+        .filter(|(_, d)| {
+            let s = &d.save_state;
+            let wait = interval_ms * if d.history.grouping() { 2 } else { 1 };
+            s.modified()
+                && s.revision != s.recovered_revision
+                && taken_ms - s.dirty_since_ms >= wait
+        })
+        .map(|(doc, d)| Snapshot {
+            doc: doc.clone(),
+            project: d.project.clone(),
+            assets: d.assets.clone(),
+            history: d.history.clone(),
+            path: d.path.clone(),
+            revision: d.save_state.revision,
+            taken_ms,
+            foreign: !d.save_state.owns_recovery,
+            env: ws.shared_env(),
+        })
+        .collect()
+}
+
+impl Snapshot {
+    /// Écrit la récupération et sa fiche (S25.10) ; `autosave_failed` si le stockage refuse.
+    pub fn write(&self) -> Result<(), Warning> {
+        let failed = |path: String, detail: String| {
+            let e = IoError {
+                code: "io_error",
+                path,
+                detail,
+            };
+            let mut w = warning("autosave_failed", &e);
+            w.params.insert("doc".into(), self.doc.clone().into());
+            w
+        };
+        let (env, id) = (self.env.as_ref(), self.project.id);
+        let key = recovery_key(id);
+        let extra = self
+            .history
+            .to_files(&self.project, &self.assets, env)
+            .map_err(|e| failed(key.clone(), e.code))?;
+        let at = Timestamp(format_utc_millis(self.taken_ms));
+        let bytes = write_archive(&self.project, &self.assets, &extra, APPLICATION, at);
+        if self.foreign {
+            // Récupération que l'utilisateur n'a pas reprise : gardée comme archive datée.
+            if let Ok(previous) = env.data_read(&key) {
+                store_archive(env, id, &previous).map_err(|e| failed(e.path, e.detail))?;
+            }
+        }
+        env.data_write(&key, &bytes)
+            .map_err(|e| failed(e.path, e.detail))?;
+        crate::recovery::note_recovery(env, id, self.path.as_deref());
+        Ok(())
+    }
+
+    /// Note l'écriture dans le document. Enregistré ou fermé pendant ce temps, il n'a plus besoin
+    /// de récupération : elle est retirée.
+    pub fn finish(&self, ws: &mut Workspace) {
+        let id = self.project.id;
+        if let Some(d) = ws.docs.get_mut(&self.doc) {
+            let s = &mut d.save_state;
+            if s.modified() {
+                s.recovered_revision = self.revision;
+                s.owns_recovery = true;
+                // Modifié pendant l'écriture : l'intervalle suivant court depuis l'instantané.
+                if s.revision != self.revision {
+                    s.dirty_since_ms = self.taken_ms;
+                }
+            }
+        }
+        if !ws
+            .docs
+            .values()
+            .any(|d| d.project.id == id && d.save_state.modified())
+        {
+            forget_recovery(ws, id);
+        }
+    }
+}
+
+/// Document repris de sa récupération : la prochaine la remplace, sans la garder en archive.
+pub(crate) fn recovered(ws: &mut Workspace, doc: &str) {
+    if let Ok(d) = ws.doc_mut(doc) {
+        d.save_state.owns_recovery = true;
     }
 }
 
@@ -375,6 +461,9 @@ impl Session<Workspace> for ArchiveRestore {
         let doc = ws.insert(document);
         // Contenu jamais enregistré dans le fichier courant : à enregistrer.
         ws.touch(&doc);
+        if recovery {
+            recovered(ws, &doc);
+        }
         Ok(RestoreOutput { doc, warnings })
     }
 }
