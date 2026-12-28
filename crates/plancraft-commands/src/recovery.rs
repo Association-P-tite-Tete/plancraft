@@ -7,7 +7,8 @@
 //!   `autosave.tick` (S01.7) : chemin d'origine du projet, pour lister les récupérations sans
 //!   parcourir les dossiers. La récupération elle-même ne change ni de format ni de place.
 //! - `recovery.list`, `recovery.open`, `recovery.discard` : reprendre ou abandonner ; une
-//!   récupération abandonnée devient une archive datée, jamais effacée (REQ-05).
+//!   récupération abandonnée devient une archive datée, jamais effacée par la limite du nombre
+//!   d'archives (REQ-05).
 //! - Crochet de panique ([`install_panic_hook`]) posé par l'hôte (bureau, CLI) : rapport
 //!   `crash/<ms>.txt` sans données personnelles (REQ-06, REQ-07), jamais envoyé (REQ-08) ;
 //!   `crash.report` les liste.
@@ -160,9 +161,9 @@ impl Query<Workspace> for RecoveryList {
                 // Présente mais refusée par le stockage : signalée comme illisible (REQ-10).
                 Err(_) => None,
             };
-            let entry = read_entry(env, id);
-            let unreadable = archive.is_none() || entry.is_err();
-            let entry = entry.unwrap_or_default();
+            let unreadable = archive.is_none();
+            // Fiche refusée : le travail se reprend quand même, sans son fichier d'origine.
+            let entry = read_entry(env, id).unwrap_or_default();
             let saved_at = archive.as_ref().map(|a| a.manifest.saved_at.clone());
             let file_saved = entry
                 .path
@@ -223,11 +224,25 @@ impl Session<Workspace> for RecoveryOpen {
         let key = recovery_key(id);
         let bytes = ws.env().data_read(&key).map_err(|e| unread(id, &e))?;
         // Illisible (REQ-10) : rien n'est retiré, le dossier est donné pour l'ouvrir à la main.
-        let (mut document, warnings, _, _) =
+        let (mut document, mut warnings, _, _) =
             load_document(&bytes, &key).map_err(|e| unreadable(id, &e.code))?;
-        let entry = read_entry(ws.env(), id).map_err(|e| unreadable(id, e.code))?;
-        // Lié au chemin d'origine, sans l'écrire (REQ-04) : « Enregistrer » le fera.
-        document.path = entry.path;
+        // Lié au chemin d'origine, sans l'écrire (REQ-04) : « Enregistrer » le fera. Fiche refusée,
+        // ou chemin d'une récupération ouverte à la main : le travail s'ouvre sans fichier.
+        document.path = match read_entry(ws.env(), id) {
+            Ok(entry) => entry.path,
+            Err(_) => {
+                warnings.push(crate::file::path_unknown());
+                None
+            }
+        };
+        if document
+            .path
+            .as_deref()
+            .is_some_and(|p| crate::autosave::is_stored(ws, p))
+        {
+            document.path = None;
+            warnings.push(crate::file::path_unknown());
+        }
         let doc = ws.insert(document);
         ws.touch(&doc);
         crate::autosave::recovered(ws, &doc);
@@ -260,8 +275,7 @@ impl CommandInfo for RecoveryDiscard {
 impl Session<Workspace> for RecoveryDiscard {
     fn run(&self, input: DiscardInput, ws: &mut Workspace) -> Result<DiscardOutput, CommandError> {
         let id = input.project_id;
-        // Archive datée (REQ-05), sans rétention : une récupération abandonnée n'est jamais
-        // effacée directement.
+        // Archive datée (REQ-05) que la limite du nombre d'archives n'efface pas.
         let archived_as = crate::autosave::archive_recovery(ws.env(), id)
             .map_err(IoError::into_command_error)?
             .ok_or_else(|| not_found(id))?;

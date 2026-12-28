@@ -320,18 +320,23 @@ fn lecture_refusee() {
     assert_eq!(sheets(&t), 0);
 }
 
-/// Fiche refusée à la lecture : le fichier d'origine n'est pas oublié, la reprise attend.
+/// Fiche refusée à la lecture : le travail se reprend quand même, sans fichier, avec un
+/// avertissement ; relue ensuite, elle donne le fichier d'origine.
 #[test]
-fn fiche_illisible_un_moment() {
+fn fiche_illisible() {
     let mut t = T::new();
     let id = crashed(&mut t);
     let input = json!({"project_id": id});
     t.env.sheets_unread.store(true, Ordering::SeqCst);
     let items = t.run("recovery.list", json!({}))["items"].clone();
     assert_eq!(items[0]["name"], "Maison");
-    assert_eq!(items[0]["unreadable"], true);
-    let e = t.exec("recovery.open", input.clone()).unwrap_err();
-    assert_eq!(e.code, "recovery_unreadable");
+    assert!(items[0].get("unreadable").is_none());
+    let out = t.run("recovery.open", input.clone());
+    assert_eq!(out["warnings"][0]["code"], "save_path_unknown");
+    let doc = out["doc"].as_str().unwrap().to_owned();
+    assert!(t.ws.docs[&doc].path.is_none());
+    let e = t.exec("project.save", json!({ "doc": doc })).unwrap_err();
+    assert_eq!(e.code, "path_required");
     t.env.sheets_unread.store(false, Ordering::SeqCst);
     let doc = t.run("recovery.open", input)["doc"].clone();
     let path = &t.ws.docs[doc.as_str().unwrap()].path;
@@ -417,6 +422,53 @@ fn req04_restaurer_sans_ecrire_le_fichier() {
     t.run("project.save", json!({"doc": doc}));
     assert_ne!(sha256_hex(&t.env.file("maison.plancraft")), before);
     assert_eq!(t.run("recovery.list", json!({}))["items"], json!([]));
+}
+
+/// Vrai disque : une récupération ouverte à la main depuis son dossier ne garde pas ce chemin, que
+/// PlanCraft efface ; y enregistrer est refusé et le fichier reste.
+#[test]
+fn ouverte_a_la_main_depuis_le_stockage() {
+    use plancraft_commands::SystemEnv;
+    let dir = std::env::temp_dir().join(format!("plancraft-stockage-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let reg = registry();
+    let mut ws = Workspace::new(Arc::new(SystemEnv::with_data_dir(dir.join("data"))));
+    let mut run = |name: &str, input: Value| reg.execute(name, input, &mut ws).map(|o| o.output);
+    let file = dir.join("maison.plancraft");
+    let new = run("project.new", json!({"name": "Maison"})).unwrap();
+    run("project.save", json!({"doc": new["doc"], "path": file})).unwrap();
+    // Le travail non enregistré, tel que la sauvegarde automatique le range.
+    let stored = dir.join("data/projects/essai/recovery.plancraft");
+    std::fs::create_dir_all(stored.parent().unwrap()).unwrap();
+    std::fs::copy(&file, &stored).unwrap();
+
+    let out = run("project.open", json!({ "path": stored })).unwrap();
+    let codes: Vec<&str> = out["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|w| w["code"].as_str())
+        .collect();
+    assert!(codes.contains(&"save_path_unknown"), "{codes:?}");
+    let doc = out["doc"].clone();
+    let e = run("project.save", json!({ "doc": doc })).unwrap_err();
+    assert_eq!(e.code, "path_required");
+    // Par un autre nom du même fichier, ou à côté : refusé avant d'écrire.
+    for path in [
+        dir.join("data/projects/essai/../essai/recovery.plancraft"),
+        dir.join("data/projects/essai/copie.plancraft"),
+    ] {
+        let e = run("project.save", json!({ "doc": doc, "path": path })).unwrap_err();
+        assert_eq!(e.code, "path_reserved");
+    }
+    assert!(stored.exists());
+    let recent = run("recent.list", json!({})).unwrap().to_string();
+    assert!(!recent.contains("recovery.plancraft"), "{recent}");
+    let kept = dir.join("reprise.plancraft");
+    run("project.save", json!({ "doc": doc, "path": kept })).unwrap();
+    assert!(kept.exists() && stored.exists());
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

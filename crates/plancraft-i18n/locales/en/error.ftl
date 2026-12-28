@@ -192,6 +192,7 @@ error-level-overlap = Level "{ $name }" would overlap level "{ $other }".
 error-no-open-group = No operation group is open.
 error-nothing-to-redo = There is nothing to redo.
 error-nothing-to-undo = There is nothing to undo.
+error-path-reserved = This folder holds PlanCraft automatic backups, whose files it deletes: save the project elsewhere.
 error-path-required = Give the file to save the project to.
 error-replay-failed = Replay failed at operation "{ $op_id }" ({ $cause }).
 error-schema-too-new = This project was saved by a newer version of PlanCraft (format { $found }, supported version: { $supported }).

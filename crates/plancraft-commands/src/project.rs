@@ -52,6 +52,11 @@ pub trait Env: Send + Sync {
         let _ = bytes;
         Err(IoError::unsupported(key))
     }
+    /// Clé du stockage de l'application où se trouve le fichier `path`, s'il y est rangé.
+    fn data_key(&self, path: &str) -> Option<String> {
+        let _ = path;
+        None
+    }
     /// Lit une entrée du stockage de l'application.
     fn data_read(&self, key: &str) -> Result<Vec<u8>, IoError> {
         Err(IoError::unsupported(key))
@@ -313,6 +318,26 @@ impl Env for SystemEnv {
             crate::fs::create_dir_synced(dir).map_err(|e| crate::fs::io_error(&shown, &e))?;
         }
         crate::fs::write_atomic(&path, bytes).map_err(|e| crate::fs::io_error(&shown, &e))
+    }
+
+    fn data_key(&self, path: &str) -> Option<String> {
+        use std::path::Path;
+        let dir = self.data_dir.as_ref()?.canonicalize().ok()?;
+        let path = Path::new(path);
+        // Liens et casse résolus ; un fichier à créer, d'après son dossier.
+        let full = path.canonicalize().ok().or_else(|| {
+            let parent = path.parent()?;
+            let parent = match parent.as_os_str().is_empty() {
+                true => Path::new("."),
+                false => parent,
+            };
+            Some(parent.canonicalize().ok()?.join(path.file_name()?))
+        })?;
+        let inside = full.strip_prefix(&dir).ok()?.components();
+        let parts: Vec<_> = inside
+            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+            .collect();
+        Some(parts.join("/"))
     }
 
     fn data_rename(&self, from: &str, to: &str) -> Result<(), IoError> {

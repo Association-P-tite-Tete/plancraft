@@ -70,13 +70,20 @@ impl Session<Workspace> for ProjectOpen {
             .map_err(|e| e.into_command_error())?;
         let (mut document, mut warnings, saved_at, thumbnail) = load_document(&bytes, &input.path)?;
         // S25.1/REQ-03 : le projet ouvert passe en tête des récents, avec sa vignette.
-        crate::recent::touch(
-            ws,
-            &input.path,
-            &document.project.name,
-            thumbnail.as_deref(),
-        );
-        document.path = Some(input.path);
+        // Récupération ou archive ouverte à la main : PlanCraft efface ou remplace ces fichiers, le
+        // projet ne doit pas y rester.
+        let stored = crate::autosave::is_stored(ws, &input.path);
+        if stored {
+            warnings.push(path_unknown());
+        } else {
+            crate::recent::touch(
+                ws,
+                &input.path,
+                &document.project.name,
+                thumbnail.as_deref(),
+            );
+            document.path = Some(input.path);
+        }
         // S01.7/REQ-03 : récupération plus récente que le fichier (arrêt brutal).
         if let Some(at) = crate::autosave::recovery_newer_than(ws, &document.project, &saved_at) {
             let mut params = serde_json::Map::new();
@@ -89,7 +96,19 @@ impl Session<Workspace> for ProjectOpen {
             });
         }
         let doc = ws.insert(document);
+        if stored {
+            ws.touch(&doc);
+        }
         Ok(OpenOutput { doc, warnings })
+    }
+}
+
+/// Avertissement `save_path_unknown` : le projet est ouvert sans son fichier.
+pub(crate) fn path_unknown() -> Warning {
+    Warning {
+        code: "save_path_unknown".into(),
+        message_key: "warning-save-path-unknown".into(),
+        params: Default::default(),
     }
 }
 
@@ -181,7 +200,12 @@ impl CommandInfo for ProjectSave {
     type Output = SaveOutput;
     const NAME: &'static str = "project.save";
     const SUMMARY_KEY: &'static str = "project-save-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "path_required", "io_error"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "path_required",
+        "path_reserved",
+        "io_error",
+    ];
 }
 impl Session<Workspace> for ProjectSave {
     fn run(&self, input: SaveInput, ws: &mut Workspace) -> Result<SaveOutput, CommandError> {
@@ -191,6 +215,11 @@ impl Session<Workspace> for ProjectSave {
             .path
             .or_else(|| d.path.clone())
             .ok_or_else(|| CommandError::new("path_required").at("/path"))?;
+        if crate::autosave::is_stored(ws, &path) {
+            return Err(CommandError::new("path_reserved")
+                .param("path", path)
+                .at("/path"));
+        }
         let mut extra = d.history.to_files(&d.project, &d.assets, ws.env())?;
         // S25.1/REQ-06 : vignette du plan, montrée par l'écran d'accueil.
         let thumbnail = crate::preview::thumbnail(&d.project);

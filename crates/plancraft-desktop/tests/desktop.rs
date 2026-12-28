@@ -1407,6 +1407,38 @@ fn s01_7_restaurer_deux_projets_de_suite() {
     assert_eq!(left[0]["project_id"], items[0]["project_id"]);
 }
 
+/// Fiche de la récupération illisible : le travail s'ouvre quand même, la barre d'état dit que son
+/// fichier est inconnu, jusqu'à l'enregistrement.
+#[test]
+fn s25_10_reprise_sans_fichier_connu() {
+    let dir = Dir::new("fiche");
+    let mut d = app(&dir);
+    d.begin_session();
+    d.execute("autosave.configure", json!({ "interval_s": 1 }))
+        .unwrap();
+    d.new_project("Maison").unwrap();
+    add_wall(&mut d);
+    wait_for("récupération écrite", || {
+        !recovery_files(&dir).is_empty()
+    });
+    d.end_session();
+    drop(d);
+    let mut d = app(&dir);
+    let items = d.recoveries().unwrap();
+    let id = items[0]["project_id"].as_str().unwrap().to_owned();
+    // Un dossier à la place de la fiche : présente, et illisible.
+    let sheet = dir.0.join("donnees").join(format!("recoveries/{id}.json"));
+    std::fs::remove_file(&sheet).unwrap();
+    std::fs::create_dir(&sheet).unwrap();
+    d.restore_recovery(&id).unwrap();
+    assert_eq!(walls(&mut d).len(), 1);
+    let text = d.status().autosave_warning.expect("avertissement");
+    assert!(text.contains("Enregistrer"), "{text}");
+    let path = dir.0.join("reprise.plancraft");
+    d.save(path.to_str()).unwrap();
+    assert_eq!(d.status().autosave_warning, None);
+}
+
 /// S01.7/REQ-10 : stockage refusé, la barre d'état le dit, le travail continue, puis
 /// l'avertissement part dès que l'écriture passe.
 #[test]

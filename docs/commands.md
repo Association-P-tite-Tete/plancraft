@@ -706,6 +706,10 @@ Schéma : [`commands/assistant.configure.schema.json`](commands/assistant.config
 Rangées dans le stockage de l'application fourni par l'hôte (`Env::data_*` ; dossier de données
 de l'application sur le bureau, `PLANCRAFT_DATA_DIR` pour le changer), par projet :
 `projects/<project_id>/recovery.plancraft` et `projects/<project_id>/archives/<ms>.plancraft`.
+Une récupération mise de côté sans être reprise devient `archives/<ms>-kept.plancraft` : elle ne
+compte pas dans la limite et n'est jamais effacée. PlanCraft efface ou remplace ces fichiers lui-même :
+ouvert à la main, un tel fichier donne un projet sans chemin (`save_path_unknown`), et `project.save`
+refuse d'y écrire (`path_reserved`).
 Le fichier du projet n'est jamais écrit par la sauvegarde automatique.
 
 | Commande | Nature | Résumé |
@@ -717,7 +721,7 @@ Le fichier du projet n'est jamais écrit par la sauvegarde automatique.
 
 **session** : Règle la sauvegarde automatique : activation, intervalle, nombre d'archives gardées.
 
-- En bref : entrée `{enabled?, interval_s?, keep_archives?}` (1 à 86 400 s ; 0 à 1 000 archives) ; sortie `{enabled, interval_s, keep_archives}` (défaut : activée, 120 s, 10)
+- En bref : entrée `{enabled?, interval_s?, keep_archives?}` (1 à 86 400 s ; 0 à 1 000 archives, sans compter les récupérations mises de côté) ; sortie `{enabled, interval_s, keep_archives}` (défaut : activée, 120 s, 10)
 - Story : S01.7
 
 Entrée :
@@ -726,7 +730,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `enabled` | booléen ou `null` | non |  |
 | `interval_s` | entier ou `null` (min 1, max 86400) | non | Intervalle en secondes (1 à 86 400). |
-| `keep_archives` | entier ou `null` (min 0, max 1000) | non | Archives gardées par projet (0 à 1 000). |
+| `keep_archives` | entier ou `null` (min 0, max 1000) | non | Archives gardées par projet (0 à 1 000), sans compter les récupérations mises de côté. |
 
 Sortie :
 
@@ -11139,7 +11143,7 @@ Sortie :
 | `path` | texte | oui | Fichier écrit. |
 | `warnings` | tableau de Warning | oui | Avertissements non bloquants : `archive_failed` si la version précédente n'a pas pu être gardée comme archive datée (S01.7). |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `path_required`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `path_required`, `path_reserved`.
 
 Schéma : [`commands/project.save.schema.json`](commands/project.save.schema.json)
 
@@ -11791,7 +11795,7 @@ Récupérations écrites par la sauvegarde automatique, proposées au démarrage
 
 **session** : Abandonne une récupération : elle est rangée dans les archives datées du projet.
 
-- En bref : entrée `{project_id}` ; sortie `{archived_as}` ; la récupération devient une archive datée du projet (sans rétention), jamais effacée ; `archive.restore` la rouvre ; `recovery_not_found` ; une récupération que le stockage refuse de lire y est déplacée telle quelle ; `io_error` si le déplacement échoue aussi, elle reste en place
+- En bref : entrée `{project_id}` ; sortie `{archived_as}` ; la récupération devient une archive datée du projet, hors de la limite du nombre d'archives, jamais effacée ; `archive.restore` la rouvre ; `recovery_not_found` ; une récupération que le stockage refuse de lire y est déplacée telle quelle ; `io_error` si le déplacement échoue aussi, elle reste en place
 - Story : S25.10
 
 Entrée :
@@ -11814,7 +11818,7 @@ Schéma : [`commands/recovery.discard.schema.json`](commands/recovery.discard.sc
 
 **read** : Liste les récupérations de projets et dit si la session précédente s'est mal terminée.
 
-- En bref : entrée `{}` ; sortie `{items: [{project_id, name, path?, saved_at?, newer_than_file, unreadable?}], unclean_exit}` ; une fiche `recoveries/<project_id>.json` (chemin d'origine) accompagne chaque récupération, écrite avant elle ; sans récupération, elle est ignorée ; une récupération que le stockage refuse de lire est rendue `unreadable`, comme celle dont la fiche est refusée ; `io_error` si le dossier des fiches est refusé ; `unclean_exit` : marque de session trouvée au démarrage ; lecture seule
+- En bref : entrée `{}` ; sortie `{items: [{project_id, name, path?, saved_at?, newer_than_file, unreadable?}], unclean_exit}` ; une fiche `recoveries/<project_id>.json` (chemin d'origine) accompagne chaque récupération, écrite avant elle ; sans récupération, elle est ignorée ; une récupération que le stockage refuse de lire est rendue `unreadable`, `io_error` si le dossier des fiches est refusé ; `unclean_exit` : marque de session trouvée au démarrage ; lecture seule
 - Story : S25.10
 
 Entrée :
@@ -11836,7 +11840,7 @@ Schéma : [`commands/recovery.list.schema.json`](commands/recovery.list.schema.j
 
 **session** : Ouvre une récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier.
 
-- En bref : entrée `{project_id}` ; sortie `{doc, warnings}` ; ouvre la récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier ; `recovery_unreadable` (`folder` : dossier du stockage qui la contient, gardée) ; `recovery_not_found` ; annulation : `project.close`
+- En bref : entrée `{project_id}` ; sortie `{doc, warnings}` ; ouvre la récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier ; fiche refusée par le stockage : ouvert sans fichier, avertissement `save_path_unknown` ; `recovery_unreadable` (`folder` : dossier du stockage qui la contient, gardée) ; `recovery_not_found` ; annulation : `project.close`
 - Story : S25.10
 
 Entrée :

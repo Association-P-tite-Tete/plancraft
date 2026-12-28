@@ -22,6 +22,8 @@ struct SimEnv {
     /// Récupération présente, lecture refusée.
     recovery_unread: AtomicBool,
     rename_refused: AtomicBool,
+    /// Fin de la clé dont l'écriture est refusée.
+    refused: Mutex<Option<&'static str>>,
 }
 
 impl SimEnv {
@@ -86,6 +88,10 @@ impl Env for SimEnv {
             return Err(broken(key));
         }
         if self.data_broken.load(Ordering::SeqCst) {
+            return Err(broken(key));
+        }
+        let refused = *self.refused.lock().unwrap();
+        if refused.is_some_and(|end| key.ends_with(end)) {
             return Err(broken(key));
         }
         // Arrêt brutal possible entre deux écritures : une récupération sans sa fiche ne serait
@@ -546,6 +552,53 @@ fn recuperation_ignoree_refusee_un_moment() {
     t.env.advance(1500);
     assert_eq!(t.tick()["written"], json!([doc]));
     assert!(t.archived(&ignored));
+}
+
+/// L'ancienne est illisible et la nouvelle ne s'écrit pas, ou pas sa fiche : l'ancienne reste ou
+/// revient à sa place, il y a toujours une récupération à proposer.
+#[test]
+fn illisible_puis_ecriture_refusee() {
+    for refused in ["recovery-next.plancraft", ".json"] {
+        let mut t = T::new();
+        t.ignored_recovery();
+        let before = t.entry("/recovery.plancraft");
+        let doc = t.open();
+        t.env.recovery_unread.store(true, Ordering::SeqCst);
+        *t.env.refused.lock().unwrap() = Some(refused);
+        t.modify(&doc, 2);
+        t.env.advance(1500);
+        assert_eq!(t.tick()["warnings"][0]["code"], "autosave_failed");
+        assert_eq!(t.entry("/recovery.plancraft"), before, "{refused}");
+        assert_eq!(t.keys("/archives/"), 0, "{refused}");
+        assert_eq!(t.keys("recovery-next"), 0, "{refused}");
+        *t.env.refused.lock().unwrap() = None;
+        assert_eq!(t.tick()["written"], json!([doc]));
+        assert!(t.archived(&before.unwrap()));
+        assert_eq!(t.keys("recovery-next"), 0);
+    }
+}
+
+/// La limite du nombre d'archives n'efface jamais une récupération mise de côté, et celle-ci ne
+/// prend la place d'aucune version du fichier.
+#[test]
+fn recuperation_mise_de_cote_hors_limite() {
+    let mut t = T::new();
+    t.ignored_recovery();
+    let ignored = t.entry("/recovery.plancraft").unwrap();
+    let doc = t.open();
+    for n in 2..15 {
+        t.modify(&doc, n);
+        t.env.advance(1500);
+        t.run("project.save", json!({ "doc": doc }));
+    }
+    assert!(t.archived(&ignored));
+    let list = t.run("archive.list", json!({ "doc": doc }))["archives"].clone();
+    let list = list.as_array().unwrap();
+    assert_eq!(list.len(), 11);
+    let kept = list.last().unwrap();
+    assert!(kept["archive_id"].as_str().unwrap().ends_with("-kept"));
+    let input = json!({"doc": doc, "archive_id": kept["archive_id"]});
+    t.run("archive.restore", input);
 }
 
 /// Lecture refusée : `archive.restore` ne la donne pas pour absente.
