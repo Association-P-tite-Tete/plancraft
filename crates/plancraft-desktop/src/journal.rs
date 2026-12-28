@@ -8,6 +8,8 @@ use plancraft_model::ProjectId;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::home::CREATE_GROUP;
+
 /// Ligne du panneau Journal.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct JournalRow {
@@ -56,6 +58,8 @@ pub fn row(op: &Op, summary: impl Fn(&str) -> String) -> JournalRow {
         op_id: op.op_id.clone(),
         command: op.command.clone(),
         summary: match &op.group {
+            // Création depuis l'accueil : son libellé est le nom de la commande, pas un texte.
+            Some(g) if g.label == CREATE_GROUP => summary(CREATE_GROUP),
             Some(g) if !g.label.is_empty() => g.label.clone(),
             _ => summary(&op.command),
         },
