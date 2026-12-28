@@ -205,9 +205,14 @@ describe("panneau Pièces", () => {
     expect(b.commands()).toContainEqual(["room.update", { room_id: "R3", usage: "bedroom" }]);
     await fireEvent.dblClick(container.querySelector("[data-room-select=R3]"));
     const input = container.querySelector("[data-room-name-input]");
+    // Le champ prend le clavier, nom choisi : on tape sans cliquer de nouveau.
+    await waitFor(() => expect(document.activeElement).toBe(input));
+    expect(input.selectionEnd - input.selectionStart).toBe(input.value.length);
     await fireEvent.input(input, { target: { value: "Bureau" } });
     await fireEvent.keyDown(input, { key: "Enter" });
-    expect(b.commands()).toContainEqual(["room.update", { room_id: "R3", name: "Bureau" }]);
+    await fireEvent.blur(input);
+    const renames = b.commands().filter(([c, i]) => c === "room.update" && i.name);
+    expect(renames).toEqual([["room.update", { room_id: "R3", name: "Bureau" }]]);
     expect(container.querySelector("[data-room-usage=R3] option[value=bedroom]").textContent).toBe("Chambre");
   });
 

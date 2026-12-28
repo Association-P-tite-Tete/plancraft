@@ -25,7 +25,9 @@
     draft = room.name;
   }
 
+  // Entrée et Échap retirent le champ : la perte du focus qui suit ne renomme pas une seconde fois.
   function commitRename(room) {
+    if (editing !== room.room_id) return;
     const name = draft.trim();
     editing = null;
     if (name && name !== room.name) onUpdate(room.room_id, { name });
@@ -64,9 +66,13 @@
           </td>
           <td>
             {#if editing === r.room_id}
+              <!-- svelte-ignore a11y_autofocus -->
               <input
                 data-room-name-input
+                aria-label={t("panel-rooms-name-col")}
                 bind:value={draft}
+                autofocus
+                onfocus={(e) => e.currentTarget.select()}
                 onkeydown={(e) => {
                   if (e.key === "Enter") commitRename(r);
                   if (e.key === "Escape") editing = null;
