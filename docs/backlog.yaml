@@ -97,6 +97,9 @@ epics:
       - {id: S06.9, titre: "Textures des matériaux en 3D et dans les rendus", priorite: v1, mode: tous, ca: ["Textures CC0 fournies pour les matériaux de la bibliothèque", "Échelle et rotation de la texture par finition", "Même aspect en vue 3D temps réel et en rendu HD"]}
       - {id: S06.10, titre: "Coupes et élévations complètes : doublages, toiture, meubles, escaliers", priorite: v1, mode: avance, ca: ["Doublages, faux plafonds, toitures, escaliers et meubles coupés ou vus", "Hachures selon le matériau", "Mêmes dessins en PDF, SVG et DXF"]}
       - {id: S06.11, titre: "Rendu réaliste d'une vue par lancer de rayons", priorite: v1, mode: tous, ca: ["Lumière du soleil, du ciel et des lampes calculée par lancer de rayons", "Calcul sans logiciel à installer, avec progression et annulation", "Coupe horizontale pour les plans meublés et les étages ouverts"]}
+      - {id: S06.14, titre: "Vue 3D réaliste pendant le mouvement", priorite: v1, mode: tous, ca: ["Ombres douces, lumière du ciel et reflets pendant la rotation", "Mêmes matières et même soleil que l'image réaliste", "Réglage simple, réaliste ou automatique"]}
+      - {id: S06.15, titre: "Vue 3D qui s'affine en image réaliste à l'arrêt", priorite: v1, mode: tous, ca: ["Trajet de la lumière calculé par la carte graphique dès l'arrêt", "Image directe reprise au premier mouvement", "Calcul arrêté quand l'image est finie"]}
+      - {id: S06.16, titre: "Image réaliste finale calculée par la carte graphique", priorite: v1, mode: tous, ca: ["Choix du processeur ou de la carte graphique", "Processeur gardé comme référence et comme repli"]}
   - id: E07
     titre: Cotation et annotations
     but: Plans cotés à la française.
