@@ -857,20 +857,31 @@ fn req16_cle_jamais_montree() {
     }
 }
 
-/// REQ-16 : une clé courante (« mistral ») ne change pas le nom des modèles, mais une
-/// proposition gardée dans le projet ne la contient pas.
+/// REQ-16 : une clé courte est souvent un mot courant : elle ne change ni le nom des modèles ni
+/// les mots du projet. Une vraie clé, elle, n'entre jamais dans une proposition.
 #[test]
 fn req16_noms_de_modeles_intacts() {
-    let mut t = T::remote(|_, g| Ok(service(g)));
-    t.configure(json!({"provider": "mistral", "api_key": "mistral"}));
-    let out = t
-        .run("assistant.test", json!({"provider": "mistral"}))
-        .unwrap();
-    assert_eq!(out["model"], "mistral-large-latest");
-    t.configure(json!({"provider": "mistral", "api_key": "Cloison"}));
-    let id = t.ask("une cloison").unwrap()["proposal_id"].clone();
-    let p = &t.ws.docs[&t.doc].proposals[id.as_str().unwrap()];
-    assert_eq!(p.title, "•••");
+    let long = "cle-mistral-longue-0003";
+    let echo = format!("Enduit {long} blanc");
+    for (key, title, expected) in [
+        ("mistral", "Enduit mistral blanc", "Enduit mistral blanc"),
+        ("ollama", "Enduit ollama blanc", "Enduit ollama blanc"),
+        ("secret", "Porte secrete", "Porte secrete"),
+        (long, echo.as_str(), "Enduit ••• blanc"),
+    ] {
+        let said = title.to_owned();
+        let mut t = T::remote(move |_, g| {
+            let (status, body) = service(g);
+            let body = body.to_string().replace("Cloison", &said);
+            Ok((status, serde_json::from_str(&body).unwrap()))
+        });
+        t.configure(json!({"provider": "mistral", "api_key": key}));
+        let out = t.run("assistant.test", json!({"provider": "mistral"}));
+        assert_eq!(out.unwrap()["model"], "mistral-large-latest");
+        let id = t.ask("un enduit").unwrap()["proposal_id"].clone();
+        let p = &t.ws.docs[&t.doc].proposals[id.as_str().unwrap()];
+        assert_eq!(p.title, expected, "{key}");
+    }
 }
 
 /// REQ-17 : réglage de S14.13 : fournisseur, modèle et clé gardés.

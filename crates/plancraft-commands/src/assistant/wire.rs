@@ -12,6 +12,9 @@ use crate::CommandError;
 
 /// En dessous, une clé n'est pas masquée : elle se confondrait avec le texte de la réponse.
 const MIN_SECRET: usize = 6;
+/// Seuil dans les paramètres d'un appel, qui iront dans le projet : une clé plus courte peut être un
+/// mot du projet (« ollama », « secret »), que le masque abîmerait.
+const MIN_SECRET_INPUT: usize = 16;
 const MASK: &str = "•••";
 
 #[derive(Clone)]
@@ -51,8 +54,14 @@ impl Wire {
     /// la recopie. Les noms (modèles, outils) ne changent pas.
     pub fn clean(&self, mut reply: Reply) -> Reply {
         reply.text = self.scrub(reply.text);
-        for c in &mut reply.calls {
-            c.input = self.scrub_value(c.input.take());
+        if self
+            .key
+            .as_ref()
+            .is_some_and(|k| k.len() >= MIN_SECRET_INPUT)
+        {
+            for c in &mut reply.calls {
+                c.input = self.scrub_value(c.input.take());
+            }
         }
         reply
     }
