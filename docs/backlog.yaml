@@ -211,6 +211,8 @@ epics:
       - {id: S14.21, titre: "Vignettes en volume de la bibliothèque d'objets", priorite: v1, mode: tous, ca: ["Chaque objet de la bibliothèque a une vignette de style volume", "Vignette générée depuis le modèle 3D de l'objet quand il existe"]}
       - {id: S14.22, titre: "Exports et rendus dans le navigateur", priorite: v1, mode: tous, ca: ["PDF, DXF, SVG et PNG exportés depuis le navigateur", "Aperçus de proposition et comparaison de variantes dans le navigateur", "Liste des commandes réservées au bureau vide"]}
       - {id: S14.23, titre: "Modèles réalistes des objets courants de la bibliothèque", priorite: v1, mode: tous, ca: ["Modèle maillé texturé sous CC0 pour les objets courants", "Modèle simple conservé en plan et en vue temps réel", "Licence et poids contrôlés en CI"]}
+      - {id: S14.24, titre: "Choix du fournisseur de l'assistant, en ligne ou sur l'ordinateur", priorite: v1, mode: tous, ca: ["Quatre fournisseurs en ligne, une IA locale ou une adresse compatible", "Une clé par fournisseur, jamais envoyée à un autre", "Données envoyées, coût estimé et test de connexion en mots simples"]}
+      - {id: S14.25, titre: "Relier une application d'IA à PlanCraft sans ligne de commande", priorite: v1, mode: tous, ca: ["Relais livré avec l'application de bureau", "Bouton Ajouter ou configuration prête à copier", "Message clair si l'application n'est pas compatible"]}
   - id: E15
     titre: Toiture et charpente (après MVP)
     but: Toitures, charpente bois et leurs quantitatifs (les métrés généraux sont dans E17).
