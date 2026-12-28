@@ -9,6 +9,8 @@
     "app.about": "simple",
     "app.language.get": "simple",
     "app.language.set": "simple",
+    "archive.delete": "simple",
+    "archive.kept": "simple",
     "archive.list": "simple",
     "archive.restore": "simple",
     "asset.add": "simple",

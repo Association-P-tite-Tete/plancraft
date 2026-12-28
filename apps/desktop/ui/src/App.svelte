@@ -277,6 +277,12 @@
           reset: (actions) => api.call("keymap.reset", { actions }),
           cheatsheet: () => run(api.action("cheatsheet")),
         }}
+        lang={state.lang}
+        kept={keys?.browser ? null : {
+          list: async () => (await api.call("archive.kept")).items,
+          open: (item) => api.openKept(item.project_id, item.archive_id),
+          remove: ({ project_id, archive_id }) => api.call("archive.delete", { project_id, archive_id }),
+        }}
       />
     {:else}
       <Side {state} {t} {run} {only} />

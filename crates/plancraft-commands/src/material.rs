@@ -864,6 +864,7 @@ impl CommandInfo for MaterialCreate {
         "asset_not_found",
         "texture_too_large",
         "unsupported_image",
+        "image_too_many_pixels",
         "file_not_found",
         "io_error",
         "invalid_input",
@@ -981,6 +982,7 @@ impl Mutation<Workspace> for MaterialCreate {
                             .as_deref()
                             .and_then(|p| p.rsplit(['/', '\\']).next())
                             .map(str::to_owned),
+                        keep_gps: false,
                     },
                     ws,
                 )?;

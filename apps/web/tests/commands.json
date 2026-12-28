@@ -9,6 +9,8 @@
     "app.about",
     "app.language.get",
     "app.language.set",
+    "archive.delete",
+    "archive.kept",
     "archive.list",
     "archive.restore",
     "asset.add",

@@ -21,7 +21,7 @@
   import Survey from "../../shared/ui/survey/Survey.svelte";
   import { SINGLE, layoutOf, surveyTools } from "../../shared/ui/layout/phone/phone.js";
 
-  let { backend, strings, lang, gpu, files, keep = undefined, rescue = null, projects = [], onopenstored, ondropfiles, leave, dialog = null, status = null, proposal = null } = $props();
+  let { backend, strings, lang, gpu, files, keep = undefined, rescue = null, projects = [], onopenstored, onremovestored, ondropfiles, leave, dialog = null, status = null, proposal = null } = $props();
   /** Champ de texte en place (S24.10) : posé au point cliqué de la vue. */
   let inline = $derived(status?.inline_text);
   let t = $derived(translator(strings));
@@ -120,6 +120,16 @@
       error = e?.message ?? String(e);
     }
     lookForRescues();
+  }
+  const shown = (file) => file.replace(/\.plancraft$/i, "");
+  async function removeStored(name) {
+    if (!confirm(t("web-stored-delete-confirm", { name: shown(name) }))) return;
+    error = null;
+    await onremovestored(name).catch((e) => (error = e?.message ?? String(e)));
+  }
+  /** Projet affiché, supprimé du navigateur dans un autre onglet. */
+  export function storedGone(name) {
+    error = t("web-stored-gone", { name: shown(name) });
   }
   // Proposition de l'assistant (S14.13) : un volet ouvert la cacherait.
   $effect(() => {
@@ -542,6 +552,7 @@
       {#each projects as name (name)}
         <li>
           <button type="button" data-stored-project={name} onclick={() => { showStored = false; openSheet(null); onopenstored(name); }}>{name}</button>
+          <button type="button" data-stored-delete={name} aria-label={t("web-stored-delete-name", { name: shown(name) })} onclick={() => removeStored(name)}>{t("web-stored-delete")}</button>
         </li>
       {:else}
         <li class="muted">{t("web-stored-empty")}</li>
@@ -666,7 +677,7 @@
   {/if}
   {#if prefsOpen}
     <div class="modal" role="dialog" aria-modal="true" aria-label={t("prefs-title")} data-prefs-modal tabindex="-1" use:modal>
-      <App panel="prefs" keys={{ note: t("keymap-browser-note"), hidden: DESKTOP_ONLY }} />
+      <App panel="prefs" keys={{ browser: true, note: t("keymap-browser-note"), hidden: DESKTOP_ONLY }} />
       <button type="button" class="close" onclick={() => (prefsOpen = false)}>{t("web-close")}</button>
     </div>
   {/if}
@@ -695,6 +706,8 @@
   .files { grid-area: files; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
   .local { font-size: 0.923rem; color: var(--muted); }
   .stored { position: absolute; top: 40px; left: 8px; z-index: 2; margin: 0; padding: 6px; list-style: none; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-medium); min-width: 240px; }
+  .stored li { display: flex; gap: var(--space-s); align-items: center; }
+  .stored [data-stored-project] { flex: 1; min-width: 0; overflow-wrap: anywhere; text-align: left; }
   .muted { color: var(--muted); padding: 4px 6px; }
   .toolbar { grid-area: toolbar; }
   .viewtabs { grid-area: viewtabs; min-width: 0; }

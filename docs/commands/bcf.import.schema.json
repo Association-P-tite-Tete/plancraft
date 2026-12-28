@@ -306,6 +306,12 @@
         "minimum": 0,
         "type": "integer"
       },
+      "skipped_snapshots": {
+        "description": "Captures laissées de côté : absentes du fichier, ni PNG ni JPEG, illisibles ou trop grandes.\nLeur remarque est gardée.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
       "topics": {
         "description": "Remarques créées ou remplacées (même GUID de sujet).",
         "format": "uint",
@@ -322,6 +328,7 @@
     "required": [
       "topics",
       "linked",
+      "skipped_snapshots",
       "warnings"
     ],
     "title": "ImportOutput",

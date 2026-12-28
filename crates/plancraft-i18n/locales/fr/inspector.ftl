@@ -165,6 +165,7 @@ inspector-field-group = Regrouper les identiques
 inspector-field-gtl = En gaine technique (GTL)
 inspector-field-index = Rang sur le mur
 inspector-field-insulation = Isolant (mm)
+inspector-field-keep_gps = Garder la position GPS
 inspector-field-label = Repère
 inspector-field-look = Sens du regard
 inspector-field-max_length_mm = Morceau le plus long (mm)

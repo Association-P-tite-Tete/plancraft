@@ -113,6 +113,7 @@
   {:else if share?.state === "done"}
     <div class="share" data-issue-share-state="done"><WrittenFile path={share.path ?? ""} {t} /></div>
   {/if}
+  {#each app?.status?.issue_notes ?? [] as note (note)}<p class="note" role="status" data-issue-note>{note}</p>{/each}
   {#if !issues.length}<p class="empty">{t("issue-panel-empty")}</p>{/if}
   <ul class="list">
     {#each issues as i (i.issue_id)}
@@ -144,5 +145,6 @@
   .meta { color: var(--muted); font-size: 0.923rem; }
   .error { color: var(--warn); margin: 2px 0; }
   .share { display: flex; gap: 6px; align-items: center; margin: 2px 0; }
+  .note { margin: 2px 0; }
   .empty { color: var(--muted); margin: 2px 0; }
 </style>

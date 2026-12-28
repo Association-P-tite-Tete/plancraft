@@ -631,7 +631,7 @@ pub fn render_sheet_with_logo(
     let scene = sheet_scene(p, sheet)?;
     let view = sheet_view(sheet, size);
     let index = p.sheets.iter().position(|s| s.id == sheet.id);
-    let logo = logo.map(plancraft_io::underlay::upright);
+    let logo = logo.and_then(|b| plancraft_io::underlay::upright(b).ok());
     let underlay = match (
         logo.as_deref(),
         index.and_then(|i| crate::titleblock::logo_rect(p, i)),

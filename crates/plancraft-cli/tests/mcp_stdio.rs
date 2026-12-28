@@ -134,10 +134,7 @@ fn published(commands: &Value) -> Vec<Value> {
         .iter()
         .filter(|c| {
             let name = c["name"].as_str().unwrap_or_default();
-            !plancraft_commands::recovery::INTERFACE_ONLY.contains(&name)
-                && !plancraft_commands::prefs::INTERFACE_ONLY.contains(&name)
-                && !plancraft_commands::keymap::INTERFACE_ONLY.contains(&name)
-                && !plancraft_commands::assistant::INTERFACE_ONLY.contains(&name)
+            !plancraft_commands::interface_only(name)
         })
         .cloned()
         .collect()

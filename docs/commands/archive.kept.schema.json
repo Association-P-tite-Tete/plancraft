@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste le travail mis de côté de tous les projets : récupérations abandonnées ou jamais reprises.",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "io_error"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "title": "KeptInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "KeptArchive": {
+        "properties": {
+          "archive_id": {
+            "type": "string"
+          },
+          "at": {
+            "$ref": "#/$defs/Timestamp",
+            "description": "Date du travail (UTC) ; illisible, date où il a été mis de côté."
+          },
+          "bytes": {
+            "description": "Taille en octets.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "description": "Nom du projet dans l'archive (vide si elle est illisible).",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "unreadable": {
+            "description": "Illisible : gardée quand même.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project_id",
+          "archive_id",
+          "name",
+          "at",
+          "bytes"
+        ],
+        "type": "object"
+      },
+      "Timestamp": {
+        "description": "Instant en UTC au format RFC 3339, ex. `2026-12-07T13:45:00Z`.",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "items": {
+        "description": "Du plus récent au plus ancien.",
+        "items": {
+          "$ref": "#/$defs/KeptArchive"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "items"
+    ],
+    "title": "KeptOutput",
+    "type": "object"
+  },
+  "title": "archive.kept"
+}

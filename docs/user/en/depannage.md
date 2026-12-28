@@ -57,6 +57,13 @@ file, **{{t:recovery-discard}}** moves them to the archives, after a confirmatio
 window without choosing, they are offered again next time. If several projects are offered, take them
 back one at a time: the others come back at the next start.
 
+Work put in the archives stays on your computer. To see it again, open **Preferences** (Ctrl+,),
+**{{t:prefs-kept-title}}** tab: each line opens as a new project, to save where you like, or can be
+deleted for good.
+
+If the same project is open twice, each one has its own copy: closing or saving one does not touch the
+work of the other.
+
 ## My printed plan is not to scale
 
 In the print window, choose the actual size (100%), never “fit to page” ([exporting](export.md)).
