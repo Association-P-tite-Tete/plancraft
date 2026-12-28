@@ -87,6 +87,9 @@ test("S14.22 REQ-02 à REQ-04, REQ-09 : DXF, SVG et PNG téléchargés sans rés
 async function tabStays(page, dialog) {
   const cancel = dialog.locator("[data-action=cancel-export]");
   await expect(cancel).toBeFocused();
+  // La touche qui a lancé l'export, encore enfoncée, ne l'annule pas.
+  const held = { key: "Enter", repeat: true, bubbles: true, cancelable: true };
+  expect(await cancel.evaluate((b, held) => b.dispatchEvent(new KeyboardEvent("keydown", held)), held)).toBe(false);
   for (const key of ["Tab", "Shift+Tab"]) {
     let back = false;
     for (let i = 0; i < 4 && !back; i++) {

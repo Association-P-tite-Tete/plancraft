@@ -98,10 +98,16 @@
   // Page rechargée : le navigateur ne rend pas tout de suite le verrou de la page d'avant, et sa copie
   // passe pour celle d'un autre onglet. La liste est donc relue pendant quelques secondes.
   const LOCK_MS = 500;
+  // Une seule relecture à la fois : la dernière demandée remplace les autres.
+  let look = 0;
+  let nextLook = null;
   function lookForRescues(more = 10) {
+    const mine = ++look;
+    clearTimeout(nextLook);
     rescue?.list().then((list) => {
+      if (mine !== look) return;
       rescued = list;
-      if (list.held && more && !status?.project) setTimeout(() => lookForRescues(more - 1), LOCK_MS);
+      if (list.held && more && !status?.project) nextLook = setTimeout(() => lookForRescues(more - 1), LOCK_MS);
     }).catch(() => {});
   }
   $effect(() => {

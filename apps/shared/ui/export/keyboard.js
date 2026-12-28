@@ -21,5 +21,11 @@ export function dismiss(e, title, busy, close) {
  *  clic-là fermerait la fenêtre avant qu'on ait lu la fin. */
 export const pressedOnce = (e) => e.detail < 2;
 
-/** Action Svelte : « Annuler » prend le clavier dès qu'il paraît, le bouton du départ étant coupé. */
-export const focused = (node) => node.focus();
+/** Action Svelte : « Annuler » prend le clavier dès qu'il paraît, le bouton du départ étant coupé. La
+ *  touche encore enfoncée depuis ce bouton-là n'annule rien. */
+export function focused(node) {
+  node.addEventListener("keydown", (e) => {
+    if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault();
+  });
+  node.focus();
+}
