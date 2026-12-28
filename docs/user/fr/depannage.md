@@ -41,6 +41,11 @@ Le message « Ce navigateur n'offre ni WebGPU ni WebGL2 » veut dire que l'accé
 coupée ou que le navigateur est trop ancien. Mettez-le à jour, puis activez l'accélération graphique
 dans ses réglages.
 
+## Annuler ou rétablir est refusé après réouverture
+
+Après réouverture, annuler et rétablir ne touchent qu'au projet. Un import qui relirait un fichier
+de votre ordinateur, comme un IFC, ne se rétablit donc pas : refaites l'import.
+
 ## L'application s'est fermée sans prévenir
 
 Dans l'application de bureau, PlanCraft garde de côté vos modifications non enregistrées toutes les

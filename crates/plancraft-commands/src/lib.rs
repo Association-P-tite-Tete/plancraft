@@ -49,6 +49,7 @@ pub mod carrez;
 pub mod ceiling;
 pub mod checks;
 mod command;
+mod confined;
 pub mod confirm;
 pub mod decency;
 pub mod defect;
@@ -200,3 +201,17 @@ pub use project::{
     registry, Document, Env, HttpRequest, HttpResponse, IoError, SaveState, Workspace,
 };
 pub use registry::{schema, AfterMutation, Guard, MetaFn, MetaFromFn, Outcome, Recorder, Registry};
+
+/// Vrai pour une commande réservée à l'interface et à la CLI : ni agent MCP, ni suite, ni historique
+/// ne la lance. Récupération (S25.10), réglages du poste (S25.2, S25.3) et clé de l'assistant
+/// intégré (S14.13).
+pub fn interface_only(name: &str) -> bool {
+    [
+        recovery::INTERFACE_ONLY,
+        prefs::INTERFACE_ONLY,
+        keymap::INTERFACE_ONLY,
+        assistant::INTERFACE_ONLY,
+    ]
+    .iter()
+    .any(|list| list.contains(&name))
+}

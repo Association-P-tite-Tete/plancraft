@@ -5,7 +5,9 @@
     "command_not_found",
     "doc_not_found",
     "invalid_input",
-    "nothing_to_redo"
+    "nothing_to_redo",
+    "outside_project",
+    "step_not_allowed"
   ],
   "input": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",

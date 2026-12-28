@@ -40,6 +40,11 @@ The message “This browser offers neither WebGPU nor WebGL2” means that graph
 that the browser is too old.
 Update it, then turn on graphics acceleration in its settings.
 
+## Undo or redo is refused after reopening
+
+After reopening, undo and redo only touch the project. An import that would read a file on your
+computer again, such as an IFC, is therefore not redone: import it again.
+
 ## The application closed without warning
 
 In the desktop application, PlanCraft sets your unsaved changes aside every two minutes, without

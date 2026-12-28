@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::command::Kind;
+use crate::confined::{rerun, Reach};
 use crate::file::{DocInput, Nothing};
 use crate::project::{Document, Env, Workspace};
 use crate::{CommandError, CommandInfo, Inverse, Origin, Query, Record, Registry, Session};
@@ -75,6 +76,9 @@ pub struct History {
     /// Nombre d'opérations de `ops` appliquées ; les suivantes sont annulées (à rétablir).
     cursor: usize,
     open_group: Option<Group>,
+    /// Nombre d'opérations, les plus anciennes, lues dans un fichier : les annuler ou les rétablir
+    /// ne touche qu'au projet.
+    received: usize,
     depth: u32,
     next_group: u64,
     /// Nombre d'opérations au-delà duquel les plus anciennes quittent la mémoire.
@@ -90,6 +94,7 @@ impl History {
             ops: Vec::new(),
             cursor: 0,
             open_group: None,
+            received: 0,
             depth: 0,
             next_group: 1,
             limit: DEFAULT_HISTORY_LIMIT,
@@ -120,8 +125,17 @@ impl History {
         self.ops.len()
     }
 
+    /// Portée de l'opération de rang `index`.
+    fn reach(&self, index: usize) -> Reach {
+        match index < self.received {
+            true => Reach::File,
+            false => Reach::Session,
+        }
+    }
+
     /// Ajoute une opération réussie : les opérations annulées sont abandonnées (REQ-04).
     pub fn push(&mut self, mut op: Op, env: &dyn Env) {
+        self.received = self.received.min(self.applied());
         self.ops.truncate(self.cursor);
         if op.group.is_none() {
             op.group = self.open_group.clone();
@@ -168,13 +182,14 @@ impl History {
     }
 
     /// Dernière opération appliquée, marquée annulée.
-    fn undo_step(&mut self, env: &dyn Env) -> Result<Option<Op>, CommandError> {
+    fn undo_step(&mut self, env: &dyn Env) -> Result<Option<(Op, Reach)>, CommandError> {
         self.load_for_undo(env)?;
         if self.cursor == 0 {
             return Ok(None);
         }
         self.cursor -= 1;
-        Ok(Some(self.ops[self.cursor].clone()))
+        let op = self.ops[self.cursor].clone();
+        Ok(Some((op, self.reach(self.applied()))))
     }
 
     /// Groupe de la prochaine opération à annuler.
@@ -187,10 +202,11 @@ impl History {
     }
 
     /// Première opération annulée, marquée appliquée.
-    fn redo_step(&mut self) -> Option<Op> {
+    fn redo_step(&mut self) -> Option<(Op, Reach)> {
         let op = self.ops.get(self.cursor)?.clone();
+        let reach = self.reach(self.applied());
         self.cursor += 1;
-        Some(op)
+        Some((op, reach))
     }
 
     fn next_redo_group(&self) -> Option<u64> {
@@ -296,6 +312,7 @@ impl History {
             .filter_map(|o| o.group.as_ref().map(|g| g.id + 1))
             .max()
             .unwrap_or(1);
+        h.received = ops.len();
         h.ops = ops;
         h.cursor = cursor;
         Ok(h)
@@ -460,6 +477,8 @@ impl CommandInfo for HistoryUndo {
         "nothing_to_undo",
         "op_not_found",
         "io_error",
+        "outside_project",
+        "step_not_allowed",
     ];
 }
 
@@ -473,10 +492,11 @@ fn undo(
     let UndoInput { doc, to } = parse(input)?;
     let undo_one = |ws: &mut Workspace| -> Result<Option<Op>, CommandError> {
         let (h, env) = ws.history_mut(&doc)?;
-        let Some(op) = h.undo_step(env)? else {
+        let Some((op, reach)) = h.undo_step(env)? else {
             return Ok(None);
         };
-        reg.execute_unrecorded(&op.inverse.command, retarget(&op.inverse.input, &doc), ws)?;
+        let input = retarget(&op.inverse.input, &doc);
+        rerun(reg, &op.inverse.command, input, ws, reach)?;
         Ok(Some(op))
     };
     let nothing = || CommandError::new("nothing_to_undo").at("/doc");
@@ -538,7 +558,12 @@ impl CommandInfo for HistoryRedo {
     type Output = RedoOutput;
     const NAME: &'static str = "history.redo";
     const SUMMARY_KEY: &'static str = "history-redo-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "nothing_to_redo"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "nothing_to_redo",
+        "outside_project",
+        "step_not_allowed",
+    ];
 }
 
 fn redo(
@@ -550,10 +575,10 @@ fn redo(
     ws.set_confirmation(crate::confirm::Confirmation::default());
     let DocInput { doc } = parse(input)?;
     let redo_one = |ws: &mut Workspace| -> Result<Option<Op>, CommandError> {
-        let Some(op) = ws.history_mut(&doc)?.0.redo_step() else {
+        let Some((op, reach)) = ws.history_mut(&doc)?.0.redo_step() else {
             return Ok(None);
         };
-        let out = reg.execute_unrecorded(&op.command, retarget(&op.input, &doc), ws)?;
+        let out = rerun(reg, &op.command, retarget(&op.input, &doc), ws, reach)?;
         // L'inverse peut changer (ex. ressource déjà présente) : on garde le plus récent.
         if let Some(inverse) = out.inverse {
             let (h, _) = ws.history_mut(&doc)?;
@@ -682,16 +707,20 @@ fn replay(
     }
     let current = serde_json::to_value(&src.project).unwrap_or(Value::Null);
     recover_generated_ids(&mut ops, &current);
+    let received = src.history.received;
     let base = src.history.base().clone();
     let assets = src.assets.clone();
     let mut copy = Document::new(base);
     copy.assets = assets;
     let new_doc = ws.insert(copy);
     ws.touch(&new_doc);
-    for op in ops {
-        let out = reg
-            .execute_unrecorded(&op.command, retarget(&op.input, &new_doc), ws)
-            .map_err(|e| {
+    for (i, op) in ops.into_iter().enumerate() {
+        let reach = match i < received {
+            true => Reach::File,
+            false => Reach::Session,
+        };
+        let out =
+            rerun(reg, &op.command, retarget(&op.input, &new_doc), ws, reach).map_err(|e| {
                 CommandError::new("replay_failed")
                     .param("op_id", op.op_id.clone())
                     .param("command", op.command.clone())
@@ -705,6 +734,9 @@ fn replay(
             },
             env,
         );
+        if reach == Reach::File {
+            h.received = i + 1;
+        }
     }
     Ok(json!({ "doc": new_doc }))
 }
