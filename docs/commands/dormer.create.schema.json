@@ -267,10 +267,13 @@
         "x-plancraft-mode": "simple"
       },
       "height_mm": {
-        "description": "Hauteur de la façade au-dessus du pan, en mm.",
+        "description": "Hauteur de la façade au-dessus du pan, en mm. Absente : une lucarne pendante monte 200 mm\nau moins au-dessus de sa fenêtre et la suit ; les autres, et une pendante sans fenêtre, prennent la hauteur de\ndépart de leur forme (`roof_opening.types`).",
         "exclusiveMinimum": 0,
         "format": "double",
-        "type": "number",
+        "type": [
+          "number",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       },
       "kind": {
@@ -371,8 +374,7 @@
       "plane_id",
       "kind",
       "position",
-      "width_mm",
-      "height_mm"
+      "width_mm"
     ],
     "title": "DormerCreateInput",
     "type": "object",

@@ -83,6 +83,7 @@ fn dormer(kind: DormerKind) -> Dormer {
         position: [5000.0, FRONT],
         width: 1500.0,
         height: 1000.0,
+        height_follows_bay: false,
         slope_deg: None,
         placement: Default::default(),
         opening_id: None,

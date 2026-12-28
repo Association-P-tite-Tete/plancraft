@@ -61,8 +61,23 @@ pub(crate) fn height_at(p: &Project, li: usize, wi: usize, o: &Opening) -> f64 {
     {
         return w.height;
     }
-    let rises = crate::wall_roof::rises(p, level, w.id);
-    crate::wall_roof::height_over(level.elevation, w, &rises, o.span())
+    let reach = |p: &Project, level: &plancraft_model::Level| {
+        let rises = crate::wall_roof::rises(p, level, w.id);
+        crate::wall_roof::height_over(level.elevation, w, &rises, o.span())
+    };
+    let height = reach(p, level);
+    let follows = |r: &plancraft_model::Roof| r.dormers.iter().any(|d| d.height_follows_bay);
+    if o.top() <= height || !level.roofs.iter().any(follows) {
+        return height;
+    }
+    // Une lucarne dont la hauteur suit la fenêtre monte avec elle, tant qu'elle tient dans le toit.
+    let mut grown = level.clone();
+    grown.walls[wi].openings.retain(|x| x.id != o.id);
+    grown.walls[wi].openings.push(o.clone());
+    match crate::roof::fit_dormers(p, &mut grown) {
+        true => reach(p, &grown).max(height),
+        false => height,
+    }
 }
 
 /// Refuse une baie qui monte dans une lucarne pendante et que cacherait une de ses joues (#761), sauf

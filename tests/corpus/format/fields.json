@@ -310,6 +310,9 @@
    "levels[].roofs[].dormers[].cheek_thickness",
    "levels[].roofs[].dormers[].front_thickness",
    "levels[].roofs[].dormers[].roof_thickness"
+  ],
+  "v87": [
+   "levels[].roofs[].dormers[].height_follows_bay"
   ]
  },
  "exempt": {

@@ -364,6 +364,7 @@ impl crate::Desktop {
             maximum: None,
             exclusive_minimum: false,
             choices: Vec::new(),
+            note: None,
             editable: true,
         };
         vec![

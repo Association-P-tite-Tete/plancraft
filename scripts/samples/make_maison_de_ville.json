@@ -1732,7 +1732,6 @@
      5420
     ],
     "width_mm": 1000,
-    "height_mm": 700,
     "slope_deg": 36,
     "dormer_id": "eba0738c-3b7b-5bee-be9a-3810b092149b",
     "placement": "hanging"
@@ -1750,7 +1749,6 @@
      5420
     ],
     "width_mm": 1130,
-    "height_mm": 700,
     "slope_deg": 36,
     "dormer_id": "2b97900b-0610-5633-92b8-ba7a50541100",
     "placement": "hanging"
@@ -1768,7 +1766,6 @@
      5420
     ],
     "width_mm": 1130,
-    "height_mm": 700,
     "slope_deg": 36,
     "dormer_id": "17229411-6bfe-501e-b28e-ff51062dc4bf",
     "placement": "hanging"

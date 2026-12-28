@@ -91,6 +91,7 @@
         type="text"
         inputmode="decimal"
         autocomplete="off"
+        aria-describedby={field.note ? `note-${prefix}${field.name}` : undefined}
         value={shown(field.value)}
         onchange={({ currentTarget: el }) => commit(el, prefix, field, el.value, (f) => (el.value = shown(f.value)))}
       />
@@ -124,6 +125,7 @@
       <output>{field.value === null ? "" : "…"}</output>
     {/if}
   </label>
+  {#if field.note}<p class="note" id={`note-${prefix}${field.name}`} data-field-note={prefix + field.name}>{t(field.note)}</p>{/if}
 {/snippet}
 
 {#if !form}

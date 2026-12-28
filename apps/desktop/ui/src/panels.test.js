@@ -265,6 +265,21 @@ describe("modes simple et avancé (S14.3)", () => {
     expect(container.querySelector("[data-advanced-hint]").textContent).toContain("Paramètres avancés");
   });
 
+  it("dit sous le champ d'où vient sa valeur", async () => {
+    const s = appState();
+    const [first, ...rest] = s.inspector.fields.filter((f) => f.kind === "number");
+    const note = "inspector-note-dormer-height-auto";
+    s.inspector = { ...s.inspector, fields: [{ ...first, note }, ...rest] };
+    setBackend(fakeBackend(s));
+    const { container } = render(App, { panel: "side" });
+    await waitFor(() => expect(container.querySelector("[data-field-note]")).toBeTruthy());
+    const notes = container.querySelectorAll("[data-field-note]");
+    expect(notes).toHaveLength(1);
+    expect(notes[0].textContent).toBe("Automatique : suit la fenêtre. Une valeur saisie la fixe.");
+    const input = container.querySelector(`[data-field="${first.name}"] input`);
+    expect(input.getAttribute("aria-describedby")).toBe(notes[0].id);
+  });
+
   it("pas de repère quand rien n'est masqué", async () => {
     const { container } = render(App, { panel: "side" });
     await waitFor(() => expect(container.querySelector("form[data-command='wall.update']")).toBeTruthy());

@@ -75,6 +75,10 @@ Dans **{{t:trade-roof}}**, choisissez **{{t:tool-dormer}}** ou **{{t:tool-roof-w
 l'endroit voulu sur un pan (`dormer.create`, `roof_window.place`). Pour une lucarne, le clic donne le
 pied de sa façade. Elle doit tenir dans le pan : sinon, cliquez plus bas ou réduisez-la.
 
+Une lucarne pendante s'ajuste à sa fenêtre : son petit toit commence 20 cm au-dessus, un peu
+plus dans un mur épais, et la suit si vous la changez. Pour choisir vous-même la hauteur, saisissez **{{t:inspector-field-height_mm}}** ; videz le
+champ pour revenir à la fenêtre. Les lucarnes déjà posées dans vos projets gardent leur hauteur.
+
 Pour changer une lucarne posée, cliquez-la avec **{{t:tool-select}}** : **{{t:inspector-title}}** montre
 ses formes et ses dimensions. Une autre forme repart de sa pente habituelle ; videz le champ
 **{{t:inspector-field-slope_deg}}** pour y revenir.
