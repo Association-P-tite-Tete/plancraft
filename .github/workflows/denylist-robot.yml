@@ -1,0 +1,53 @@
+# Noms de produits interdits, sur les commits de captures que la CI pousse dans une PR (ci.yml, job
+# web). Une poussée faite avec GITHUB_TOKEN ne lance pas pull_request_target : denylist-check.yml ne
+# tourne pas et la PR reste bloquée. Ici, la fin de la CI déclenche la même vérification, publiée sur
+# la tête de la PR sous le même nom. Sans effet si la tête n'est pas un commit du robot ou si elle a
+# déjà ce résultat.
+# Statut de commit et non contrôle (check run) : GitHub déconseille de créer un contrôle avec
+# GITHUB_TOKEN, il se rattache à une suite quelconque et peut redevenir « Expected ». Un statut et un
+# contrôle de même nom doivent réussir tous les deux : ce statut ne masque pas un échec.
+# workflow_run : le workflow et le code exécutés sont ceux de main. Ne jamais récupérer ni exécuter
+# le code de la PR ici : le diff est lu par l'API GitHub.
+# Pas de boucle : ce workflow ne pousse rien, et un statut créé avec GITHUB_TOKEN ne lance rien.
+# Forks : exclus, le robot n'y pousse jamais ; denylist-check.yml les contrôle.
+name: Noms interdits (commit du robot)
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: denylist-robot-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  robot:
+    # Nom différent du contrôle requis : ce job s'affiche sur main, le statut publié sur la PR.
+    name: Contrôle du commit du robot
+    if: >-
+      github.event.workflow_run.event == 'pull_request'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+      && github.event.workflow_run.head_branch != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      # Écriture : publier le résultat sur la tête de la PR.
+      statuses: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          CLEANROOM_DENYLIST: ${{ secrets.CLEANROOM_DENYLIST }}
+        run: python3 scripts/checks/denylist_robot.py

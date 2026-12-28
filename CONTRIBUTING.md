@@ -86,6 +86,10 @@ prête, préfixes de branche, motifs interdits) sont dans `.github/plancraft-che
   ce workflow n'est lancé que grâce à une politique d'événements Actions (Settings > Actions >
   Policies) qui autorise `pull_request_target` pour le seul fichier `.github/workflows/denylist-check.yml`.
   Sans elle, chaque PR produit un échec « Run failed at startup ».
+  Quand la CI commite les captures du guide sur la branche d'une PR, GitHub ne lance pas ce workflow :
+  `denylist-robot.yml` fait alors la même vérification à la fin de la CI, avec le code de `main`, et
+  publie le résultat sur ce commit sous le même nom. Les autres contrôles d'un tel commit attendent
+  toujours une relance (approbation dans la PR ou nouvelle poussée).
   Le workflow `denylist-repo.yml` analyse en plus tout le dépôt après chaque fusion sur `main`, chaque
   lundi et à la demande (`python3 scripts/checks/denylist_check.py --all`). Les rapports n'affichent
   que le fichier et la ligne, jamais le nom trouvé. Une PR venant d'un fork n'a pas accès au secret
