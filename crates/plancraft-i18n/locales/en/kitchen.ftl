@@ -34,6 +34,7 @@ kitchen-worktop-material-glass = Glass
 
 # Appliances and ergonomics (S10.3)
 kitchen-appliance-place-summary = Places a kitchen appliance in a cabinet, on the worktop (with its cutout) or freestanding.
+kitchen-appliance-update-summary = Changes a placed kitchen appliance: electrical power.
 kitchen-appliance-delete-summary = Deletes a kitchen appliance and its cutout.
 kitchen-appliance-restore-summary = Restores the appliances of a level (undo).
 kitchen-check-summary = Checks kitchen ergonomics: clearance in front of cabinets, sink, hob and fridge triangle, and clashing doors. Recommendations, not rules.

@@ -337,7 +337,17 @@ impl Mutation<Workspace> for PricebookSet {
     }
 
     fn recorded_input(&self, input: &Value, output: &SetOutput) -> Value {
-        with_day(input, output.price.copied_on.as_deref())
+        // Prix complet : le rétablir ne relit pas la bibliothèque de l'utilisateur.
+        let mut v = with_day(input, output.price.copied_on.as_deref());
+        let p = &output.price;
+        v["label"] = p.label.clone().into();
+        v["unit"] = serde_json::to_value(p.unit).unwrap_or_default();
+        v["unit_price_cents"] = p.unit_price_cents.into();
+        v["vat_rate"] = p.vat_rate.into();
+        v["category"] = p.category.clone().into();
+        v["material_id"] = p.material_id.clone().into();
+        v["kind"] = p.kind.clone().into();
+        v
     }
 }
 
@@ -788,6 +798,7 @@ impl Mutation<Workspace> for PricebookFreeze {
                         margin_pct: None,
                         overrides: Vec::new(),
                         group_by: Vec::new(),
+                        locale: None,
                     },
                     ws,
                 )?;

@@ -99,6 +99,9 @@ pub struct BuildInput {
     /// Regroupements des totaux (`groups`) ; absents : totaux du projet seuls.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub group_by: Vec<EstimateGroupBy>,
+    /// Langue des noms (`fr`, `en`…) ; absente : celle du projet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locale: Option<String>,
 }
 
 /// Provenance du prix d'une ligne.
@@ -118,6 +121,8 @@ pub struct EstimateLine {
     pub line_id: String,
     pub category: String,
     pub description_key: String,
+    /// Nom lisible de l'ouvrage dans la langue demandée ; `kind` garde le code.
+    pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -127,6 +132,8 @@ pub struct EstimateLine {
     /// Code du prix appliqué ; absent : prix manquant (REQ-07).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
+    /// Libellé donné au prix ; absent s'il est celui que l'application avait rempli : `name` le
+    /// remplace, dans la langue demandée.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub price_label: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -320,6 +327,11 @@ impl Query<Workspace> for EstimateBuild {
                 .iter()
                 .find(|o| o.trade.as_deref() == Some(&l.trade))
         };
+        let lang = crate::table_export::language(&d.project, input.locale.as_deref());
+        let namer = crate::takeoff_name::Namer::new(&d.project, &lang);
+        let namers: Vec<_> = plancraft_i18n::languages()
+            .map(|l| crate::takeoff_name::Namer::new(&d.project, l))
+            .collect();
         let mut warnings = Vec::new();
         let mut lines = Vec::with_capacity(takeoff_lines.len());
         for l in &takeoff_lines {
@@ -365,11 +377,16 @@ impl Query<Workspace> for EstimateBuild {
                 line_id: l.line_id.clone(),
                 category: l.category.clone(),
                 description_key: l.description_key.clone(),
+                name: namer.name(l.item()),
                 label: l.label.clone(),
                 kind: l.kind.clone(),
                 material_id: l.material_id.clone(),
                 code: price.map(|(p, _)| p.code.clone()),
-                price_label: price.map(|(p, _)| p.label.clone()),
+                // Un libellé rempli par l'application suit la langue demandée ; un libellé saisi reste.
+                price_label: price
+                    .map(|(p, _)| &p.label)
+                    .filter(|x| !namers.iter().any(|n| n.filled(x, l.item())))
+                    .cloned(),
                 price_source: price.map(|(_, s)| s),
                 quantity: l.quantity,
                 unit: l.unit.clone(),

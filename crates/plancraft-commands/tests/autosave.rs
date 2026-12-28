@@ -17,6 +17,14 @@ struct SimEnv {
     files: Mutex<BTreeMap<String, Vec<u8>>>,
     data: Mutex<BTreeMap<String, Vec<u8>>>,
     data_broken: AtomicBool,
+    data_panics: AtomicBool,
+    recovery_broken: AtomicBool,
+    /// Récupération présente, lecture refusée.
+    recovery_unread: AtomicBool,
+    next_unread: AtomicBool,
+    rename_refused: AtomicBool,
+    /// Fin de la clé dont l'écriture est refusée.
+    refused: Mutex<Option<&'static str>>,
 }
 
 impl SimEnv {
@@ -73,8 +81,28 @@ impl Env for SimEnv {
         Ok(())
     }
     fn data_write(&self, key: &str, bytes: &[u8]) -> Result<(), IoError> {
+        assert!(
+            !self.data_panics.load(Ordering::SeqCst),
+            "écriture interrompue"
+        );
+        if self.recovery_broken.load(Ordering::SeqCst) && key.ends_with("recovery.plancraft") {
+            return Err(broken(key));
+        }
         if self.data_broken.load(Ordering::SeqCst) {
             return Err(broken(key));
+        }
+        let refused = *self.refused.lock().unwrap();
+        if refused.is_some_and(|end| key.ends_with(end)) {
+            return Err(broken(key));
+        }
+        // Arrêt brutal possible entre deux écritures : une récupération sans sa fiche ne serait
+        // jamais proposée.
+        if let Some(id) = key
+            .strip_prefix("projects/")
+            .and_then(|k| k.strip_suffix("/recovery.plancraft"))
+        {
+            let sheet = format!("recoveries/{id}.json");
+            assert!(self.data.lock().unwrap().contains_key(&sheet), "{key}");
         }
         self.data
             .lock()
@@ -83,12 +111,27 @@ impl Env for SimEnv {
         Ok(())
     }
     fn data_read(&self, key: &str) -> Result<Vec<u8>, IoError> {
-        self.data
-            .lock()
-            .unwrap()
-            .get(key)
-            .cloned()
-            .ok_or_else(|| broken(key))
+        if self.recovery_unread.load(Ordering::SeqCst) && key.ends_with("recovery.plancraft") {
+            return Err(broken(key));
+        }
+        if self.next_unread.load(Ordering::SeqCst) && key.ends_with("recovery-next.plancraft") {
+            return Err(broken(key));
+        }
+        let data = self.data.lock().unwrap();
+        data.get(key).cloned().ok_or_else(|| IoError {
+            code: "file_not_found",
+            path: key.to_owned(),
+            detail: String::new(),
+        })
+    }
+    fn data_rename(&self, from: &str, to: &str) -> Result<(), IoError> {
+        if self.rename_refused.load(Ordering::SeqCst) {
+            return Err(broken(from));
+        }
+        let mut data = self.data.lock().unwrap();
+        let bytes = data.remove(from).unwrap();
+        data.insert(to.to_owned(), bytes);
+        Ok(())
     }
     fn data_list(&self, prefix: &str) -> Result<Vec<(String, u64)>, IoError> {
         let dir = format!("{}/", prefix.trim_end_matches('/'));
@@ -212,6 +255,494 @@ fn req01_valeurs_par_defaut() {
         .exec("autosave.configure", json!({"interval_s": 0}))
         .unwrap_err();
     assert_eq!(e.code, "invalid_input");
+}
+
+/// L'application écrit sans retenir l'espace de travail : ce qui se passe pendant l'écriture ne
+/// perd rien et ne laisse pas de récupération périmée.
+#[test]
+fn ecriture_hors_de_l_espace_de_travail() {
+    use plancraft_commands::autosave::due;
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 10}));
+    let doc = t.saved_project();
+    t.modify(&doc, 1);
+    t.env.advance(10_000);
+    // Modifié pendant l'écriture : écrit de nouveau, un intervalle après l'instantané.
+    let snapshot = due(&t.ws).remove(0);
+    t.env.advance(3_000);
+    t.modify(&doc, 2);
+    snapshot.write().unwrap();
+    snapshot.finish(&mut t.ws);
+    assert_eq!(recovery_keys(&t.env).len(), 1);
+    assert!(due(&t.ws).is_empty());
+    t.env.advance(7_000);
+    let snapshot = due(&t.ws).remove(0);
+    // Enregistré pendant l'écriture : la récupération ne reste pas.
+    t.run(
+        "project.save",
+        json!({"doc": doc, "path": "maison.plancraft"}),
+    );
+    snapshot.write().unwrap();
+    snapshot.finish(&mut t.ws);
+    assert!(recovery_keys(&t.env).is_empty());
+    assert!(due(&t.ws).is_empty());
+    // Enregistré puis modifié pendant l'écriture : la copie est plus ancienne que le fichier, elle
+    // part ; l'intervalle suivant en écrit une à jour.
+    t.modify(&doc, 4);
+    t.env.advance(10_000);
+    let snapshot = due(&t.ws).remove(0);
+    t.run(
+        "project.save",
+        json!({"doc": doc, "path": "maison.plancraft"}),
+    );
+    t.modify(&doc, 5);
+    snapshot.write().unwrap();
+    snapshot.finish(&mut t.ws);
+    assert!(recovery_keys(&t.env).is_empty());
+    t.env.advance(9_999);
+    assert!(due(&t.ws).is_empty());
+    t.env.advance(1);
+    assert_eq!(t.tick()["written"], json!([doc]));
+    // Fermé pendant l'écriture : de même.
+    t.modify(&doc, 3);
+    t.env.advance(10_000);
+    let snapshot = due(&t.ws).remove(0);
+    t.run("project.close", json!({"doc": doc}));
+    snapshot.write().unwrap();
+    snapshot.finish(&mut t.ws);
+    assert!(recovery_keys(&t.env).is_empty());
+}
+
+/// Un geste fait de plusieurs opérations est attendu, sans retenir la sauvegarde pour toujours.
+#[test]
+fn groupe_ouvert_attendu() {
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 10}));
+    let doc = t.saved_project();
+    t.run(
+        "history.begin_group",
+        json!({"doc": doc, "label": "Déplacer"}),
+    );
+    t.modify(&doc, 1);
+    t.env.advance(11_000);
+    assert_eq!(t.tick()["written"], json!([]));
+    t.env.advance(9_000);
+    assert_eq!(t.tick()["written"], json!([doc]), "groupe jamais fermé");
+    t.modify(&doc, 2);
+    t.env.advance(11_000);
+    assert_eq!(t.tick()["written"], json!([]));
+    t.run("history.end_group", json!({"doc": doc}));
+    assert_eq!(t.tick()["written"], json!([doc]));
+}
+
+/// Une récupération laissée de côté n'est pas perdue quand le projet, rouvert depuis son
+/// fichier, est sauvegardé à son tour ; reprise, elle est remplacée.
+#[test]
+fn recuperation_non_reprise_gardee_en_archive() {
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.saved_project();
+    t.modify(&doc, 1);
+    t.env.advance(1500);
+    t.tick();
+    t.restart();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.run("project.open", json!({"path": "maison.plancraft"}))["doc"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for n in 2..4 {
+        t.modify(&doc, n);
+        t.env.advance(1500);
+        assert_eq!(t.tick()["written"], json!([doc]));
+    }
+    let archives = |t: &T| {
+        t.env
+            .data_keys()
+            .iter()
+            .filter(|k| k.contains("/archives/"))
+            .count()
+    };
+    assert_eq!(archives(&t), 1);
+    let id = t.ws.docs[&doc].project.id;
+    t.restart();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.run("recovery.open", json!({"project_id": id}))["doc"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    t.env.advance(1500);
+    assert_eq!(t.tick()["written"], json!([doc]));
+    assert_eq!(archives(&t), 1);
+}
+
+impl T {
+    fn keys(&self, part: &str) -> usize {
+        let keys = self.env.data_keys();
+        keys.iter().filter(|k| k.contains(part)).count()
+    }
+
+    fn open(&mut self) -> String {
+        let out = self.run("project.open", json!({"path": "maison.plancraft"}));
+        out["doc"].as_str().unwrap().to_owned()
+    }
+    /// Copie la récupération sous le nom qu'elle porte avant de prendre sa place ; rend les deux
+    /// clés.
+    fn next_copy(&self) -> (String, String) {
+        let mut data = self.env.data.lock().unwrap();
+        let key = data
+            .keys()
+            .find(|k| k.ends_with("/recovery.plancraft"))
+            .unwrap()
+            .clone();
+        let next = key.replace("recovery.plancraft", "recovery-next.plancraft");
+        let bytes = data[&key].clone();
+        data.insert(next.clone(), bytes);
+        (key, next)
+    }
+
+    /// Récupération d'une session arrêtée net, que la nouvelle session n'a pas reprise.
+    fn ignored_recovery(&mut self) {
+        self.run("autosave.configure", json!({"interval_s": 1}));
+        let doc = self.saved_project();
+        self.modify(&doc, 1);
+        self.env.advance(1500);
+        self.tick();
+        self.restart();
+        self.run("autosave.configure", json!({"interval_s": 1}));
+        assert_eq!(self.keys("recovery.plancraft"), 1);
+    }
+}
+
+/// Récupération ignorée : fermer le projet sans y toucher la laisse en place.
+#[test]
+fn recuperation_ignoree_gardee_a_la_fermeture() {
+    let mut t = T::new();
+    t.ignored_recovery();
+    let doc = t.open();
+    t.run("project.close", json!({"doc": doc}));
+    assert_eq!(t.keys("recovery.plancraft"), 1);
+    let doc = t.open();
+    t.modify(&doc, 2);
+    t.run("project.close", json!({"doc": doc}));
+    assert_eq!(t.keys("recovery.plancraft"), 1, "modifié puis refusé");
+}
+
+/// Enregistrer avant le premier intervalle range la récupération ignorée dans les archives.
+#[test]
+fn recuperation_ignoree_archivee_a_l_enregistrement() {
+    let mut t = T::new();
+    t.ignored_recovery();
+    let id = t.run("recovery.list", json!({}))["items"][0]["project_id"].clone();
+    let key = format!("projects/{}/recovery.plancraft", id.as_str().unwrap());
+    let bytes = t.env.data.lock().unwrap()[&key].clone();
+    let doc = t.open();
+    t.modify(&doc, 2);
+    t.run("project.save", json!({"doc": doc}));
+    assert_eq!(t.keys("recovery.plancraft"), 0);
+    let data = t.env.data.lock().unwrap();
+    let kept = |(k, b): (&String, &Vec<u8>)| k.contains("/archives/") && *b == bytes;
+    assert!(data.iter().any(kept), "travail ignoré gardé en archive");
+}
+
+/// Deux documents du même projet : fermer ou enregistrer l'un garde la récupération de l'autre.
+#[test]
+fn recuperation_d_un_autre_document_du_meme_projet() {
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let first = t.saved_project();
+    t.modify(&first, 1);
+    t.env.advance(1500);
+    assert_eq!(t.tick()["written"], json!([first]));
+    let second = t.open();
+    t.run("project.save", json!({"doc": second}));
+    assert_eq!(t.keys("recovery.plancraft"), 1, "autre enregistré");
+    t.run("project.close", json!({"doc": second}));
+    assert_eq!(t.keys("recovery.plancraft"), 1, "autre fermé");
+    t.run("project.close", json!({"doc": first}));
+    assert_eq!(t.keys("recovery.plancraft"), 0, "le dernier fermé");
+}
+
+/// Fermé pendant l'écriture : l'instantané est retiré, la récupération ignorée qu'il a
+/// remplacée reste en archive.
+#[test]
+fn ferme_pendant_l_ecriture_garde_la_recuperation_ignoree() {
+    let mut t = T::new();
+    t.ignored_recovery();
+    let doc = t.open();
+    t.modify(&doc, 2);
+    t.env.advance(1500);
+    let snapshot = plancraft_commands::autosave::due(&t.ws).remove(0);
+    snapshot.write().unwrap();
+    t.run("project.close", json!({"doc": doc}));
+    snapshot.finish(&mut t.ws);
+    assert_eq!(t.keys("recovery.plancraft"), 0);
+    assert_eq!(t.keys("/archives/"), 1);
+}
+
+/// Archive acceptée mais récupération refusée : une seule copie, quel que soit le nombre
+/// d'essais.
+#[test]
+fn ecriture_refusee_une_seule_archive() {
+    let mut t = T::new();
+    t.ignored_recovery();
+    let doc = t.open();
+    t.modify(&doc, 2);
+    t.env.recovery_broken.store(true, Ordering::SeqCst);
+    for _ in 0..20 {
+        t.env.advance(1500);
+        assert_eq!(t.tick()["written"], json!([]));
+    }
+    assert_eq!(t.keys("/archives/"), 1);
+}
+
+impl T {
+    fn entry(&self, part: &str) -> Option<Vec<u8>> {
+        let data = self.env.data.lock().unwrap();
+        let found = data.iter().find(|(k, _)| k.contains(part));
+        found.map(|(_, b)| b.clone())
+    }
+
+    fn archived(&self, bytes: &[u8]) -> bool {
+        let data = self.env.data.lock().unwrap();
+        data.iter()
+            .any(|(k, b)| k.contains("/archives/") && b == bytes)
+    }
+}
+
+/// Récupération ignorée illisible pour toujours : déplacée telle quelle dans les archives, elle
+/// n'arrête ni la sauvegarde automatique ni l'enregistrement.
+#[test]
+fn recuperation_ignoree_illisible_pour_toujours() {
+    let mut t = T::new();
+    t.ignored_recovery();
+    t.env.recovery_unread.store(true, Ordering::SeqCst);
+    let before = t.entry("/recovery.plancraft").unwrap();
+    let doc = t.open();
+    for n in 2..5 {
+        t.modify(&doc, n);
+        t.env.advance(1500);
+        assert_eq!(t.tick()["written"], json!([doc]));
+    }
+    assert!(t.archived(&before));
+    assert_eq!(t.keys("/archives/"), 1);
+    assert_eq!(t.keys("recovery.plancraft"), 1);
+
+    // Même chose en enregistrant avant le premier intervalle.
+    let mut t = T::new();
+    t.ignored_recovery();
+    t.env.recovery_unread.store(true, Ordering::SeqCst);
+    let before = t.entry("/recovery.plancraft").unwrap();
+    let doc = t.open();
+    t.modify(&doc, 2);
+    t.run("project.save", json!({"doc": doc}));
+    assert!(t.archived(&before));
+    assert_eq!(t.keys("recovery.plancraft"), 0);
+    assert_eq!(t.keys("recoveries/"), 0);
+}
+
+/// Ni lue ni déplacée : la récupération et sa fiche restent en place, l'échec est signalé, et
+/// l'essai suivant range l'ancienne puis écrit la nouvelle.
+#[test]
+fn recuperation_ignoree_refusee_un_moment() {
+    let mut t = T::new();
+    t.ignored_recovery();
+    let place = |t: &T| (t.entry("/recovery.plancraft"), t.entry("recoveries/"));
+    let before = place(&t);
+    let refuse = |t: &T, on: bool| {
+        t.env.recovery_unread.store(on, Ordering::SeqCst);
+        t.env.rename_refused.store(on, Ordering::SeqCst);
+    };
+    let doc = t.open();
+    t.modify(&doc, 2);
+    t.env.advance(1500);
+    refuse(&t, true);
+    let out = t.tick();
+    assert_eq!(out["written"], json!([]));
+    assert_eq!(out["warnings"][0]["code"], "autosave_failed");
+    assert_eq!(place(&t), before);
+    t.run("project.save", json!({"doc": doc}));
+    assert_eq!(place(&t), before);
+    let ignored = before.0.unwrap();
+    assert!(!t.archived(&ignored));
+    refuse(&t, false);
+    t.modify(&doc, 3);
+    t.env.advance(1500);
+    assert_eq!(t.tick()["written"], json!([doc]));
+    assert!(t.archived(&ignored));
+}
+
+/// L'ancienne est illisible et la nouvelle ne s'écrit pas, ou pas sa fiche : l'ancienne reste ou
+/// revient à sa place, il y a toujours une récupération à proposer.
+#[test]
+fn illisible_puis_ecriture_refusee() {
+    for refused in ["recovery-next.plancraft", ".json"] {
+        let mut t = T::new();
+        t.ignored_recovery();
+        let before = t.entry("/recovery.plancraft");
+        let doc = t.open();
+        t.env.recovery_unread.store(true, Ordering::SeqCst);
+        *t.env.refused.lock().unwrap() = Some(refused);
+        t.modify(&doc, 2);
+        t.env.advance(1500);
+        assert_eq!(t.tick()["warnings"][0]["code"], "autosave_failed");
+        assert_eq!(t.entry("/recovery.plancraft"), before, "{refused}");
+        assert_eq!(t.keys("/archives/"), 0, "{refused}");
+        assert_eq!(t.keys("recovery-next"), 0, "{refused}");
+        *t.env.refused.lock().unwrap() = None;
+        assert_eq!(t.tick()["written"], json!([doc]));
+        assert!(t.archived(&before.unwrap()));
+        assert_eq!(t.keys("recovery-next"), 0);
+    }
+}
+
+/// Arrêt brutal pendant le remplacement d'une récupération illisible, l'ancienne déjà partie : la
+/// nouvelle, prête, est proposée et reprise, puis elle disparaît comme une autre.
+#[test]
+fn arret_brutal_apres_le_deplacement() {
+    let mut t = T::new();
+    t.ignored_recovery();
+    let (key, next) = t.next_copy();
+    let bytes = t.env.data.lock().unwrap().remove(&key).unwrap();
+    let items = t.run("recovery.list", json!({}))["items"].clone();
+    assert_eq!(items.as_array().unwrap().len(), 1);
+    assert_eq!(items[0]["newer_than_file"], true);
+    let out = t.run(
+        "recovery.open",
+        json!({"project_id": items[0]["project_id"]}),
+    );
+    let doc = out["doc"].as_str().unwrap().to_owned();
+    t.run("project.save", json!({"doc": doc}));
+    assert_eq!(t.keys("recovery.plancraft") + t.keys("recovery-next"), 0);
+    assert_eq!(t.run("recovery.list", json!({}))["items"], json!([]));
+    // Pas reprise : gardée dans les archives dès que le projet est modifié de nouveau.
+    t.modify(&doc, 5);
+    t.env.advance(1500);
+    t.tick();
+    t.restart();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let mut data = t.env.data.lock().unwrap();
+    data.remove(&key);
+    data.insert(next, bytes.clone());
+    drop(data);
+    let doc = t.open();
+    t.modify(&doc, 6);
+    t.env.advance(1500);
+    assert_eq!(t.tick()["written"], json!([doc]));
+    assert!(t.archived(&bytes));
+    assert_eq!(t.keys("recovery-next"), 0);
+}
+
+/// Arrêt brutal avant le déplacement : l'illisible et la nouvelle sont gardées toutes les deux.
+#[test]
+fn arret_brutal_avant_le_deplacement() {
+    let mut t = T::new();
+    t.ignored_recovery();
+    let (key, next) = t.next_copy();
+    let ready = b"nouvelle".to_vec();
+    t.env.data.lock().unwrap().insert(next, ready.clone());
+    let old = t.env.data.lock().unwrap()[&key].clone();
+    t.env.recovery_unread.store(true, Ordering::SeqCst);
+    let doc = t.open();
+    t.modify(&doc, 2);
+    t.env.advance(1500);
+    assert_eq!(t.tick()["written"], json!([doc]));
+    assert!(t.archived(&old) && t.archived(&ready));
+    assert_eq!(t.keys("recovery-next"), 0);
+}
+
+/// Récupération interrompue, illisible pour toujours : mise de côté sans être lue, que l'ancienne
+/// soit lisible, illisible ou partie. Les sauvegardes et l'abandon continuent.
+#[test]
+fn recovery_next_illisible_pour_toujours() {
+    for old in ["lisible", "illisible", "partie"] {
+        let mut t = T::new();
+        t.ignored_recovery();
+        let (key, next) = t.next_copy();
+        let ready = b"abimee".to_vec();
+        t.env.data.lock().unwrap().insert(next, ready.clone());
+        t.env.next_unread.store(true, Ordering::SeqCst);
+        let ignored = t.entry("/recovery.plancraft").unwrap();
+        match old {
+            "illisible" => t.env.recovery_unread.store(true, Ordering::SeqCst),
+            "partie" => drop(t.env.data.lock().unwrap().remove(&key)),
+            _ => {}
+        }
+        let doc = t.open();
+        for n in 2..4 {
+            t.modify(&doc, n);
+            t.env.advance(1500);
+            assert_eq!(t.tick()["written"], json!([doc]), "{old}");
+        }
+        assert!(t.archived(&ready), "{old}");
+        assert!(old == "partie" || t.archived(&ignored), "{old}");
+        assert_eq!(t.keys("recovery-next"), 0, "{old}");
+        t.run("project.save", json!({"doc": doc}));
+        assert!(t.archived(&ready), "{old}");
+    }
+}
+
+/// La limite du nombre d'archives n'efface jamais une récupération mise de côté, et celle-ci ne
+/// prend la place d'aucune version du fichier.
+#[test]
+fn recuperation_mise_de_cote_hors_limite() {
+    let mut t = T::new();
+    t.ignored_recovery();
+    let ignored = t.entry("/recovery.plancraft").unwrap();
+    let doc = t.open();
+    for n in 2..15 {
+        t.modify(&doc, n);
+        t.env.advance(1500);
+        t.run("project.save", json!({ "doc": doc }));
+    }
+    assert!(t.archived(&ignored));
+    let list = t.run("archive.list", json!({ "doc": doc }))["archives"].clone();
+    let list = list.as_array().unwrap();
+    assert_eq!(list.len(), 11);
+    let kept = list.last().unwrap();
+    assert!(kept["archive_id"].as_str().unwrap().ends_with("-kept"));
+    let input = json!({"doc": doc, "archive_id": kept["archive_id"]});
+    t.run("archive.restore", input);
+}
+
+/// Lecture refusée : `archive.restore` ne la donne pas pour absente.
+#[test]
+fn restauration_refusee_n_est_pas_une_absence() {
+    let mut t = T::new();
+    t.ignored_recovery();
+    let doc = t.open();
+    let input = json!({"doc": doc, "archive_id": "recovery"});
+    t.env.recovery_unread.store(true, Ordering::SeqCst);
+    let e = t.exec("archive.restore", input.clone()).unwrap_err();
+    assert_eq!(e.code, "io_error");
+    t.env.recovery_unread.store(false, Ordering::SeqCst);
+    t.run("archive.restore", input);
+}
+
+/// Horloge reculée d'une heure : la sauvegarde continue.
+#[test]
+fn horloge_reculee() {
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.saved_project();
+    t.modify(&doc, 1);
+    t.env.advance(-3_600_000);
+    assert_eq!(t.tick()["written"], json!([doc]));
+}
+
+/// Écriture interrompue par une panique : un avertissement, puis l'essai suivant réussit.
+#[test]
+fn panique_pendant_l_ecriture() {
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.saved_project();
+    t.modify(&doc, 1);
+    t.env.advance(1500);
+    let snapshot = plancraft_commands::autosave::due(&t.ws).remove(0);
+    t.env.data_panics.store(true, Ordering::SeqCst);
+    assert_eq!(snapshot.write().unwrap_err().code, "autosave_failed");
+    t.env.data_panics.store(false, Ordering::SeqCst);
+    assert_eq!(t.tick()["written"], json!([doc]));
 }
 
 #[test]
@@ -579,6 +1110,16 @@ fn stockage_systeme_liste_et_supprime() {
     env.data_delete("projects/x/a.plancraft").unwrap();
     env.data_delete("projects/x/absent").unwrap();
     assert_eq!(env.data_read("projects/x/b.plancraft").unwrap(), b"de");
+    // Lecture impossible (ici, un dossier à la place du fichier) : déplacé sans être lu.
+    std::fs::create_dir_all(dir.join("projects/x/recovery.plancraft")).unwrap();
+    let e = env.data_read("projects/x/recovery.plancraft").unwrap_err();
+    assert_eq!(e.code, "io_error");
+    let moved = "projects/x/archives/1.plancraft";
+    env.data_rename("projects/x/recovery.plancraft", moved)
+        .unwrap();
+    let e = env.data_read("projects/x/recovery.plancraft").unwrap_err();
+    assert_eq!(e.code, "file_not_found");
+    assert!(dir.join(moved).is_dir());
     for bad in ["../evasion", "/abs", "a/../b", "c:\\x"] {
         assert!(env.data_write(bad, b"x").is_err(), "{bad}");
     }

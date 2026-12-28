@@ -561,6 +561,36 @@ fn req12_limite_memoire() {
     assert_eq!(jsonl.iter().filter(|b| **b == b'\n').count(), 150);
 }
 
+/// Deux projets aux mêmes identifiants d'opération gardent chacun leur historique mis de côté.
+#[test]
+fn historiques_mis_de_cote_separes() {
+    let mut t = T::with_limit(10);
+    for _ in 0..8 {
+        t.add(1);
+    }
+    let first = t.doc.clone();
+    t.run("project.save", json!({"doc": first, "path": "a.plancraft"}));
+    let bytes = t.ws.env().read_file("a.plancraft").unwrap();
+    let mut a = plancraft_model::read_archive(&bytes).unwrap();
+    let jsonl = String::from_utf8(a.extra["history.jsonl"].clone()).unwrap();
+    assert!(jsonl.contains("\"n\":1"), "{jsonl}");
+    let jsonl = jsonl.replace("\"n\":1", "\"n\":7");
+    a.extra.insert("history.jsonl".into(), jsonl.into());
+    let bytes = plancraft_model::write_archive(&a.project, &a.assets, &a.extra, "t", t.ws.now());
+    t.ws.env().write_file_atomic("b.plancraft", &bytes).unwrap();
+    for _ in 0..8 {
+        t.add(1);
+    }
+    let second = t.run("project.open", json!({"path": "b.plancraft"}))["doc"].clone();
+    t.doc = second.as_str().unwrap().to_owned();
+    for _ in 0..8 {
+        t.add(1);
+    }
+    let ops = t.ws.docs[&first].history.ops(t.ws.env()).unwrap();
+    assert_eq!(ops.len(), 16);
+    assert!(ops.iter().all(|o| o.input["n"] == 1));
+}
+
 #[test]
 fn limite_sans_disque_garde_en_memoire() {
     /// Hôte sans stockage annexe (navigateur) : l'historique reste entier en mémoire.

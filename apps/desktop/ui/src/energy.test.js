@@ -122,6 +122,18 @@ describe("S24.20 : lignes des tableaux", () => {
     const lots = [{ number: "1", levels: [{ rooms: [{ room_id: "a" }] }] }, { number: "2", levels: [{ rooms: [{ room_id: "b" }] }] }];
     expect(roomPlaces({ rooms: list.rooms.map((r) => ({ ...r, level_id: "L0" })) }, levels, lots, (n) => `lot ${n}`)).toEqual({ a: "Cuisine · lot 1", b: "Cuisine · lot 2" });
   });
+  it("#696 : un mur mitoyen dit qu'il n'est pas contrôlé, un faux plafond isolé garde sa ligne", () => {
+    const more = {
+      walls: [{ wall_id: "w", level_id: "l0", room_id: "r1", boundary: "heated_building", area_mm2: 1e6, thermal_data_missing: false }],
+      floors: [{ kind: "upper_floor", ceiling_id: "c1", level_id: "l0", room_id: "r1", boundary: "unheated", area_mm2: 1e6, u_w_m2k: 0.2, thermal_data_missing: false }],
+      windows: [],
+    };
+    const lines = [{ object_id: "w", room_id: "r1", state: "no_rule", gaps: [], reasons: [] }, { object_id: "c1", room_id: "r1", state: "ok", gaps: [], reasons: [] }];
+    const rows = thermalRows(more, { lines }, { r1: "Séjour" });
+    expect(rows.map((r) => [r.id, r.boundary, r.state, r.missing])).toEqual([["w", "heated_building", "no_rule", null], ["c1", "unheated", "ok", null]]);
+    // Le faux plafond ne se choisit pas dans la vue : la ligne vise sa pièce.
+    expect(rows.map((r) => r.pick)).toEqual(["w", "r1"]);
+  });
   it("REQ-10 : une ligne par pièce, avec les débits", () => {
     const rows = airRows(air, { k: "Cuisine", r1: "Séjour" });
     expect(rows.map((r) => [r.room, r.required, r.provided, r.ok])).toEqual([["Cuisine", 105, 60, false], ["Séjour", null, 0, true]]);

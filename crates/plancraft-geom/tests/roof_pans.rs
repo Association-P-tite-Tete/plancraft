@@ -28,6 +28,7 @@ fn wall(n: u128, a: Point, b: Point) -> Wall {
         linings: Vec::new(),
         openings: Vec::new(),
         niches: Vec::new(),
+        contact: Default::default(),
         shape: None,
     }
 }
@@ -1232,23 +1233,24 @@ fn coupe_a_travers_une_fenetre_de_toit() {
         mine.map(|c| c.polygon.clone()).collect()
     };
     for (operation, open, pieces) in [
-        (Fixed, None, 2),
-        (Pivot, None, 4),
-        (Pivot, Some(30.0), 4),
-        (TopHung, Some(30.0), 4),
+        (Fixed, None, 4),
+        (Pivot, None, 8),
+        (Pivot, Some(30.0), 8),
+        (TopHung, Some(30.0), 8),
     ] {
         let w = &mut p.levels[0].roofs[0].windows[0];
         (w.operation, w.open_deg) = (operation, open);
         let d = cut(&p, across);
         let polys = own(&d);
         assert_eq!(polys.len(), pieces, "{operation:?} {open:?}");
-        // Cadre 45 × 80 mm, puis ouvrant 50 × 65 mm, tournés ou non.
+        // Cadre 45 × 80 mm, puis ouvrant 50 × 65 mm, tournés ou non, chacun en deux morceaux de
+        // part et d'autre du dessus du toit.
         let mut areas: Vec<f64> = polys.iter().map(|q| area(q)).collect();
         areas.sort_by(f64::total_cmp);
-        let expected: &[f64] = if pieces == 2 {
-            &[3600.0, 3600.0]
+        let expected: &[f64] = if pieces == 4 {
+            &[900.0, 900.0, 2700.0, 2700.0]
         } else {
-            &[3250.0, 3250.0, 3600.0, 3600.0]
+            &[750.0, 750.0, 900.0, 900.0, 2500.0, 2500.0, 2700.0, 2700.0]
         };
         for (a, b) in areas.iter().zip(expected) {
             assert!((a - b).abs() < 0.1, "{areas:?}");
@@ -1258,7 +1260,7 @@ fn coupe_a_travers_une_fenetre_de_toit() {
             mine.filter(move |l| l.kind == kind).count()
         };
         // Le côté commun au cadre et à l'ouvrant fermé ne se trace qu'une fois.
-        assert!(lines(LineKind::Cut) >= 7 * pieces / 2);
+        assert!(lines(LineKind::Cut) >= 7 * pieces / 4);
         assert!(lines(LineKind::Visible) >= 4);
         // Ouverte : l'ouvrant sort du plan du toit.
         let top = polys.iter().flatten().map(|q| q[1]).fold(0.0, f64::max);
@@ -1270,7 +1272,7 @@ fn coupe_a_travers_une_fenetre_de_toit() {
     let w = &mut p.levels[0].roofs[0].windows[0];
     (w.operation, w.open_deg) = (Fixed, None);
     let d = cut(&p, [[-1000.0, 1500.0], [11000.0, 1500.0]]);
-    assert_eq!(own(&d).len(), 2);
+    assert_eq!(own(&d).len(), 4);
     // Verrière de trois travées (S15.14) : deux montants de plus, et trois vitrages.
     let w = &mut p.levels[0].roofs[0].windows[0];
     let grid = plancraft_model::RoofWindowGrid {
@@ -1280,7 +1282,7 @@ fn coupe_a_travers_une_fenetre_de_toit() {
     };
     (w.operation, w.grid) = (GlazedRoof, Some(grid));
     let d = cut(&p, [[-1000.0, 1500.0], [11000.0, 1500.0]]);
-    assert_eq!(own(&d).len(), 4);
+    assert_eq!(own(&d).len(), 8);
     let glass = |l: &&plancraft_geom::elevation::Line| l.object_id == Some(id(400));
     let glass = d.lines.iter().filter(glass);
     assert_eq!(glass.filter(|l| l.kind == LineKind::Visible).count(), 12);
@@ -1289,7 +1291,7 @@ fn coupe_a_travers_une_fenetre_de_toit() {
     (w.operation, w.grid) = (Balcony, None);
     for open in [None, Some(40.0)] {
         p.levels[0].roofs[0].windows[0].open_deg = open;
-        assert_eq!(own(&cut(&p, across)).len(), 6, "{open:?}");
+        assert_eq!(own(&cut(&p, across)).len(), 12, "{open:?}");
     }
     let w = &mut p.levels[0].roofs[0].windows[0];
     (w.operation, w.open_deg) = (Fixed, None);
@@ -1299,7 +1301,7 @@ fn coupe_a_travers_une_fenetre_de_toit() {
     // Arrêtée au milieu : seulement le bas du cadre.
     assert_eq!(
         own(&cut(&p, [[5000.0, -1000.0], [5000.0, 1500.0]])).len(),
-        1
+        2
     );
 }
 
@@ -1352,4 +1354,134 @@ fn facade_en_enfilade_de_lucarnes() {
     let whole = plancraft_geom::elevation::union(&flat);
     let whole: f64 = whole.iter().map(|x| plancraft_geom::signed_area(x)).sum();
     assert!((areas - whole).abs() < 1e-3 * whole, "{areas} {whole}");
+}
+
+/// #732 : le cadre d'une fenêtre de toit touche les deux bords du percement sans mordre sur le
+/// toit, quelle que soit la pente.
+#[test]
+fn cadre_au_ras_du_percement() {
+    for pitch in [20.0, 45.0, 60.0] {
+        let mut p = project(rect());
+        let mut r = roof(RoofShape::Gable);
+        r.pitch_deg = pitch;
+        r.windows = vec![RoofWindow {
+            id: id(400),
+            plane: 0,
+            position: [5000.0, 1500.0],
+            width: 780.0,
+            height: 980.0,
+            operation: plancraft_model::RoofWindowOperation::Pivot,
+            open_deg: None,
+            grid: None,
+            mullion: None,
+        }];
+        p.levels[0].roofs = vec![r];
+        let s = plancraft_model::Section {
+            id: id(500),
+            name: "AA".into(),
+            level_id: p.levels[0].id,
+            line: vec![[5000.0, -1000.0], [5000.0, 9000.0]],
+            look: plancraft_model::WallSide::Left,
+            depth: None,
+            scale: 50,
+        };
+        let d = plancraft_geom::section::drawing(&p, &s, &[], "fr").unwrap();
+        let g = plancraft_geom::roof::level_roofs(&p, &p.levels[0]).remove(0);
+        // Bords du percement dans la coupe, qui part de `y = -1000`, vue dans un sens ou l'autre.
+        let half = 490.0 * f64::to_radians(pitch).cos();
+        let pan = g.pans[0].clone();
+        let flip = d
+            .cuts
+            .iter()
+            .any(|c| c.object_id == id(400) && c.polygon[0][0] > 5000.0);
+        let y = |u: f64| if flip { 9000.0 - u } else { u - 1000.0 };
+        let below: Vec<f64> = d
+            .cuts
+            .iter()
+            .filter(|c| c.object_id == id(400))
+            .flat_map(|c| &c.polygon)
+            .filter(|q| q[1] < pan.top([5000.0, y(q[0])]) - 1.0)
+            .map(|q| y(q[0]) - 1500.0)
+            .collect();
+        let lo = below.iter().copied().fold(f64::INFINITY, f64::min);
+        let hi = below.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        assert!(
+            (lo + half).abs() < 1e-6 && (hi - half).abs() < 1e-6,
+            "{pitch} : {lo} {hi} {half}"
+        );
+    }
+}
+
+/// #735 : coupe dans l'épaisseur d'un pignon, au ras d'une lucarne pendante : le pignon monte
+/// jusqu'à sa pointe, et le mur prolongé s'arrête contre lui, sans recouvrement ni trait commun.
+#[test]
+fn coupe_dans_un_mur_d_angle() {
+    use plancraft_geom::elevation::LineKind;
+    let mut p = project(rect());
+    let mut r = roof(RoofShape::Gable);
+    r.pitch_deg = 45.0;
+    let mut d = dormer(DormerKind::Gable, 0, [600.0, 100.0], 1200.0, 900.0);
+    d.placement = plancraft_model::DormerPlacement::Hanging;
+    r.dormers = vec![d];
+    p.levels[0].roofs = vec![r];
+    let g = plancraft_geom::roof::level_roofs(&p, &p.levels[0]).remove(0);
+    let (gable, rise) = (g.gables.iter().map(|x| x.wall_id), g.rises[0].wall_id);
+    let gables: Vec<_> = gable.collect();
+    for x in [40.0, 100.0, 160.0] {
+        let s = plancraft_model::Section {
+            id: id(500),
+            name: "AA".into(),
+            level_id: p.levels[0].id,
+            line: vec![[x, -1000.0], [x, 9000.0]],
+            look: plancraft_model::WallSide::Left,
+            depth: None,
+            scale: 50,
+        };
+        let d = plancraft_geom::section::drawing(&p, &s, &[], "fr").unwrap();
+        let base = g.gables[0].base;
+        let above = |own: &dyn Fn(plancraft_model::ProjectId) -> bool| -> Vec<Vec<Point>> {
+            d.cuts
+                .iter()
+                .filter(|c| own(c.object_id) && c.polygon.iter().all(|q| q[1] > base - 1.0))
+                .map(|c| c.polygon.clone())
+                .collect()
+        };
+        let tips = above(&|i| gables.contains(&i));
+        let risen = above(&|i| i == rise);
+        assert!(!risen.is_empty());
+        // Pointe du pignon : la sous-face au faîtage.
+        let top = tips.iter().flatten().map(|q| q[1]).fold(0.0, f64::max);
+        let ridge = g.underside_at([x, 4000.0]).unwrap();
+        assert!((top - ridge).abs() < 1.0, "{x} : {top} {ridge}");
+        // Aucun morceau n'en recouvre un autre : son milieu n'est que dans lui.
+        let all: Vec<_> = tips.iter().chain(&risen).collect();
+        for (i, a) in all.iter().enumerate() {
+            let n = a.len() as f64;
+            let m = [0, 1].map(|k| a.iter().map(|q| q[k]).sum::<f64>() / n);
+            for (j, b) in all.iter().enumerate() {
+                let inside = (0..b.len()).all(|k| {
+                    let (p, q) = (b[k], b[(k + 1) % b.len()]);
+                    (q[0] - p[0]) * (m[1] - p[1]) - (q[1] - p[1]) * (m[0] - p[0]) > 0.0
+                });
+                assert_eq!(inside, i == j, "{x} : {i} {j}");
+            }
+        }
+        // Aucun trait à l'intérieur du volume réuni : tout trait du mur prolongé est sur son bord.
+        let us = || risen.iter().flatten().map(|q| q[0]);
+        let (u0, u1) = (
+            us().fold(f64::INFINITY, f64::min),
+            us().fold(f64::NEG_INFINITY, f64::max),
+        );
+        let crossing = d.lines.iter().filter(|l| {
+            let m = [(l.a[0] + l.b[0]) / 2.0, (l.a[1] + l.b[1]) / 2.0];
+            l.kind == LineKind::Cut
+                && l.object_id
+                    .is_some_and(|i| i == rise || gables.contains(&i))
+                && m[0] > u0 + 1.0
+                && m[0] < u1 - 1.0
+                && m[1] > base + 1.0
+                && m[1] < risen.iter().flatten().map(|q| q[1]).fold(0.0, f64::max) - 1.0
+        });
+        assert_eq!(crossing.count(), 0, "{x}");
+    }
 }

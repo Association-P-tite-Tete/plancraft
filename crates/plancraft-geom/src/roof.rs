@@ -899,6 +899,7 @@ pub fn exterior_walls(level: &Level) -> Vec<Wall> {
         .map(|w| Wall {
             openings: Vec::new(),
             niches: Vec::new(),
+            contact: Default::default(),
             ..w.clone()
         })
         .collect()
@@ -1599,7 +1600,7 @@ fn plan_area3(pts: &[P3]) -> f64 {
 }
 
 /// Polygone plan convexe moins un trou convexe trigonométrique (en plan) : morceaux convexes.
-fn subtract_convex(pts: &[P3], hole: &[Point]) -> Vec<Vec<P3>> {
+pub(crate) fn subtract_convex(pts: &[P3], hole: &[Point]) -> Vec<Vec<P3>> {
     let n = hole.len();
     let mut out = Vec::new();
     let mut rest = pts.to_vec();
@@ -3327,6 +3328,16 @@ fn window(w: &plancraft_model::RoofWindow, pan: &Pan, e: &OutlineEdge) -> Option
     let (a, h) = (w.width / 2.0, w.height / 2.0);
     let member = |full: f64| full.min(w.width / 8.0).min(w.height / 8.0);
     let (frame, sash) = (member(WINDOW_FRAME), member(WINDOW_SASH));
+    // Le percement est vertical : sous le dessus du pan, les pièces descendent à la verticale elles
+    // aussi, pour toucher ses bords sans mordre sur le toit ni laisser de vide (#732).
+    let tan = pan.slope_deg.to_radians().tan();
+    let plumb = |[s, v, n]: P3| [s, v + n.min(0.0) * tan, n];
+    // Boîte pliée au droit du dessus du pan : une boîte droite au-dessus, une oblique au-dessous.
+    let plumb_box = |[s, v, [n0, n1]]: [[f64; 2]; 3]| {
+        let halves = [[n0, n1.min(0.0)], [n0.max(0.0), n1]];
+        let halves = halves.into_iter().filter(|n| n[1] > n[0]);
+        halves.flat_map(move |n| box_faces([s, v, n]).map(|f| f.map(plumb)))
+    };
     let mut faces = Vec::new();
     let mut edges = Vec::new();
     // Quatre pièces d'un cadre de demi-dimensions `(a, h)`, de largeur `m`, entre `n0` et `n1`.
@@ -3339,7 +3350,7 @@ fn window(w: &plancraft_model::RoofWindow, pan: &Pan, e: &OutlineEdge) -> Option
         ]
     };
     for b in ring(a, h, frame, [-60.0, 20.0]) {
-        faces.extend(box_faces(b).map(|f| (WindowPart::Frame, f.map(p3).to_vec())));
+        faces.extend(plumb_box(b).map(|f| (WindowPart::Frame, f.map(p3).to_vec())));
     }
     let (ia, ih) = (a - frame, h - frame);
     let rect = |[s0, s1]: [f64; 2], [v0, v1]: [f64; 2], n: f64| {
@@ -3363,10 +3374,13 @@ fn window(w: &plancraft_model::RoofWindow, pan: &Pan, e: &OutlineEdge) -> Option
         }
     };
     let glass = [-20.0 - WINDOW_GLASS, -20.0];
-    // Vitrages et ouvrants : étendue le long de l'égout et dans la pente, déplacement.
-    let pane = |s: [f64; 2], v: [f64; 2], turned: &dyn Fn(P3) -> P3| {
-        let sides = box_faces([s, v, glass]).map(|f| (WindowPart::Glass, f.map(turned).to_vec()));
-        (sides, ring_edges(&rect(s, v, glass[1]).map(turned)))
+    // Vitrages : étendue le long de l'égout et dans la pente, dessus de la pièce qui les tient et
+    // déplacement. Le trait suit le jour laissé par cette pièce, qui cache le bord de la vitre.
+    let pane = |s: [f64; 2], v: [f64; 2], top: f64, turned: &dyn Fn(P3) -> P3| {
+        let sides = plumb_box([s, v, glass]);
+        let sides = sides.map(|f| (WindowPart::Glass, f.map(turned).to_vec()));
+        let edges = ring_edges(&rect(s, v, top).map(turned));
+        (sides.collect::<Vec<_>>(), edges)
     };
     let mut bays = 1;
     if leaves.is_empty() {
@@ -3379,13 +3393,13 @@ fn window(w: &plancraft_model::RoofWindow, pan: &Pan, e: &OutlineEdge) -> Option
         let clear = (2.0 * ia - (n - 1.0) * mullion) / n;
         for k in 0..bays {
             let s = -ia + f64::from(k) * (clear + mullion);
-            let (f, e) = pane([s, s + clear], [-ih, ih], &p3);
+            let (f, e) = pane([s, s + clear], [-ih, ih], 20.0, &p3);
             faces.extend(f);
             edges.extend(e);
         }
         for k in 1..bays {
             let s = -ia + f64::from(k) * (clear + mullion);
-            let post = box_faces([[s - mullion, s], [-ih, ih], [-60.0, 20.0]]);
+            let post = plumb_box([[s - mullion, s], [-ih, ih], [-60.0, 20.0]]);
             faces.extend(post.map(|f| (WindowPart::Frame, f.map(p3).to_vec())));
         }
     } else {
@@ -3397,10 +3411,15 @@ fn window(w: &plancraft_model::RoofWindow, pan: &Pan, e: &OutlineEdge) -> Option
             };
             let (mid, half) = ((v0 + v1) / 2.0, (v1 - v0) / 2.0);
             for [x, y, z] in ring(ia, half, sash, [-50.0, 15.0]) {
-                let b = box_faces([x, y.map(|v| v + mid), z]);
+                let b = plumb_box([x, y.map(|v| v + mid), z]);
                 faces.extend(b.map(|f| (WindowPart::Sash, f.map(turned).to_vec())));
             }
-            let (f, e) = pane([sash - ia, ia - sash], [v0 + sash, v1 - sash], &turned);
+            let (f, e) = pane(
+                [sash - ia, ia - sash],
+                [v0 + sash, v1 - sash],
+                15.0,
+                &turned,
+            );
             faces.extend(f);
             edges.extend(e);
             if so.abs() > 1e-9 {

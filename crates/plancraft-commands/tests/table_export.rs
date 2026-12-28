@@ -233,6 +233,7 @@ fn req05_formules_redonnent_les_totaux() {
                 margin_pct: Some(15.0),
                 overrides: Vec::new(),
                 group_by: Vec::new(),
+                locale: None,
             },
             &t.ws,
         )

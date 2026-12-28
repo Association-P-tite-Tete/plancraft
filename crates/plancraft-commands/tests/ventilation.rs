@@ -602,10 +602,93 @@ fn rien_de_controle_en_silence() {
     assert!(warned(&out, "ventilation_room_open").is_empty());
 }
 
-/// Deux salles d'eau en T3 : la salle de bains prend 30, l'autre 15, quel que soit leur ordre ; entre
-/// deux salles d'eau, celle qui extrait le plus prend 30.
+/// Logement d'une rangée de pièces de 3 × 3 m, dans l'ordre donné ; rend leurs identifiants.
+fn row(t: &mut T, usages: &[&str]) -> Vec<String> {
+    let out = t.reg.execute(
+        "project.new",
+        json!({"name": "Rangée", "country": "FR"}),
+        &mut t.ws,
+    );
+    t.doc = out.unwrap().output["doc"].as_str().unwrap().to_owned();
+    let l0 = t.ws.docs[&t.doc].project.levels[0].id;
+    let w = 3000 * usages.len() as i64;
+    t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[-100, -100], [w + 100, -100], [w + 100, 3100], [-100, 3100]], "closed": true, "thickness": 200}),
+    );
+    for i in 1..usages.len() as i64 {
+        t.run(
+            "wall.create",
+            json!({"level_id": l0, "points": [[3000 * i, -100], [3000 * i, 3100]], "thickness": 100}),
+        );
+    }
+    let rooms = t.run("room.list", json!({}))["rooms"].clone();
+    let rooms = rooms.as_array().unwrap();
+    assert_eq!(rooms.len(), usages.len());
+    let mut ids = Vec::new();
+    for (i, u) in usages.iter().enumerate() {
+        let c = [3000.0 * i as f64 + 1500.0, 1500.0];
+        let room = rooms.iter().find(|r| inside(&r["polygon"], c)).unwrap();
+        let id = room["room_id"].as_str().unwrap().to_owned();
+        t.run("room.update", json!({"room_id": id, "usage": u}));
+        ids.push(id);
+    }
+    ids
+}
+
+fn place(t: &mut T, i: usize, kind: &str) {
+    let l0 = t.ws.docs[&t.doc].project.levels[0].id;
+    let point = [3000.0 * i as f64 + 1500.0, 1500.0];
+    t.run(
+        "plumb.fixture.place",
+        json!({"level_id": l0, "kind": kind, "point": point}),
+    );
+}
+
+/// Débit exigé de chaque pièce, en m³/h.
+fn required(t: &mut T, ids: &[String]) -> Vec<Option<f64>> {
+    let out = t.run("ventilation.check", json!({}));
+    let rooms = out["rooms"].as_array().unwrap();
+    ids.iter()
+        .map(|id| {
+            let room = rooms.iter().find(|r| r["room_id"] == json!(id));
+            room.and_then(|r| r["required_m3h"].as_f64())
+        })
+        .collect()
+}
+
+/// Les 25 cases du tableau de l'article 3 (arrêté du 24 mars 1982), recopiées ici sans lire la
+/// règle ; six pièces principales suivent la ligne « 5 et plus ».
 #[test]
-fn deux_salles_d_eau_sans_effet_d_ordre() {
+fn article_3_toutes_les_cases() {
+    // Cuisine, bains ou douches, autre salle d'eau, WC unique, WC multiples.
+    let table = [
+        [75.0, 15.0, 15.0, 15.0, 15.0],
+        [90.0, 15.0, 15.0, 15.0, 15.0],
+        [105.0, 30.0, 15.0, 15.0, 15.0],
+        [120.0, 30.0, 15.0, 30.0, 15.0],
+        [135.0, 30.0, 15.0, 30.0, 15.0],
+        [135.0, 30.0, 15.0, 30.0, 15.0],
+    ];
+    let mut t = T::new();
+    for (i, line) in table.iter().enumerate() {
+        let mut usages = vec!["kitchen", "bathroom", "shower_room", "wc", "storage"];
+        usages.extend(["bedroom"].repeat(i + 1));
+        let ids = row(&mut t, &usages);
+        place(&mut t, 2, "washbasin");
+        let wet = |t: &mut T| required(t, &ids[..5]);
+        let [kitchen, bath, other, single, multiple] = line.map(Some);
+        assert_eq!(wet(&mut t), [kitchen, bath, other, single, None], "{i}");
+        t.run("room.update", json!({"room_id": ids[4], "usage": "wc"}));
+        let both = [kitchen, bath, other, multiple, multiple];
+        assert_eq!(wet(&mut t), both, "{i}");
+    }
+}
+
+/// Deux salles de bains ou de douche en T3 : 30 m³/h dans chacune, quel que soit l'ordre et le nom ;
+/// à 15 dans l'une, l'écart est dit.
+#[test]
+fn chaque_salle_de_bains_ou_de_douche() {
     for (first, second) in [("bed1", "bath"), ("bath", "bed1")] {
         let mut t = T::new();
         // Troisième pièce principale à la place du WC.
@@ -618,16 +701,113 @@ fn deux_salles_d_eau_sans_effet_d_ordre() {
         );
         t.remove("inlet_bed1");
         t.vent([4500.0, 1500.0], 15.0);
-        t.rate("vent_bath", 15.0);
-        t.usage(first, json!("bathroom"));
-        t.usage(second, json!("shower_room"));
-        // Les deux à 15 : seule la salle de bains est en écart.
-        let gap = |r: &str| vec![(r.to_owned(), "extract_rate".to_owned(), 30.0)];
-        assert_eq!(t.gaps(), gap(first));
-        t.usage(first, json!("shower_room"));
-        t.rate("vent_bath", 30.0);
+        for usage in ["bathroom", "shower_room"] {
+            t.usage(first, json!(usage));
+            t.usage(second, json!("shower_room"));
+            let gap = vec![("bed1".to_owned(), "extract_rate".to_owned(), 30.0)];
+            assert_eq!(t.gaps(), gap);
+        }
+        t.vent([4500.0, 1500.0], 15.0);
         assert_eq!(t.gaps(), vec![]);
     }
+}
+
+/// Une salle d'eau avec un lavabo, sans baignoire ni douche, passe à la colonne « autre salle
+/// d'eau », et le rapport le dit ; la douche posée, elle revient à 30. Un autre appareil posé en
+/// premier ne baisse rien.
+#[test]
+fn salle_d_eau_sans_douche() {
+    let mut t = T::new();
+    let ids = row(
+        &mut t,
+        &["shower_room", "living", "bedroom", "bedroom", "kitchen"],
+    );
+    let bath = |t: &mut T| required(t, &ids[..1])[0];
+    let told = |t: &mut T| {
+        warned(
+            &t.run("ventilation.check", json!({})),
+            "ventilation_no_shower",
+        )
+        .len()
+    };
+    assert_eq!((bath(&mut t), told(&mut t)), (Some(30.0), 0));
+    for kind in ["washing_machine", "water_heater", "wc"] {
+        place(&mut t, 0, kind);
+        assert_eq!((bath(&mut t), told(&mut t)), (Some(30.0), 0), "{kind}");
+    }
+    place(&mut t, 0, "washbasin");
+    assert_eq!((bath(&mut t), told(&mut t)), (Some(15.0), 1));
+    place(&mut t, 0, "shower");
+    assert_eq!((bath(&mut t), told(&mut t)), (Some(30.0), 0));
+    // En T2, les deux colonnes ont le même débit : rien à dire.
+    t.run(
+        "room.update",
+        json!({"room_id": ids[3], "usage": "storage"}),
+    );
+    assert_eq!((bath(&mut t), told(&mut t)), (Some(15.0), 0));
+}
+
+/// Quatre pièces, un WC posé ou suspendu dans la salle de bains et un WC séparé : bains 30, WC
+/// séparé 15 ; sans cuvette dans les bains, WC séparé 30.
+#[test]
+fn cuvette_posee_ou_suspendue_dans_la_salle_de_bains() {
+    for kind in ["wc", "wall_hung_wc"] {
+        let mut t = T::new();
+        let mut usages = vec!["bathroom", "wc", "kitchen", "living"];
+        usages.extend(["bedroom"; 3]);
+        let ids = row(&mut t, &usages);
+        assert_eq!(required(&mut t, &ids[..2]), [Some(30.0), Some(30.0)]);
+        place(&mut t, 0, kind);
+        assert_eq!(
+            required(&mut t, &ids[..2]),
+            [Some(30.0), Some(15.0)],
+            "{kind}"
+        );
+    }
+}
+
+/// La cuvette compte aussi dans une buanderie ou une pièce sans usage.
+#[test]
+fn cuvette_dans_une_autre_piece() {
+    let mut t = T::new();
+    let ids = row(
+        &mut t,
+        &[
+            "laundry", "wc", "kitchen", "living", "bedroom", "bedroom", "bedroom",
+        ],
+    );
+    assert_eq!(required(&mut t, &ids[1..2]), [Some(30.0)]);
+    place(&mut t, 0, "wc");
+    assert_eq!(required(&mut t, &ids[1..2]), [Some(15.0)]);
+    t.run(
+        "room.update",
+        json!({"room_id": ids[0], "usage": Value::Null}),
+    );
+    assert_eq!(required(&mut t, &ids[1..2]), [Some(15.0)]);
+}
+
+/// Deux lots, chacun avec une salle d'eau sans douche : un avertissement par lot, qui le nomme.
+#[test]
+fn salle_d_eau_sans_douche_par_lot() {
+    let mut t = T::new();
+    let home = ["shower_room", "living", "bedroom", "bedroom"];
+    let ids = row(&mut t, &[home, home].concat());
+    for (n, rooms) in [("1", &ids[..4]), ("2", &ids[4..])] {
+        let lot = t.run("lot.create", json!({"number": n, "kind": "dwelling"}))["lot_id"].clone();
+        t.run(
+            "lot.assign_rooms",
+            json!({"lot_id": lot, "room_ids": rooms}),
+        );
+    }
+    place(&mut t, 0, "washbasin");
+    place(&mut t, 4, "washbasin");
+    let r = t.run("ventilation.check", json!({}));
+    let told = warned(&r, "ventilation_no_shower");
+    let lots: Vec<_> = told.iter().map(|w| w["params"]["lot"].clone()).collect();
+    assert_eq!(lots, [json!("1"), json!("2")]);
+    assert!(told
+        .iter()
+        .all(|w| w["message_key"] == "warning-ventilation-no-shower-lot"));
 }
 
 /// Deux lots de logement : chacun a ses pièces principales et ses débits ; une porte d'un lot à
@@ -716,6 +896,9 @@ fn sortie_commune_d_un_studio() {
     }
     t.remove("vent_bath");
     assert_eq!(t.gaps(), vec![]);
+    // Les 15 m³/h comptent une fois, au WC.
+    let ids = ["bath", "wc"].map(|r| t.rooms[r].clone());
+    assert_eq!(required(&mut t, &ids), [None, Some(15.0)]);
     let missing = vec![("bath".to_owned(), "extract_missing".to_owned(), 1.0)];
     t.usage("bed1", json!("bedroom"));
     assert_eq!(t.gaps(), missing);

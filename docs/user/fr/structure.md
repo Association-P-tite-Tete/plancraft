@@ -21,6 +21,9 @@ fermées ; l'outil sert pour une terrasse ou un balcon.
 
 Une trémie est un trou dans le plancher, pour un escalier par exemple (`slab_opening.create`).
 
+Pour un faux plafond isolé, saisissez l'épaisseur de l'isolant dans **{{t:inspector-field-insulation}}**,
+sous la vue. Il compte dans le contrôle thermique ([chauffage](chauffage.md)), les métrés et la coupe.
+
 ## Escalier
 
 Un escalier relie deux niveaux : ajoutez d'abord l'étage du dessus ([niveaux](niveaux.md)).

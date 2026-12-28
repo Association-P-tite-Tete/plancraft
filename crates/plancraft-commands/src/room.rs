@@ -19,6 +19,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
+use crate::confined::{rerun, Reach};
 use crate::file::Nothing;
 use crate::history::retarget;
 use crate::project::Workspace;
@@ -311,6 +312,7 @@ fn boundaries(walls: &[Wall]) -> Vec<Wall> {
         .map(|w| Wall {
             openings: Vec::new(),
             niches: Vec::new(),
+            contact: Default::default(),
             ..w.clone()
         })
         .collect()
@@ -487,7 +489,12 @@ impl CommandInfo for CommandSequence {
     type Output = SequenceOutput;
     const NAME: &'static str = "command.sequence";
     const SUMMARY_KEY: &'static str = "command-sequence-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "command_not_found"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "command_not_found",
+        "outside_project",
+        "step_not_allowed",
+    ];
 }
 
 fn sequence(
@@ -503,7 +510,13 @@ fn sequence(
     })?;
     ws.doc(&doc)?;
     for s in &steps {
-        reg.execute_unrecorded(&s.command, retarget(&s.input, &doc), ws)?;
+        rerun(
+            reg,
+            &s.command,
+            retarget(&s.input, &doc),
+            ws,
+            Reach::Session,
+        )?;
     }
     Ok(json!({ "steps": steps.len() }))
 }

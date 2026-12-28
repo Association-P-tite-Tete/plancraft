@@ -41,11 +41,22 @@ Le message « Ce navigateur n'offre ni WebGPU ni WebGL2 » veut dire que l'accé
 coupée ou que le navigateur est trop ancien. Mettez-le à jour, puis activez l'accélération graphique
 dans ses réglages.
 
+## Annuler ou rétablir est refusé après réouverture
+
+Après réouverture, annuler et rétablir ne touchent qu'au projet. Un import qui relirait un fichier
+de votre ordinateur, comme un IFC, ne se rétablit donc pas : refaites l'import.
+
 ## L'application s'est fermée sans prévenir
+
+Dans l'application de bureau, PlanCraft garde de côté vos modifications non enregistrées toutes les
+deux minutes, sans toucher à votre fichier. Le délai se règle dans les préférences. Si cette copie
+ne peut pas s'écrire, la barre du bas le dit : enregistrez le projet.
 
 Au démarrage suivant, la fenêtre **{{t:recovery-title}}** propose les modifications gardées :
 **{{t:recovery-restore}}** les reprend, **{{t:recovery-compare}}** montre l'écart avec le fichier,
-**{{t:recovery-discard}}** les range dans les archives.
+**{{t:recovery-discard}}** les range dans les archives, après une confirmation. Si vous fermez la
+fenêtre sans choisir, elles sont proposées de nouveau la fois suivante. Si plusieurs projets sont
+proposés, ils se reprennent un par un : les autres reviennent au démarrage suivant.
 
 ## Mon plan imprimé n'est pas à l'échelle
 

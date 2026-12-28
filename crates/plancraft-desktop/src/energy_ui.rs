@@ -2,13 +2,15 @@
 //! sol ou au plafond, champs d'un équipement et sections thermiques de l'inspecteur.
 //!
 //! Rien ici ne modifie le projet : les champs viennent des schémas de `hvac.update`,
-//! `material.set_thermal`, `opening.set_thermal`, `opening.set_air_transfer` et
-//! `room.set_heated` ; chaque saisie appelle la commande de sa section.
+//! `wall.update` (`contact`), `dropceiling.update` (`insulation`), `material.set_thermal`, `opening.set_thermal`,
+//! `opening.set_air_transfer` et `room.set_heated` ; chaque saisie appelle la commande de sa section.
 
 use plancraft_commands::description::material_name;
 use plancraft_commands::mode::{self, Mode};
-use plancraft_commands::{hvac, thermal, ventilation};
-use plancraft_model::{HvacKind, Project, ProjectId};
+use plancraft_commands::notes::language;
+use plancraft_commands::view::format_length;
+use plancraft_commands::{hvac, thermal, thermal_floor, ventilation};
+use plancraft_model::{HvacKind, Project, ProjectId, WallContact};
 use serde_json::{json, Map, Value};
 
 use crate::inspector::{self, Field, Section};
@@ -80,6 +82,27 @@ struct Setting {
     input: Value,
     values: Value,
     only: &'static [&'static str],
+    /// Phrase sous le titre.
+    note: Option<&'static str>,
+}
+
+/// Ce qui touche un mur du côté sans pièce (#696), et ce que ce choix change au contrôle.
+fn contact(w: &plancraft_model::Wall) -> Setting {
+    Setting {
+        command: "wall.update",
+        title: "energy-section-contact",
+        suffix: None,
+        name: None,
+        input: json!({ "wall_id": w.id }),
+        values: json!({ "contact": w.contact }),
+        only: &["contact"],
+        note: Some(match w.contact {
+            WallContact::OpenAir => "energy-contact-open-air",
+            WallContact::HeatedBuilding => "energy-contact-heated-building",
+            WallContact::UnheatedBuilding => "energy-contact-unheated-building",
+            WallContact::Ground => "energy-contact-ground",
+        }),
+    }
 }
 
 /// Caractéristiques d'un matériau : λ, R et son épaisseur.
@@ -92,6 +115,32 @@ fn material(p: &Project, id: String) -> Setting {
         values: json!(p.thermal.materials.get(&id)),
         suffix: Some(id),
         only: &[],
+        // λ appartient au matériau, pas à la dalle ou au mur choisi.
+        note: Some("energy-material-shared"),
+    }
+}
+
+/// Isolant posé sur un faux plafond (#696), qui se corrige ici : un faux plafond ne se choisit pas
+/// dans les vues. Sa pièce et sa hauteur le distinguent d'un autre sous le même plancher.
+fn ceiling(p: &Project, d: &plancraft_model::DropCeiling) -> Setting {
+    let room = (p.levels.iter().flat_map(|l| &l.rooms))
+        .find(|r| Some(r.id) == d.room_id)
+        .map(|r| r.name.clone());
+    let height = format_length(d.height, p.display_units.length, &language(p));
+    Setting {
+        command: "dropceiling.update",
+        title: "energy-section-ceiling",
+        suffix: Some(d.id.to_string()),
+        name: Some(
+            room.into_iter()
+                .chain([height])
+                .collect::<Vec<_>>()
+                .join(", "),
+        ),
+        input: json!({ "ceiling_id": d.id }),
+        values: json!({ "insulation": d.insulation }),
+        only: &["insulation"],
+        note: Some("energy-ceiling-note"),
     }
 }
 
@@ -105,6 +154,7 @@ fn joinery(p: &Project, id: ProjectId, only: &'static [&'static str]) -> Setting
         input: json!({ "opening_ids": [id] }),
         values: json!(p.thermal.openings.get(&id)),
         only,
+        note: None,
     }
 }
 
@@ -120,15 +170,30 @@ fn settings(p: &Project, id: ProjectId) -> Vec<Setting> {
                 input: json!({ "room_ids": [id] }),
                 values: json!({ "heated": thermal::is_heated(p, level, room) }),
                 only: &[],
+                note: None,
             });
+            let over: Vec<_> = thermal_floor::ceilings_over(level, room).collect();
+            out.extend(over.iter().map(|d| ceiling(p, d)));
+            if over.iter().any(|d| d.insulation > 0.0) {
+                out.push(material(p, thermal_floor::CEILING_WOOL.to_owned()));
+            }
         }
         if let Some(s) = level.slabs.iter().find(|s| s.id == id) {
             let list = p.floor_types.iter().find(|t| Some(t.id) == s.floortype_id);
-            let mut seen: Vec<&String> = Vec::new();
-            for l in list.iter().flat_map(|t| &t.layers) {
-                if !seen.contains(&&l.material_id) {
-                    seen.push(&l.material_id);
-                    out.push(material(p, l.material_id.clone()));
+            // L'isolant des faux plafonds posés dessous compte dans la même paroi.
+            let under = thermal_floor::ceilings_under(p, s.id);
+            out.extend(under.iter().map(|d| ceiling(p, d)));
+            let wool = (!under.is_empty()).then_some(thermal_floor::CEILING_WOOL);
+            let mut seen: Vec<&str> = Vec::new();
+            for m in list
+                .iter()
+                .flat_map(|t| &t.layers)
+                .map(|l| l.material_id.as_str())
+                .chain(wool)
+            {
+                if !seen.contains(&m) {
+                    seen.push(m);
+                    out.push(material(p, m.to_owned()));
                 }
             }
         }
@@ -138,6 +203,7 @@ fn settings(p: &Project, id: ProjectId) -> Vec<Setting> {
         }
         for w in &level.walls {
             if w.id == id {
+                out.push(contact(w));
                 out.extend(wall_materials(p, w).into_iter().map(|m| material(p, m)));
             }
             // Une ouverture libre n'a ni menuiserie ni vantail.
@@ -157,6 +223,7 @@ fn settings(p: &Project, id: ProjectId) -> Vec<Setting> {
                     input: json!({ "opening_ids": [id] }),
                     values: json!({ "undercut_mm": air.undercut_mm, "grille": air.grille }),
                     only: &[],
+                    note: None,
                 });
             }
         }
@@ -218,8 +285,7 @@ impl Desktop {
                     command: s.command.to_owned(),
                     title: s.title,
                     name: s.name,
-                    // λ appartient au matériau, pas à la dalle ou au mur choisi.
-                    note: s.suffix.is_some().then_some("energy-material-shared"),
+                    note: s.note,
                     input,
                     fields,
                 })

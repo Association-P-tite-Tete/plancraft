@@ -8,6 +8,8 @@
 //! - Un seul document par fenêtre.
 
 pub mod annotate;
+#[cfg(not(target_arch = "wasm32"))]
+mod autosave;
 pub mod commandbar;
 pub mod elec_ui;
 pub mod energy_ui;
@@ -363,6 +365,9 @@ pub struct Status {
     /// Glisser-déposer en cours (S25.9) : clé du texte de la zone de dépôt (`drop-open` ou
     /// `drop-import`), absent hors survol.
     pub dropping: Option<&'static str>,
+    /// Récupération qui n'a pas pu être écrite (S01.7/REQ-10) : texte de l'avertissement.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub autosave_warning: Option<String>,
 }
 
 /// L'application : espace de travail, document affiché, outil, journal, rendu.
@@ -452,6 +457,8 @@ pub struct Desktop {
     /// Avertissements de la dernière pose (découpe réduite ou trop près du bord) et son outil,
     /// montrés dans la barre jusqu'à la pose suivante.
     pose_note: Option<(String, String)>,
+    /// Projet ouvert sans son fichier d'origine : document et phrase de la barre d'état.
+    path_note: Option<(String, String)>,
     /// Demande à l'assistant intégré (S14.13), partagée avec le fil qui l'attend.
     ask: Arc<Mutex<proposal::Ask>>,
     /// Objets 3D déposés qui attendent leur licence, dans l'ordre du dépôt.
@@ -464,6 +471,13 @@ pub struct Desktop {
     export: Arc<export::ExportJob>,
     /// Tâche longue d'un panneau (S24.15).
     task: Arc<task::TaskJob>,
+    /// Minuterie de la sauvegarde automatique (S01.7), de `begin_session` à `end_session`.
+    #[cfg(not(target_arch = "wasm32"))]
+    autosave: Option<autosave::Timer>,
+    #[cfg(not(target_arch = "wasm32"))]
+    autosave_failure: autosave::Failure,
+    /// Tenu pendant un passage de la minuterie : ce qui touche aux récupérations l'attend.
+    autosave_pass: std::sync::Arc<std::sync::Mutex<()>>,
 }
 
 /// Traits dessinés par-dessus la vue (lignes brisées).
@@ -598,10 +612,16 @@ impl Desktop {
             help: Default::default(),
             export: Arc::default(),
             task: Arc::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            autosave: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            autosave_failure: Default::default(),
+            autosave_pass: Default::default(),
             lang,
             shift: false,
             stair_check: None,
             pose_note: None,
+            path_note: None,
             doc: None,
             log: Arc::default(),
             generation: Arc::default(),
@@ -860,17 +880,43 @@ impl Desktop {
     /// Ouvre un fichier `.plancraft` par `project.open` (REQ-03).
     pub fn open(&mut self, path: &str) -> Result<String, UiError> {
         let out = self.execute("project.open", json!({ "path": path }))?;
+        self.note_path(&out);
         self.show(out["doc"].as_str().unwrap_or_default())
     }
 
-    /// Démarrage de l'application (S25.10/REQ-02) : pose la marque de session ; rend `true`
-    /// si la session précédente ne s'est pas terminée normalement.
+    /// Retient l'avertissement d'un projet ouvert sans son fichier (`save_path_unknown`).
+    fn note_path(&mut self, out: &Value) {
+        let unknown = |w: &&Value| w["code"] == "save_path_unknown";
+        let mut warnings = out["warnings"].as_array().into_iter().flatten();
+        if warnings.find(unknown).is_some() {
+            let text =
+                i18n::translate(&self.lang, "warning-save-path-unknown", &Default::default());
+            self.path_note = Some((out["doc"].as_str().unwrap_or_default().to_owned(), text));
+        }
+    }
+
+    /// Phrase de [`Self::note_path`] tant que le projet affiché n'a pas de fichier.
+    fn path_warning(&self) -> Option<String> {
+        let (doc, text) = self.path_note.as_ref()?;
+        (self.doc.as_ref() == Some(doc) && self.path().is_none()).then(|| text.clone())
+    }
+
+    /// Démarrage de l'application (S25.10/REQ-02) : pose la marque de session et lance la
+    /// sauvegarde automatique (S01.7) ; rend `true` si la session précédente ne s'est pas
+    /// terminée normalement.
     pub fn begin_session(&mut self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.start_autosave();
         plancraft_commands::recovery::begin_session(&mut self.ws())
     }
 
-    /// Fermeture normale de l'application : retire la marque de session.
-    pub fn end_session(&self) {
+    /// Fermeture normale de l'application : arrête la sauvegarde automatique, écriture en cours
+    /// comprise, puis retire la marque de session.
+    pub fn end_session(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.autosave = None;
+        }
         plancraft_commands::recovery::end_session(&self.ws());
     }
 
@@ -890,13 +936,33 @@ impl Desktop {
     /// Restaurer (REQ-04) : la récupération devient le projet affiché, modifié, lié à son
     /// fichier d'origine.
     pub fn restore_recovery(&mut self, project_id: &str) -> Result<String, UiError> {
+        let _ = self.settle_sun();
+        let pass = self.autosave_pass.clone();
+        let _pass = pass.lock().unwrap_or_else(|e| e.into_inner());
         let out = self.execute("recovery.open", json!({ "project_id": project_id }))?;
-        self.show(out["doc"].as_str().unwrap_or_default())
+        let doc = out["doc"].as_str().unwrap_or_default().to_owned();
+        self.note_path(&out);
+        // Projet déjà affiché : son travail non enregistré est gardé.
+        if let Some(old) = &self.doc {
+            let mut ws = self.ws();
+            if let Err(w) = plancraft_commands::autosave::set_aside(&mut ws, old) {
+                ws.docs.remove(&doc);
+                return Err(UiError {
+                    message: i18n::translate(&self.lang, &w.message_key, &w.params),
+                    code: w.code,
+                    path: None,
+                });
+            }
+        }
+        self.doc = None;
+        self.show(&doc)
     }
 
     /// Comparer à l'enregistré (REQ-03) : écart entre la récupération et son fichier
     /// (`model.compare`), sans rien ouvrir ni retirer. `None` sans fichier d'origine.
     pub fn compare_recovery(&mut self, project_id: &str) -> Result<Option<Value>, UiError> {
+        let pass = self.autosave_pass.clone();
+        let _pass = pass.lock().unwrap_or_else(|e| e.into_inner());
         let out = self.execute("recovery.open", json!({ "project_id": project_id }))?;
         let doc = out["doc"].as_str().unwrap_or_default().to_owned();
         let path = self.ws().doc(&doc).ok().and_then(|d| d.path.clone());
@@ -956,6 +1022,7 @@ impl Desktop {
             input["doc"] = doc.clone().into();
         }
         let out = self.execute("file.open_any", input)?;
+        self.note_path(&out["result"]);
         let doc = out["doc"].as_str().unwrap_or_default().to_owned();
         if self.doc.as_deref() != Some(doc.as_str()) {
             self.show(&doc)?;
@@ -1353,10 +1420,15 @@ impl Desktop {
         self.reveal_tool(name)
     }
 
-    fn pick_tool(&mut self, name: &str) -> Result<(), UiError> {
+    /// Efface ce que l'outil quitté montrait sous le pointeur : ouverture, toit, démolition.
+    fn forget_previews(&mut self) {
         self.opening_preview = None;
         self.forget_roof_preview();
         self.demolition = None;
+    }
+
+    fn pick_tool(&mut self, name: &str) -> Result<(), UiError> {
+        self.forget_previews();
         let key = if name.starts_with("place:") {
             "place"
         } else {
@@ -1736,11 +1808,13 @@ impl Desktop {
         };
         let target = {
             let ws = self.ws();
-            ws.doc(&doc)
-                .ok()
-                .and_then(|d| openings::Target::of(&d.project, wall, world))
+            ws.doc(&doc).ok().and_then(|d| {
+                let t = openings::Target::of(&d.project, wall, world)?;
+                let along = (t.t / t.length()).clamp(0.0, 1.0);
+                Some((t, openings::room_side(&d.project, wall, along)))
+            })
         };
-        let Some(target) = target else {
+        let Some((target, inside)) = target else {
             self.opening_preview = None;
             return;
         };
@@ -1752,6 +1826,10 @@ impl Desktop {
             .flatten();
         let mut params = t.params.clone();
         params.extend(target.fills(command, &t.params, typed));
+        // Sans choix de l'utilisateur, l'ouvrant va du côté de la pièce.
+        if let (true, Some(side)) = (openings::has_leaf(command), inside) {
+            params.entry("opens_to").or_insert_with(|| json!(side));
+        }
         let call = ApplyTool {
             id: t.id,
             command,
@@ -1831,8 +1909,19 @@ impl Desktop {
             r?;
             return Ok(true);
         }
+        let shown = self
+            .opening_preview
+            .as_ref()
+            .and_then(|p| p.input.get("opens_to").cloned());
         let used = match &mut self.tool {
             Tool::Gesture(t) => match key {
+                "f" | "F" if openings::has_leaf(command) => {
+                    // F retourne le sens affiché, même proposé d'après la pièce.
+                    if let Some(side) = shown {
+                        t.params.entry("opens_to").or_insert(side);
+                    }
+                    openings::key(command, &mut t.params, key)
+                }
                 "Backspace" if typed => {
                     t.handle(gesture::Input::Backspace);
                     true
@@ -2449,6 +2538,7 @@ impl Desktop {
 
     /// Revient à l'outil de sélection, partagé comme outil actif.
     fn select_tool(&mut self) {
+        self.forget_previews();
         self.tool = Tool::Select;
         self.share_tool(Some(active_tool::SELECT));
     }
@@ -4662,6 +4752,10 @@ impl Desktop {
         // Calculés avant la construction : le verrou pris pour le thème vit jusqu'à la fin de
         // l'expression.
         let phases = self.phases();
+        #[cfg(not(target_arch = "wasm32"))]
+        let autosave_warning = self.autosave_warning().or_else(|| self.path_warning());
+        #[cfg(target_arch = "wasm32")]
+        let autosave_warning = self.path_warning();
         let tool_state = match self.tool {
             Tool::Select => None,
             Tool::Wall(_)
@@ -4716,6 +4810,7 @@ impl Desktop {
             phases,
             tool_state,
             dropping: self.dropping,
+            autosave_warning,
         }
     }
 

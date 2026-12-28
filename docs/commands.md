@@ -31,7 +31,10 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
   pour les scripts). Annuler, rétablir et rejouer ne redemandent jamais.
 - Historique : chaque commande `write` réussie est enregistrée dans l'historique du document
   visé par son champ `doc`, avec son origine (`ui`, `cli`, `mcp`). Une commande qui génère des
-  identifiants les ajoute à l'entrée enregistrée pour que le rejeu les réutilise.
+  identifiants les ajoute à l'entrée enregistrée pour que le rejeu les réutilise. Annuler, rétablir,
+  rejouer et `command.sequence` ne lancent que des commandes `write` (`step_not_allowed`) et ne
+  touchent qu'au projet (`outside_project`). L'essai d'une proposition peut lire un fichier de
+  l'hôte et la bibliothèque de l'utilisateur, sans rien y écrire.
 - Exemples : exécutés en CI sur un espace de travail neuf, avec une horloge et un aléa fixes ;
   une entrée qui vise `doc-1` trouve ouvert un projet neuf « Maison » (`maison.plancraft` dans
   l'appel CLI), avec l'image, le mur, l'équipement, la toiture ou la fenêtre de toit que
@@ -85,7 +88,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Échanges (`io.*`) | [`io.dwg.convert`](#iodwgconvert), [`io.formats.list`](#ioformatslist) |
 | Issue (`issue.*`) | [`issue.create`](#issuecreate), [`issue.list`](#issuelist), [`issue.open`](#issueopen), [`issue.restore`](#issuerestore) |
 | Raccourcis clavier (`keymap.*`) | [`keymap.cheatsheet`](#keymapcheatsheet), [`keymap.get`](#keymapget), [`keymap.reset`](#keymapreset), [`keymap.set`](#keymapset) |
-| Cuisine (`kitchen.*`) | [`kitchen.appliance.delete`](#kitchenappliancedelete), [`kitchen.appliance.place`](#kitchenapplianceplace), [`kitchen.appliance.restore`](#kitchenappliancerestore), [`kitchen.backsplash.create`](#kitchenbacksplashcreate), [`kitchen.backsplash.delete`](#kitchenbacksplashdelete), [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.check`](#kitchencheck), [`kitchen.cutout.add`](#kitchencutoutadd), [`kitchen.cutout.delete`](#kitchencutoutdelete), [`kitchen.elevations`](#kitchenelevations), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate), [`kitchen.services.sync`](#kitchenservicessync), [`kitchen.worktop.create`](#kitchenworktopcreate), [`kitchen.worktop.delete`](#kitchenworktopdelete), [`kitchen.worktop.restore`](#kitchenworktoprestore), [`kitchen.worktop.update`](#kitchenworktopupdate) |
+| Cuisine (`kitchen.*`) | [`kitchen.appliance.delete`](#kitchenappliancedelete), [`kitchen.appliance.place`](#kitchenapplianceplace), [`kitchen.appliance.restore`](#kitchenappliancerestore), [`kitchen.appliance.update`](#kitchenapplianceupdate), [`kitchen.backsplash.create`](#kitchenbacksplashcreate), [`kitchen.backsplash.delete`](#kitchenbacksplashdelete), [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.check`](#kitchencheck), [`kitchen.cutout.add`](#kitchencutoutadd), [`kitchen.cutout.delete`](#kitchencutoutdelete), [`kitchen.elevations`](#kitchenelevations), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate), [`kitchen.services.sync`](#kitchenservicessync), [`kitchen.worktop.create`](#kitchenworktopcreate), [`kitchen.worktop.delete`](#kitchenworktopdelete), [`kitchen.worktop.restore`](#kitchenworktoprestore), [`kitchen.worktop.update`](#kitchenworktopupdate) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
 | Legend (`legend.*`) | [`legend.create`](#legendcreate) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
@@ -469,7 +472,7 @@ Schéma : [`commands/archive.list.schema.json`](commands/archive.list.schema.jso
 
 **session** : Ouvre une archive datée ou la sauvegarde de récupération comme nouveau document.
 
-- En bref : entrée `{doc, archive_id}` (`recovery` pour la récupération) ; sortie `{doc, warnings}` : nouveau document ; une archive datée s'ouvre sans fichier, la récupération reprend le fichier du projet
+- En bref : entrée `{doc, archive_id}` (`recovery` pour la récupération) ; sortie `{doc, warnings}` : nouveau document ; une archive datée s'ouvre sans fichier, la récupération reprend le fichier du projet ; `io_error` si le stockage refuse la lecture
 - Story : S01.7
 
 Entrée :
@@ -486,7 +489,7 @@ Sortie :
 | `doc` | texte | oui | Nouveau document ouvert depuis l'archive. |
 | `warnings` | tableau de Warning | oui |  |
 
-Erreurs : `archive_not_found`, `command_not_found`, `doc_not_found`, `file_corrupted`, `invalid_input`, `invalid_project`, `schema_too_new`.
+Erreurs : `archive_not_found`, `command_not_found`, `doc_not_found`, `file_corrupted`, `invalid_input`, `invalid_project`, `io_error`, `schema_too_new`.
 
 Schéma : [`commands/archive.restore.schema.json`](commands/archive.restore.schema.json)
 
@@ -706,6 +709,10 @@ Schéma : [`commands/assistant.configure.schema.json`](commands/assistant.config
 Rangées dans le stockage de l'application fourni par l'hôte (`Env::data_*` ; dossier de données
 de l'application sur le bureau, `PLANCRAFT_DATA_DIR` pour le changer), par projet :
 `projects/<project_id>/recovery.plancraft` et `projects/<project_id>/archives/<ms>.plancraft`.
+Une récupération mise de côté sans être reprise devient `archives/<ms>-kept.plancraft` : elle ne
+compte pas dans la limite et n'est jamais effacée. PlanCraft efface ou remplace ces fichiers lui-même :
+ouvert à la main, un tel fichier donne un projet sans chemin (`save_path_unknown`), et `project.save`
+refuse d'y écrire (`path_reserved`).
 Le fichier du projet n'est jamais écrit par la sauvegarde automatique.
 
 | Commande | Nature | Résumé |
@@ -717,7 +724,7 @@ Le fichier du projet n'est jamais écrit par la sauvegarde automatique.
 
 **session** : Règle la sauvegarde automatique : activation, intervalle, nombre d'archives gardées.
 
-- En bref : entrée `{enabled?, interval_s?, keep_archives?}` (1 à 86 400 s ; 0 à 1 000 archives) ; sortie `{enabled, interval_s, keep_archives}` (défaut : activée, 120 s, 10)
+- En bref : entrée `{enabled?, interval_s?, keep_archives?}` (1 à 86 400 s ; 0 à 1 000 archives, sans compter les récupérations mises de côté) ; sortie `{enabled, interval_s, keep_archives}` (défaut : activée, 120 s, 10)
 - Story : S01.7
 
 Entrée :
@@ -726,7 +733,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `enabled` | booléen ou `null` | non |  |
 | `interval_s` | entier ou `null` (min 1, max 86400) | non | Intervalle en secondes (1 à 86 400). |
-| `keep_archives` | entier ou `null` (min 0, max 1000) | non | Archives gardées par projet (0 à 1 000). |
+| `keep_archives` | entier ou `null` (min 0, max 1000) | non | Archives gardées par projet (0 à 1 000), sans compter les récupérations mises de côté. |
 
 Sortie :
 
@@ -744,7 +751,7 @@ Schéma : [`commands/autosave.configure.schema.json`](commands/autosave.configur
 
 **session** : Écrit la sauvegarde de récupération des projets modifiés dont l'intervalle est écoulé.
 
-- En bref : entrée `{}` ; appelée par la minuterie de l'application ; sortie `{written: [doc], warnings}` : récupération écrite pour chaque document modifié depuis au moins l'intervalle ; `autosave_failed` en avertissement, le travail continue
+- En bref : entrée `{}` ; appelée par la minuterie du serveur MCP ; l'application de bureau a la sienne, qui fait le même travail sans arrêter le dessin ; un groupe d'opérations ouvert est attendu, un intervalle de plus au maximum ; sortie `{written: [doc], warnings}` : récupération écrite pour chaque document modifié depuis au moins l'intervalle ; `autosave_failed` en avertissement, le travail continue
 - Story : S01.7
 
 Entrée :
@@ -1595,7 +1602,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `steps` | entier (min 0) | oui | Nombre d'étapes exécutées. |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `outside_project`, `step_not_allowed`.
 
 Schéma : [`commands/command.sequence.schema.json`](commands/command.sequence.schema.json)
 
@@ -2844,7 +2851,7 @@ interrompu ; coupe et 3D : volume de son épaisseur ; métrés : catégorie `dro
 
 **write** : Pose un faux plafond sur une pièce ou un contour, à la hauteur donnée sous le plafond porteur.
 
-- En bref : entrée `{doc, room_id?, level_id?, points?, height, thickness?, type_id?, ceiling_id?}` (`room_id`, ou `level_id` et `points`) ; sortie `{ceiling_id}` ; inverse : `dropceiling.delete`
+- En bref : entrée `{doc, room_id?, level_id?, points?, height, thickness?, type_id?, insulation?, ceiling_id?}` (`room_id`, ou `level_id` et `points`) ; `insulation` : laine minérale posée dessus, 0 à 1000 mm (#696), qui doit tenir sous le plafond porteur ; sortie `{ceiling_id}` ; inverse : `dropceiling.delete`
 - Erreurs : `doc_not_found`, `room_not_found`, `level_not_found`, `above_structural_ceiling`, `invalid_input` (cotes ≤ 0, contour de moins de 3 points ou d'aire nulle, matériau inconnu, `room_id` et `points` ensemble ou aucun)
 - Story : S04.6
 
@@ -2855,6 +2862,7 @@ Entrée :
 | `ceiling_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
 | `doc` | texte | oui | Document visé. |
 | `height` | nombre | oui | Hauteur de la sous-face en mm depuis le plancher fini. |
+| `insulation` | nombre ou `null` (min 0.0, max 1000.0) | non | Épaisseur en mm d'isolant (laine minérale) posé sur le faux plafond, au plus 1000 ; 0 : aucun. Il compte dans le rapport et le contrôle thermiques. |
 | `level_id` | texte ou `null` | non | Niveau d'un contour libre. |
 | `points` | tableau de tableau de nombre ou `null` | non | Contour libre `[[x, y], …]` en mm (au moins trois points). |
 | `room_id` | texte ou `null` | non | Pièce couverte ; sinon `level_id` et `points`. |
@@ -2897,7 +2905,7 @@ Schéma : [`commands/dropceiling.delete.schema.json`](commands/dropceiling.delet
 
 **read** : Liste les faux plafonds avec leur contour, leur surface et le plafond porteur au-dessus.
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{ceilings: [{ceiling_id, level_id, room_id?, polygon, height, thickness, type_id, area_m2, structural_height}]}` ; `structural_height` = plafond porteur le plus bas au-dessus du contour
+- En bref : entrée `{doc, level_id?}` ; sortie `{ceilings: [{ceiling_id, level_id, room_id?, polygon, height, thickness, type_id, insulation, area_m2, structural_height}]}` ; `structural_height` = plafond porteur le plus bas au-dessus du contour
 - Story : S04.6
 
 Entrée :
@@ -2945,7 +2953,7 @@ Schéma : [`commands/dropceiling.restore.schema.json`](commands/dropceiling.rest
 
 **write** : Modifie un faux plafond (hauteur, épaisseur, matériau, contour).
 
-- En bref : entrée `{doc, ceiling_id, height?, thickness?, type_id?, points?}` ; `points` remplace le contour et détache le faux plafond de sa pièce ; mêmes contrôles ; sortie `{ceiling_id}` ; inverse : `dropceiling.restore`
+- En bref : entrée `{doc, ceiling_id, height?, thickness?, type_id?, insulation?, points?}` ; `points` remplace le contour et détache le faux plafond de sa pièce ; mêmes contrôles ; sortie `{ceiling_id}` ; inverse : `dropceiling.restore`
 - Story : S04.6
 
 Entrée :
@@ -2955,6 +2963,7 @@ Entrée :
 | `ceiling_id` | texte | oui |  |
 | `doc` | texte | oui | Document visé. |
 | `height` | nombre ou `null` | non |  |
+| `insulation` | nombre ou `null` (min 0.0, max 1000.0) | non | Épaisseur en mm d'isolant (laine minérale) posé sur le faux plafond, au plus 1000 ; 0 : aucun. Il compte dans le rapport et le contrôle thermiques. |
 | `points` | tableau de tableau de nombre ou `null` | non | Nouveau contour libre (détache le faux plafond de sa pièce). |
 | `thickness` | nombre ou `null` | non |  |
 | `type_id` | texte ou `null` | non |  |
@@ -4440,8 +4449,8 @@ Schéma : [`commands/elevation.update.schema.json`](commands/elevation.update.sc
 
 **read** : Chiffre le métré du projet : prix unitaire, marge et total HT par ligne, totaux HT, TVA par taux et TTC par lot, par phase et pour le projet.
 
-- En bref : entrée `{doc, margin_pct?, overrides?: [{line_id?|trade?, margin_pct?, code?}], group_by?: ["lot"|"phase"|"trade"]}` ; sortie `{lines, totals: {ht_cents, vat_by_rate: [{vat_rate, base_ht_cents, vat_cents}], ttc_cents}, groups?, warnings}` ; requête
-- Une ligne par ligne de métré (`takeoff.compute`, lu sans rien changer) : `line_id`, code et libellé du prix, provenance (`project` puis `user`), quantité, unité, prix unitaire, marge, total HT (`total_ht_cents`), taux de TVA, lot de travaux, phase, lot
+- En bref : entrée `{doc, margin_pct?, overrides?: [{line_id?|trade?, margin_pct?, code?}], group_by?: ["lot"|"phase"|"trade"], locale?}` ; sortie `{lines, totals: {ht_cents, vat_by_rate: [{vat_rate, base_ht_cents, vat_cents}], ttc_cents}, groups?, warnings}` ; requête
+- Une ligne par ligne de métré (`takeoff.compute`, lu sans rien changer) : `line_id`, nom lisible (`name`, langue `locale`), code et libellé du prix (`price_label`, absent quand c'est celui que l'application avait rempli : `name` s'affiche), provenance (`project` puis `user`), quantité, unité, prix unitaire, marge, total HT (`total_ht_cents`), taux de TVA, lot de travaux, phase, lot
 - Prix d'une ligne : celui de `overrides[].code` pour la ligne, sinon le prix de la catégorie de la ligne le plus précis (matériau, sorte), d'abord parmi les prix du projet, puis dans la bibliothèque
 - Marge en pour cent : globale (`margin_pct`, 0 par défaut), remplacée par celle du lot de travaux (`overrides[].trade`) puis par celle de la ligne (`overrides[].line_id`) ; coefficient sur le déboursé : total = quantité × prix × (1 + marge)
 - Calcul en entiers : quantité au millième, centimes, marge au centième de pour cent ; chaque total de ligne arrondi au centime (moitié vers le haut) ; TVA par taux sur la somme HT du groupe, arrondie au centime ; TTC = HT + TVA
@@ -4457,6 +4466,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `group_by` | tableau de `lot`, `phase`, `trade` | non | Regroupements des totaux (`groups`) ; absents : totaux du projet seuls. |
+| `locale` | texte ou `null` | non | Langue des noms (`fr`, `en`…) ; absente : celle du projet. |
 | `margin_pct` | nombre ou `null` | non | Marge globale en pour cent ; absente : 0. |
 | `overrides` | tableau de Override | non | Marges et prix par ligne ou par lot de travaux ; la ligne l'emporte sur le lot. |
 
@@ -5598,6 +5608,7 @@ Schéma : [`commands/history.list.schema.json`](commands/history.list.schema.jso
 **session** : Rétablit la dernière opération annulée (ou tout son groupe).
 
 - En bref : entrée `{doc}` ; sortie `{redone: op_id}` ; rétablit la dernière opération annulée, ou tout son groupe ; une nouvelle commande `write` après une annulation efface ce qui restait à rétablir
+- Erreurs : `nothing_to_redo`, `outside_project`, `step_not_allowed`
 - Story : S01.3
 
 Entrée :
@@ -5612,7 +5623,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `redone` | texte | oui | Opération rétablie (la plus ancienne du groupe). |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `nothing_to_redo`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `nothing_to_redo`, `outside_project`, `step_not_allowed`.
 
 Schéma : [`commands/history.redo.schema.json`](commands/history.redo.schema.json)
 
@@ -5647,7 +5658,7 @@ Schéma : [`commands/history.replay.schema.json`](commands/history.replay.schema
 
 - En bref : entrée `{doc, to?}` ; sortie `{undone: [op_id]}` (de la plus récente à la plus ancienne) ; sans `to`, annule la dernière opération appliquée, ou tout son groupe
 - Retour ciblé (`to`) : annule toutes les opérations plus récentes que `to`, qui reste appliquée, une à une (un groupe peut être coupé) ; « Revenir ici » du panneau Journal de l'application
-- Erreurs : `nothing_to_undo` (rien d'appliqué après `to`), `op_not_found` (`to` absent de l'historique : rien n'est annulé)
+- Erreurs : `nothing_to_undo` (rien d'appliqué après `to`), `op_not_found` (`to` absent de l'historique : rien n'est annulé), `outside_project` et `step_not_allowed` (étape hors du projet)
 - Stories : S01.3, S14.11
 
 Entrée :
@@ -5663,7 +5674,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `undone` | tableau de texte | oui | Opérations annulées, de la plus récente à la plus ancienne. |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `nothing_to_undo`, `op_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `nothing_to_undo`, `op_not_found`, `outside_project`, `step_not_allowed`.
 
 Schéma : [`commands/history.undo.schema.json`](commands/history.undo.schema.json)
 
@@ -6843,6 +6854,7 @@ façades générés.
 | `kitchen.appliance.delete` | write | Supprime un appareil électroménager et sa découpe. |
 | `kitchen.appliance.place` | write | Pose un appareil électroménager dans un meuble, sur le plan de travail (avec sa découpe) ou librement. |
 | `kitchen.appliance.restore` | write | Rétablit l'électroménager d'un niveau (annulation). |
+| `kitchen.appliance.update` | write | Modifie un appareil électroménager posé : puissance électrique. |
 | `kitchen.backsplash.create` | write | Pose une crédence le long des bords du plan de travail contre les murs, jusqu'aux meubles hauts ou à la hauteur donnée. |
 | `kitchen.backsplash.delete` | write | Retire la crédence d'un plan de travail. |
 | `kitchen.cabinet.delete` | write | Supprime un meuble de cuisine. |
@@ -6888,9 +6900,10 @@ Schéma : [`commands/kitchen.appliance.delete.schema.json`](commands/kitchen.app
 
 **write** : Pose un appareil électroménager dans un meuble, sur le plan de travail (avec sa découpe) ou librement.
 
-- En bref : entrée `{doc, kind, host_cabinet_id? | worktop_id? | level_id?, point?, attach?, rotation_deg?, width?, depth?, height?, elevation?, appliance_id?, cutout_id?}` ; un seul hôte : meuble (encastrement), plan de travail (`point` = centre, sinon au-dessus du meuble sous évier ou du premier meuble où la découpe tient) ou niveau (pose libre, `point` obligatoire) ; `attach: true` avec `level_id` et `point` cherche l'hôte à cet endroit : plan de travail pour une plaque ou un évier (centré sur le meuble visé, réduit à la largeur du meuble et à la place libre), meuble qui convient et encore libre pour les autres (four : meuble bas ou colonne ; lave-vaisselle : meuble bas ; réfrigérateur : colonne ; micro-ondes : tout meuble), sinon mur proche ; sortie `{appliance_id, cutout_id?, point, rotation_deg, elevation, warnings}` ; `warnings` = avertissements de la découpe, dont `cutout_reduced` (une plaque de 600 au bout d'un plan peut passer à 536) ; inverse : `kitchen.appliance.restore`
+- En bref : entrée `{doc, kind, host_cabinet_id? | worktop_id? | level_id?, point?, attach?, rotation_deg?, width?, depth?, height?, elevation?, power_w?, appliance_id?, cutout_id?}` ; un seul hôte : meuble (encastrement), plan de travail (`point` = centre, sinon au-dessus du meuble sous évier ou du premier meuble où la découpe tient) ou niveau (pose libre, `point` obligatoire) ; `attach: true` avec `level_id` et `point` cherche l'hôte à cet endroit : plan de travail pour une plaque ou un évier (centré sur le meuble visé, réduit à la largeur du meuble et à la place libre), meuble qui convient et encore libre pour les autres (four : meuble bas ou colonne ; lave-vaisselle : meuble bas ; réfrigérateur : colonne ; micro-ondes : tout meuble), sinon mur proche ; sortie `{appliance_id, cutout_id?, point, rotation_deg, elevation, warnings}` ; `warnings` = avertissements de la découpe, dont `cutout_reduced` (une plaque de 600 au bout d'un plan peut passer à 536) ; inverse : `kitchen.appliance.restore`
 - Erreurs : `doc_not_found`, `level_not_found`, `cabinet_not_found`, `worktop_not_found`, `host_too_small` (meuble plus étroit que l'appareil, ou fileur), `worktop_required` (`attach` : pas de plan de travail sous le point), `host_unsuitable` (`attach` : le meuble visé ne reçoit pas cet appareil), `host_occupied` (`attach` : il en contient déjà un ; une colonne en empile de différents), `cutout_outside_worktop`, `cutout_overlap`, `invalid_input`
 - Interface : outil « Électroménager », type choisi dans la barre de commande, un clic pose (`attach: true`)
+- `power_w` : puissance électrique en W, reprise par la nomenclature `appliances` (S17.9) ; elle se change ensuite par `kitchen.appliance.update`
 - Story : S10.3
 
 Entrée :
@@ -6908,6 +6921,7 @@ Entrée :
 | `kind` | `oven`, `microwave` ou `hob` ou `hood` ou `fridge` ou `freezer` ou `dishwasher` ou `sink` | oui | `hob`, `oven`, `microwave`, `hood`, `fridge`, `freezer`, `dishwasher` ou `sink`. |
 | `level_id` | texte ou `null` | non | Niveau d'un appareil posé librement. |
 | `point` | tableau de nombre ou `null` | non | Centre de l'emprise en mm du niveau (pose libre, ou sur le plan de travail). |
+| `power_w` | nombre ou `null` (min 0.0, max 100000.0) | non | Puissance électrique en W, reprise par la nomenclature de l'électroménager (S17.9). |
 | `rotation_deg` | nombre ou `null` | non | Orientation en pose libre (0 : le devant regarde vers +y). |
 | `width` | nombre ou `null` | non |  |
 | `worktop_id` | texte ou `null` | non | Plan de travail qui porte l'appareil (plaque, évier) ; `point` en donne le centre, sinon au-dessus d'un meuble couvert libre (le meuble sous évier pour un évier). |
@@ -6951,6 +6965,43 @@ Aucun champ.
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
 Schéma : [`commands/kitchen.appliance.restore.schema.json`](commands/kitchen.appliance.restore.schema.json)
+
+### `kitchen.appliance.update`
+
+**write** : Modifie un appareil électroménager posé : puissance électrique.
+
+- En bref : entrée `{doc, appliance_id, power_w?}` ; change la puissance électrique d'un appareil posé, en W, reprise par la nomenclature `appliances` ; `null` l'efface, absente elle reste ; sortie `{}` ; inverse : `kitchen.appliance.restore`
+- Erreurs : `doc_not_found`, `appliance_not_found`, `invalid_input` (puissance négative)
+- Interface : inspecteur d'un appareil sélectionné, champ « Puissance (W) »
+- Story : S17.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `appliance_id` | texte | oui |  |
+| `doc` | texte | oui |  |
+| `power_w` | nombre ou `null` (min 0.0, max 100000.0) | non | Puissance électrique en W, reprise par la nomenclature de l'électroménager ; `null` l'efface. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `appliance_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command kitchen.appliance.update '{"appliance_id":"01a24f84-4c00-7000-8000-000000000010","power_w":3000}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/kitchen.appliance.update.schema.json`](commands/kitchen.appliance.update.schema.json)
 
 ### `kitchen.backsplash.create`
 
@@ -10039,7 +10090,7 @@ Schéma : [`commands/plumb.bom.schema.json`](commands/plumb.bom.schema.json)
 
 **read** : Contrôle les évacuations : pentes hors de la plage du référentiel, contre-pentes, diamètres trop petits.
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{pipe_id, level_id, segment?, kind: "slope_low"|"slope_high"|"counter_slope"|"diameter_small", severity: "warning"|"error", value, expected?, rule_id?}], warnings?}` ; contre-pente toujours en erreur ; diamètre comparé au minimum de l'appareil le plus exigeant en amont ; sans règle pour le pays, le contrôle correspondant est sauté (avertissement `rule_missing_for_country`) ; une règle de pente sans maximum ne produit pas de `slope_high` ; une règle de diamètre sans minimum par appareil (`sizing: to_verify`) ne produit pas de `diameter_small` et ajoute l'avertissement `diameter_to_verify` (aussi en sortie de `plumb.pipe.create` et `plumb.pipe.update`, qui ne proposent alors pas de diamètre)
+- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{pipe_id, level_id, segment?, kind: "slope_low"|"slope_high"|"counter_slope"|"diameter_small", severity: "warning"|"error", value, expected?, rule_id?}], warnings?}` ; contre-pente toujours en erreur ; une chute (plus raide que 45°) qui part du milieu d'un tronçon en reçoit l'eau ; si l'eau d'un appareil relié à son pied n'atteint aucune sortie sans remonter, et que son haut en a une, c'est une montée, donc une contre-pente ; tant qu'aucune sortie n'est dessinée, elle descend ; une sortie est un bout libre : une branche en pente vers le haut de la chute n'en est pas une, un tuyau bas à plat en est une, et la montée n'est alors plus signalée ; une montée suivie d'une sortie qui remonte en pente douce n'est pas signalée non plus, car rien ne la distingue d'une branche en attente (#516) ; diamètre comparé au minimum de l'appareil le plus exigeant en amont ; sans règle pour le pays, le contrôle correspondant est sauté (avertissement `rule_missing_for_country`) ; une règle de pente sans maximum ne produit pas de `slope_high` ; une règle de diamètre sans minimum par appareil (`sizing: to_verify`) ne produit pas de `diameter_small` et ajoute l'avertissement `diameter_to_verify` (aussi en sortie de `plumb.pipe.create` et `plumb.pipe.update`, qui ne proposent alors pas de diamètre)
 - Story : S09.2, S18.6
 
 Entrée :
@@ -10870,7 +10921,7 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 
 **session** : Ferme le document et libère son identifiant.
 
-- En bref : entrée `{doc}` ; sortie `{}` ; l'identifiant est ensuite refusé ; la récupération du projet est retirée
+- En bref : entrée `{doc}` ; sortie `{}` ; l'identifiant est ensuite refusé ; la récupération écrite ou reprise par ce document est retirée, pas celle d'une session précédente ni d'un autre document
 - Story : S01.2
 
 Entrée :
@@ -11120,7 +11171,7 @@ Schéma : [`commands/project.restore_locale.schema.json`](commands/project.resto
 
 **session** : Enregistre le document dans un fichier .plancraft (écriture sûre).
 
-- En bref : entrée `{doc, path?}` (défaut : fichier du document) ; sortie `{path, bytes, warnings}` ; écriture dans un fichier temporaire puis renommage ; la version précédente du fichier devient une archive datée (`archive_failed` en avertissement si impossible) ; la récupération du projet est retirée
+- En bref : entrée `{doc, path?}` (défaut : fichier du document) ; sortie `{path, bytes, warnings}` ; écriture dans un fichier temporaire puis renommage ; la version précédente du fichier devient une archive datée (`archive_failed` en avertissement si impossible) ; la récupération du projet est retirée, après passage en archive si elle vient d'une session précédente non reprise
 - S25.1 : l'archive reçoit `thumbnail.png`, vignette du plan (rez-de-chaussée) de 256 × 192 pixels, et le projet passe en tête des projets récents (`recent.list`) ; `project.open` fait de même avec la vignette de l'archive
 - Story : S01.2, S25.1
 
@@ -11139,7 +11190,7 @@ Sortie :
 | `path` | texte | oui | Fichier écrit. |
 | `warnings` | tableau de Warning | oui | Avertissements non bloquants : `archive_failed` si la version précédente n'a pas pu être gardée comme archive datée (S01.7). |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `path_required`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `path_required`, `path_reserved`.
 
 Schéma : [`commands/project.save.schema.json`](commands/project.save.schema.json)
 
@@ -11331,7 +11382,7 @@ Schéma : [`commands/proposal.apply.schema.json`](commands/proposal.apply.schema
 - En bref : entrée `{doc, title, steps: [{command, input}]}` ; sortie `{proposal_id, results}` (sortie de chaque étape) ; exécute les étapes sur une copie du projet, l'original et son historique ne changent pas ; hors historique
 - Étapes : commandes de nature `write` seulement ; leur champ `doc` est remplacé par la copie (il peut être omis) ; les validations des étapes prennent leur choix par défaut (l'accord porte sur la proposition entière)
 - Origine : une proposition créée par un agent connecté en MCP ou par l'assistant intégré le garde en mémoire ; l'application la montre dans le bandeau de proposition (S14.13)
-- Erreurs : `doc_not_found`, `step_failed` (`step`, `command`, `cause`, `cause_params` ; `cause` vaut `step_not_allowed` pour une commande qui n'est pas `write`) ; rien n'est créé
+- Erreurs : `doc_not_found`, `step_failed` (`step`, `command`, `cause`, `cause_params` ; `cause` vaut `step_not_allowed` pour une commande qui n'est pas `write` ou réservée à l'interface, `outside_project` pour une étape qui agit hors du projet) ; rien n'est créé
 - Story : S13.2
 
 Entrée :
@@ -11779,7 +11830,7 @@ Schéma : [`commands/recent.list.schema.json`](commands/recent.list.schema.json)
 
 ## Reprise après plantage (`recovery.*`)
 
-Récupérations écrites par `autosave.tick`, proposées au démarrage après un arrêt non propre (marque `session.lock` du stockage de l'application). Seule `recovery.list` est un outil MCP.
+Récupérations écrites par la sauvegarde automatique, proposées au démarrage après un arrêt non propre (marque `session.lock` du stockage de l'application). Seule `recovery.list` est un outil MCP.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
@@ -11791,7 +11842,7 @@ Récupérations écrites par `autosave.tick`, proposées au démarrage après un
 
 **session** : Abandonne une récupération : elle est rangée dans les archives datées du projet.
 
-- En bref : entrée `{project_id}` ; sortie `{archived_as}` ; la récupération devient une archive datée du projet (sans rétention), jamais effacée ; `archive.restore` la rouvre ; `recovery_not_found`
+- En bref : entrée `{project_id}` ; sortie `{archived_as}` ; la récupération devient une archive datée du projet, hors de la limite du nombre d'archives, jamais effacée ; `archive.restore` la rouvre ; `recovery_not_found` ; une récupération que le stockage refuse de lire y est déplacée telle quelle ; `io_error` si le déplacement échoue aussi, elle reste en place
 - Story : S25.10
 
 Entrée :
@@ -11814,7 +11865,7 @@ Schéma : [`commands/recovery.discard.schema.json`](commands/recovery.discard.sc
 
 **read** : Liste les récupérations de projets et dit si la session précédente s'est mal terminée.
 
-- En bref : entrée `{}` ; sortie `{items: [{project_id, name, path?, saved_at?, newer_than_file, unreadable?}], unclean_exit}` ; une fiche `recoveries/<project_id>.json` (chemin d'origine) accompagne chaque récupération ; `unclean_exit` : marque de session trouvée au démarrage ; lecture seule
+- En bref : entrée `{}` ; sortie `{items: [{project_id, name, path?, saved_at?, newer_than_file, unreadable?}], unclean_exit}` ; une fiche `recoveries/<project_id>.json` (chemin d'origine) accompagne chaque récupération, écrite avant elle ; sans récupération, elle est ignorée ; une récupération que le stockage refuse de lire est rendue `unreadable`, `io_error` si le dossier des fiches est refusé ; `unclean_exit` : marque de session trouvée au démarrage ; lecture seule
 - Story : S25.10
 
 Entrée :
@@ -11828,7 +11879,7 @@ Sortie :
 | `items` | tableau de RecoveryItem | oui |  |
 | `unclean_exit` | booléen | oui | La session précédente ne s'est pas terminée normalement (marque de session trouvée). |
 
-Erreurs : `command_not_found`, `invalid_input`.
+Erreurs : `command_not_found`, `invalid_input`, `io_error`.
 
 Schéma : [`commands/recovery.list.schema.json`](commands/recovery.list.schema.json)
 
@@ -11836,7 +11887,7 @@ Schéma : [`commands/recovery.list.schema.json`](commands/recovery.list.schema.j
 
 **session** : Ouvre une récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier.
 
-- En bref : entrée `{project_id}` ; sortie `{doc, warnings}` ; ouvre la récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier ; `recovery_unreadable` (`folder` : dossier du stockage qui la contient, gardée) ; `recovery_not_found` ; annulation : `project.close`
+- En bref : entrée `{project_id}` ; sortie `{doc, warnings}` ; ouvre la récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier ; fiche refusée par le stockage : ouvert sans fichier, avertissement `save_path_unknown` ; `recovery_unreadable` (`folder` : dossier du stockage qui la contient, gardée) ; `recovery_not_found` ; annulation : `project.close`
 - Story : S25.10
 
 Entrée :
@@ -13164,7 +13215,7 @@ Schéma : [`commands/sample.open.schema.json`](commands/sample.open.schema.json)
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
-| `schedule.categories` | read | Liste les catégories de nomenclature (pièces, portes, fenêtres, appareils électriques, sanitaires, meubles) et leurs propriétés. |
+| `schedule.categories` | read | Liste les catégories de nomenclature (pièces, portes, fenêtres, appareils électriques, sanitaires, meubles, électroménager, chauffage et ventilation) et leurs propriétés. |
 | `schedule.compute` | read | Calcule le tableau d'une nomenclature depuis le modèle : colonnes, lignes avec repère, valeurs, quantité et objets. |
 | `schedule.create` | write | Crée une nomenclature d'une catégorie d'objets : colonnes choisies, tri, filtre par niveau, regroupement et numérotation. |
 | `schedule.delete` | write | Supprime une nomenclature et ses tableaux posés sur les feuilles ; les repères des objets restent. |
@@ -13176,12 +13227,14 @@ Schéma : [`commands/sample.open.schema.json`](commands/sample.open.schema.json)
 
 ### `schedule.categories`
 
-**read** : Liste les catégories de nomenclature (pièces, portes, fenêtres, appareils électriques, sanitaires, meubles) et leurs propriétés.
+**read** : Liste les catégories de nomenclature (pièces, portes, fenêtres, appareils électriques, sanitaires, meubles, électroménager, chauffage et ventilation) et leurs propriétés.
 
 - En bref : entrée `{doc}` ; sortie `{categories: [{category, label, properties: [{prop, label, kind}], default_columns}]}` ; requête
-- Catégories : `rooms`, `doors`, `windows`, `electrical`, `plumbing`, `furniture` ; sanitaires et meubles restent vides tant que le modèle n'a pas ces objets (E09, S14.4)
-- `kind` : `text`, `length` (mm, affichée dans l'unité du projet), `area` (m²), `count`
-- Story : S17.3
+- Catégories : `rooms`, `doors`, `windows`, `electrical`, `plumbing`, `furniture`, `appliances`, `hvac`
+- `furniture` : objets de la bibliothèque (hors sanitaires) et meubles de cuisine ; `plumbing` : sanitaires posés et évier de cuisine, avec type et raccordements ; `appliances` : électroménager avec sa puissance ; `hvac` : radiateurs, générateurs, ballons, ventilation et bouches avec puissance, débit et volume (S17.9)
+- Les quatre catégories d'objets ont au moins `mark`, `level`, `room`, `name`, `width`, `depth`, `height`, `reference`, `quantity` ; la pièce est celle qui contient le point d'insertion (celle que regarde un équipement mural), sinon « Hors pièce » ; dimensions posées (après `object.resize`)
+- `kind` : `text`, `length` (mm, affichée dans l'unité du projet), `area` (m²), `count`, `power` (W), `airflow` (m³/h)
+- Story : S17.3, S17.9
 
 Entrée :
 
@@ -13204,11 +13257,11 @@ Schéma : [`commands/schedule.categories.schema.json`](commands/schedule.categor
 **read** : Calcule le tableau d'une nomenclature depuis le modèle : colonnes, lignes avec repère, valeurs, quantité et objets.
 
 - En bref : entrée `{doc, schedule_id}` ; sortie `{title, columns: [{prop, label}], rows: [{mark?, values, quantity, object_ids}]}` ; requête
-- Lignes lues dans le modèle à chaque appel ; tri par les clés données, sinon par repère puis niveau ; avec `group`, les objets aux mêmes valeurs affichées (hors repère) font une ligne avec leur quantité et leurs repères
+- Lignes lues dans le modèle à chaque appel ; tri par les clés données, sinon par repère puis niveau ; avec `group`, les objets aux mêmes valeurs affichées (hors repère) font une ligne avec leur quantité et leurs repères ; meubles, sanitaires, électroménager et équipements de chauffage doivent aussi avoir le même modèle et les mêmes dimensions, même si ces colonnes ne sont pas affichées, et leur colonne `quantity` donne ce total (S17.9)
 - Un objet ajouté après la numérotation reçoit le numéro suivant le plus grand déjà posé : les trous laissés par une suppression restent
 - `object_ids` : objets à sélectionner dans le plan quand on clique la ligne
 - Erreurs : `schedule_not_found`
-- Story : S17.3
+- Story : S17.3, S17.9
 
 Entrée :
 
@@ -13236,14 +13289,14 @@ Schéma : [`commands/schedule.compute.schema.json`](commands/schedule.compute.sc
 - En bref : entrée `{doc, category, name?, columns?: [{prop, label?}], sort?: [{prop, descending?}], group?, level_ids?, numbering?: {pattern}}` ; sortie `{schedule_id}` ; annulation : supprime la nomenclature et les repères posés
 - Colonnes absentes : colonnes par défaut de la catégorie ; libellé absent : nom de la propriété dans la langue du projet, avec l'unité des longueurs (`Largeur (cm)`) et des surfaces
 - Numérotation : `{level}` (0 pour le premier niveau hors sol, négatif en dessous), `{n}` ou `{n:02}` (compteur sur 2 chiffres, par niveau si `{level}` est présent) ; `P{level}{n:02}` donne `P001` ; les repères sont posés sur les objets qui n'en ont pas ; en plan, un repère s'écarte de 70 cm au plus pour ne pas croiser un trait
-- Erreurs : `unknown_category`, `unknown_column` (colonne ou clé de tri), `level_not_found`, `invalid_input` (modèle sans compteur, nom vide)
-- Story : S17.3
+- Erreurs : `unknown_category` (catégorie absente, projet inchangé), `unknown_column` (colonne ou clé de tri), `level_not_found`, `invalid_input` (modèle sans compteur, nom vide)
+- Story : S17.3, S17.9
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `category` | texte | oui | `rooms`, `doors`, `windows`, `electrical`, `plumbing` ou `furniture`. |
+| `category` | texte | oui | `rooms`, `doors`, `windows`, `electrical`, `plumbing`, `furniture`, `appliances` ou `hvac`. |
 | `columns` | tableau de ScheduleColumn ou `null` | non | Colonnes, dans l'ordre ; par défaut celles de la catégorie. |
 | `doc` | texte | oui | Document visé. |
 | `group` | booléen ou `null` | non | Fusionner les objets identiques. |
@@ -15548,8 +15601,9 @@ Schéma : [`commands/surface.report.schema.json`](commands/surface.report.schema
 
 **read** : Renvoie les lignes de métré du projet (catégorie d'ouvrage, quantité, unité, objets d'origine) et leurs totaux, regroupés par niveau, pièce, lot, phase ou lot de travaux.
 
-- En bref : entrée `{doc, group_by?, categories?, level_ids?, rules?, phase_filter?}` ; sortie `{lines, totals, recomputed}` ; requête
-- Lignes : `line_id`, catégorie, lot de travaux (`trade`), clé de libellé, sorte (`kind`) et matériau éventuels, quantité, unité, pièce, lot, niveau, phase, objets d'origine (`object_ids`)
+- En bref : entrée `{doc, group_by?, categories?, level_ids?, rules?, phase_filter?, locale?}` ; sortie `{lines, totals, recomputed}` ; requête
+- Lignes : `line_id`, catégorie, lot de travaux (`trade`), clé de libellé, nom lisible (`name`), code de la sorte (`kind`) et matériau éventuels, quantité, unité, pièce, lot, niveau, phase, objets d'origine (`object_ids`)
+- `name` (lignes et totaux) : ouvrage, sorte et matériau dans la langue `locale`, à défaut celle du projet (« Appareil électrique · Prise 16 A ») ; c'est ce texte que montrent le panneau et les tableaux exportés, `kind` garde le code qui sert aux prix
 - Catégories : `wall_layer` et `partition` (une ligne par couche, m² de face = longueur du tracé × hauteur, vides déduits au-delà du seuil), `lining` (une ligne par couche hors lame d'air, dans la pièce bordée), `floor_covering` et `ceiling` (m² de la pièce, matériau de finition s'il y en a un), `skirting` (ml : périmètre de la pièce moins les portes qui y donnent), `slab` (m³ net), `door`, `window`, `stair`, `electrical` (u, par sorte ; un bloc de n postes compte n), `finish` (m² par face finie, S06.7), `partial_demolition` (m³ de mur démoli pour une baie neuve dans un mur conservé, lot `demolition`, état `demolished`) et `infill` (m³ de rebouchage d'une baie existante démolie, état `new`), S16.3 ; volumes arrondis au millième
 - Phase (S16.3) : chaque ligne d'un objet à phase porte `kept`, `demolished`, `new`, ou `temporary` pour un objet provisoire (étaiement, protection), compté à part ; `phase_filter` ne garde que les lignes des états donnés (les lignes sans phase, pièces et finitions, sont alors écartées)
 - `group_by` : `level`, `room`, `lot`, `phase`, `trade`, combinables ; `totals` additionne par groupe et par ouvrage (catégorie, sorte, matériau, unité) ; sans `group_by`, totaux du projet
@@ -15569,6 +15623,7 @@ Entrée :
 | `doc` | texte | oui | Document visé. |
 | `group_by` | tableau de `level`, `room`, `lot`, `phase`, `trade` | non | Regroupements des totaux ; absents : totaux du projet. |
 | `level_ids` | tableau de texte ou `null` | non | Niveaux retenus ; absents : tous. |
+| `locale` | texte ou `null` | non | Langue des noms (`fr`, `en`…) ; absente : celle du projet. |
 | `phase_filter` | tableau de `kept`, `demolished`, `new`, `temporary` ou `null` | non | États de phase retenus (S16.3) ; absents : toutes les lignes. Une ligne sans phase (pièce, finition) est écartée dès qu'un filtre est donné. |
 | `rules` | tableau de RuleOverride | non | Règles modifiées pour ce calcul, catégorie par catégorie. |
 
@@ -15912,7 +15967,7 @@ Schéma : [`commands/theme.set.schema.json`](commands/theme.set.schema.json)
 
 **read** : Contrôle les parois et menuiseries neuves ou modifiées de la phase projetée : R des murs et planchers et Uw, Ud, Sw des menuiseries comparés aux exigences de la zone climatique du chantier.
 
-- En bref : entrée `{doc, postal_code?}` ; sortie `{zone, column, department, zone_rule_id, rule_ids, findings: [{rule_id, object_id, key, found, required}], warnings, data_missing, not_checked: [{object_id, reason}], lines: [{object_id, room_id, state, rule_id?, gaps: [{key, found, required}], reasons}]}` ; `lines` donne un état par ligne de `thermal.report`, dans son ordre (murs, planchers, menuiseries) : `gap`, `missing` (donnée manquante), `review` (voir `reasons`), `ok` (comparée et suffisante), `existing` (existante, non comparée) ou `no_rule` ; département tiré du code postal donné, sinon de l'adresse du chantier (`info.site_address` ; 20000-20199 : 2A, 20200 et plus : 2B), zone par `fr.thermal.climate_zone`, colonne d'exigences `h1`, `h2` ou `h3` (H3 au-dessus de l'altitude de la règle, d'après `site.ground_ngf` : `h2`). Seuls les éléments neufs de la phase projetée sont contrôlés : mur ou plancher neuf qui a une couche isolante, mur existant qui reçoit un doublage isolant neuf ou un mur isolé neuf accolé, ouverture neuve. Un isolant ajouté en changeant le type d'une paroi existante ne se voit pas : le dessiner en doublage neuf ou marquer la paroi neuve (`phase.set`). R des couches (sans arrondi ni résistances superficielles ; `found` est arrondi vers le bas) sous le minimum de `fr.thermal.opaque_min_r` : `wall_r` (mur vers l'extérieur ou un local non chauffé), `low_floor_r` (plancher bas), `attic_floor_r` (combles), `flat_roof_r` (toiture-terrasse). Menuiseries (`fr.thermal.glazing`) : `window_uw` (fenêtre de plus de la petite surface, ou porte-fenêtre, au-dessus de `window_uw_max`), `door_ud` (entrée d'une maison individuelle au-dessus de `entrance_door_ud_max` : porte d'une pièce Entrée ; Ud donné comme `uw` par `opening.set_thermal`), `window_sw` (baie à volet dont Sw, protection déployée, dépasse `mobile_protection_sw_max`). `data_missing` : éléments travaillés sans λ, R ou Uw, et toitures (leurs couches ne sont pas dans le modèle). `not_checked` : éléments laissés à l'examen, `reason` parmi `small_window` (la règle vise Ug), `area_at_threshold`, `altitude_at_threshold`, `ground_floor` (terre-plein ou vide sanitaire), `upper_floor` (local non chauffé autre que des combles), `solar_protection` (volet sans Sw), `roof_window` (la règle fournie ne dit pas si elle vise les fenêtres de toit), `unheated_side` (menuiserie vers un local non chauffé), `door` (autre porte extérieure, ou porte d'un immeuble), `no_insulation` (mur ou plancher neuf sans couche isolante : la règle vise les travaux d'isolation), `professional_sw` (Sw d'une baie d'un lot professionnel). `warnings` porte `rule_unverified` par règle appliquée non vérifiée, `existing_building_only` pour un projet au profil neuf, `thermal_altitude_unknown` en H3 sans altitude (exigences de basse altitude appliquées), `thermal_existing_insulation` (parois existantes isolées, sous le minimum ou de résistance inconnue, non contrôlées, `count`), `rule_missing_for_country` quand le pays n'a pas la règle des parois ou des menuiseries, et reprend de `thermal.report` `thermal_room_open`, `thermal_room_unclosed` et `thermal_resistance_thickness` : « aucun écart » ne vaut que sans eux. Lecture seule.
+- En bref : entrée `{doc, postal_code?}` ; sortie `{zone, column, department, zone_rule_id, rule_ids, findings: [{rule_id, object_id, key, found, required}], warnings, data_missing, not_checked: [{object_id, reason}], lines: [{object_id, room_id, state, rule_id?, gaps: [{key, found, required}], reasons}]}` ; `lines` donne un état par ligne de `thermal.report`, dans son ordre (murs, planchers, menuiseries) : `gap`, `missing` (donnée manquante), `review` (voir `reasons`), `ok` (comparée et suffisante), `existing` (existante, non comparée) ou `no_rule` ; département tiré du code postal donné, sinon de l'adresse du chantier (`info.site_address` ; 20000-20199 : 2A, 20200 et plus : 2B), zone par `fr.thermal.climate_zone`, colonne d'exigences `h1`, `h2` ou `h3` (H3 au-dessus de l'altitude de la règle, d'après `site.ground_ngf` : `h2`). Seuls les éléments neufs de la phase projetée sont contrôlés : mur ou plancher neuf qui a une couche isolante, mur existant qui reçoit un doublage isolant neuf ou un mur isolé neuf accolé, ouverture neuve. Un isolant ajouté en changeant le type d'une paroi existante ne se voit pas : le dessiner en doublage neuf ou marquer la paroi neuve (`phase.set`). R des couches (sans arrondi ni résistances superficielles ; `found` est arrondi vers le bas) sous le minimum de `fr.thermal.opaque_min_r` : `wall_r` (mur vers l'extérieur ou un local non chauffé), `low_floor_r` (plancher bas), `attic_floor_r` (combles), `flat_roof_r` (toiture-terrasse). Menuiseries (`fr.thermal.glazing`) : `window_uw` (fenêtre de plus de la petite surface, ou porte-fenêtre, au-dessus de `window_uw_max`), `door_ud` (entrée d'une maison individuelle au-dessus de `entrance_door_ud_max` : porte d'une pièce Entrée ; Ud donné comme `uw` par `opening.set_thermal`), `window_sw` (baie à volet dont Sw, protection déployée, dépasse `mobile_protection_sw_max`). `data_missing` : éléments travaillés sans λ, R ou Uw, et toitures (leurs couches ne sont pas dans le modèle). `not_checked` : éléments laissés à l'examen, `reason` parmi `small_window` (la règle vise Ug), `area_at_threshold`, `altitude_at_threshold`, `ground_floor` (terre-plein ou vide sanitaire), `buried_wall` (mur neuf ou isolé à neuf dit enterré), `insulated_ceiling` (faux plafond isolé sous un plancher existant, sous le minimum : un faux plafond n'a pas de phase), `upper_floor` (local non chauffé autre que des combles), `solar_protection` (volet sans Sw), `roof_window` (la règle fournie ne dit pas si elle vise les fenêtres de toit), `unheated_side` (menuiserie vers un local non chauffé), `door` (autre porte extérieure, ou porte d'un immeuble), `no_insulation` (mur ou plancher neuf sans couche isolante : la règle vise les travaux d'isolation), `professional_sw` (Sw d'une baie d'un lot professionnel). `warnings` porte `rule_unverified` par règle appliquée non vérifiée, `existing_building_only` pour un projet au profil neuf, `thermal_altitude_unknown` en H3 sans altitude (exigences de basse altitude appliquées), `thermal_existing_insulation` (parois existantes isolées, sous le minimum ou de résistance inconnue, non contrôlées, `count`), `rule_missing_for_country` quand le pays n'a pas la règle des parois ou des menuiseries, et reprend de `thermal.report` `thermal_room_open`, `thermal_room_unclosed`, `thermal_resistance_thickness` et `thermal_ceilings_overlap` : « aucun écart » ne vaut que sans eux. Lecture seule.
 - Erreurs : `doc_not_found`, `climate_zone_unknown` (`postal_code` donné, sinon adresse du chantier : pas d'adresse de chantier, adresse d'un autre pays que le projet, ou code postal hors métropole), `rule_missing_for_country` (pays ou date sans table des zones)
 - Story : S19.4
 
@@ -15934,7 +15989,7 @@ Sortie :
 | `lines` | tableau de CheckedLine | oui | Une entrée par ligne de `thermal.report`, dans le même ordre : murs, planchers, menuiseries. |
 | `not_checked` | tableau de NotChecked | oui | Éléments travaillés que la règle laisse à l'examen, avec le motif. |
 | `rule_ids` | tableau de texte | oui |  |
-| `warnings` | tableau de Warning | oui | `rule_unverified` pour chaque règle appliquée non vérifiée ; `existing_building_only` pour un projet au profil neuf ; `thermal_altitude_unknown` en H3 sans altitude du chantier (exigences de basse altitude appliquées) ; `thermal_existing_insulation` (parois existantes isolées sous le minimum, non contrôlées) ; `rule_missing_for_country` (parois ou menuiseries non contrôlées, faute de règle) ; `thermal_room_open` et `thermal_room_unclosed` (pièces ouvertes) et `thermal_resistance_thickness`, comme dans `thermal.report`. |
+| `warnings` | tableau de Warning | oui | `rule_unverified` pour chaque règle appliquée non vérifiée ; `existing_building_only` pour un projet au profil neuf ; `thermal_altitude_unknown` en H3 sans altitude du chantier (exigences de basse altitude appliquées) ; `thermal_existing_insulation` (parois existantes isolées sous le minimum, non contrôlées) ; `rule_missing_for_country` (parois ou menuiseries non contrôlées, faute de règle) ; `thermal_room_open` et `thermal_room_unclosed` (pièces ouvertes) et `thermal_resistance_thickness`, `thermal_ceilings_overlap`, comme dans `thermal.report`. |
 | `zone` | texte | oui | Zone climatique du département (`H1a`…`H3`). |
 | `zone_rule_id` | texte | oui | Règle qui donne la zone. |
 
@@ -15981,7 +16036,7 @@ Schéma : [`commands/thermal.check.schema.json`](commands/thermal.check.schema.j
 
 **read** : Liste les parois déperditives, murs, planchers et toitures (entre une pièce chauffée et l'extérieur ou une pièce non chauffée) avec leur surface, leur résistance R, leur coefficient U et leur orientation, et les menuiseries qu'elles portent avec Uw et Sw.
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, side, room_id, other_room_id?, boundary, behind_wall_ids, from, to, area_mm2, layers: [{material_id?, thickness_mm, r_m2k_w?}], r_layers_m2k_w?, r_m2k_w?, u_w_m2k?, orientation_deg, thermal_data_missing}], windows: [{opening_id, wall_id?, roof_id?, kind?, level_id, room_id, area_mm2, boundary, orientation_deg, uw?, sw?, thermal_data_missing}], floors: [{kind, slab_id?, roof_id?, level_id, room_id, other_room_id?, boundary?, area_mm2, layers, r_layers_m2k_w?, r_m2k_w?, u_w_m2k?, thermal_data_missing}], rooms: [{room_id, level_id, heated}], warnings}` ; `floors` : planchers et toitures d'une pièce chauffée, `kind` parmi `low_floor` (sur local non chauffé ou sur vide), `ground_floor` (niveau le plus bas : sol ou vide sanitaire, sans U), `upper_floor` (sous combles ou local non chauffé), `flat_roof`, `roof` (toiture sans couches connues : donnée manquante) ; chaque mur est parcouru par pas de 100 mm : une portion est déperditive quand un côté est une pièce chauffée et l'autre l'extérieur (`exterior`) ou une pièce non chauffée (`unheated`) ; `side` = face côté chauffé ; couches de l'extérieur (face droite) vers l'intérieur, doublages compris ; R d'une couche = R fourni, sinon épaisseur / λ ; `r_m2k_w` = somme + résistances superficielles de `data/thermal/surface_resistances.json` (flux horizontal ; vers un local non chauffé, Rse = Rsi) ; `area_mm2` = longueur × hauteur du mur moins la part des baies dans la portion ; là où un autre mur touche celui-ci, la portion suit ce qui borde le mur juste à côté ; un mur accolé (parallèle à 30° près, à 300 mm au plus) est traversé : la paroi est découpée de face, chaque ligne garde les murs qui y sont pleins (`wall_id` le plus proche de la pièce, `behind_wall_ids` les autres), avec leurs couches et la lame d'air ; une menuiserie compte là où aucun mur plus froid ne la cache ; une fenêtre de toit au-dessus d'une pièce chauffée (au moins un tiers de sa surface) est listée avec `roof_id`, sans `wall_id` ni `kind`, et déduite de la toiture ; un plancher non saisi garde sa ligne, sans `slab_id` ni couches ; `orientation_deg` = azimut de la face froide depuis le nord (`site.north_deg`, nord en haut sinon), sens horaire ; `warnings` porte toujours `thermal_indicative` (ponts thermiques non comptés), `thermal_surface_unverified` tant que les résistances superficielles fournies ne sont pas vérifiées, `thermal_resistance_thickness` pour un matériau dont le R, donné sans épaisseur, sert à plusieurs épaisseurs, `thermal_room_open` pour une pièce que des démolitions ouvrent, ou déjà ouverte et dont les murs ne bordent plus 60 % du tour (extension effacée) : comptée comme l'extérieur, `thermal_room_unclosed` pour une autre pièce, chauffée ou non, déjà ouverte dans le dessin, ou d'un niveau importé sans murs (comptée avec son dernier contour), et `thermal_data_missing` pour une paroi dont une couche n'a ni λ ni R (mur sans type compris) et pour une menuiserie sans Uw. L'isolant d'un faux plafond n'est pas compté.
+- En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, side, room_id, other_room_id?, boundary, behind_wall_ids, from, to, area_mm2, layers: [{material_id?, thickness_mm, r_m2k_w?}], r_layers_m2k_w?, r_m2k_w?, u_w_m2k?, orientation_deg, thermal_data_missing}], windows: [{opening_id, wall_id?, roof_id?, kind?, level_id, room_id, area_mm2, boundary, orientation_deg, uw?, sw?, thermal_data_missing}], floors: [{kind, slab_id?, roof_id?, ceiling_id?, level_id, room_id, other_room_id?, boundary?, area_mm2, layers, r_layers_m2k_w?, r_m2k_w?, u_w_m2k?, thermal_data_missing}], rooms: [{room_id, level_id, heated}], warnings}` ; `floors` : planchers et toitures d'une pièce chauffée, `kind` parmi `low_floor` (sur local non chauffé ou sur vide), `ground_floor` (niveau le plus bas : sol ou vide sanitaire, sans U), `upper_floor` (sous combles ou local non chauffé), `flat_roof`, `roof` (toiture sans couches connues : donnée manquante) ; chaque mur est parcouru par pas de 100 mm : une portion est déperditive quand un côté est une pièce chauffée et l'autre l'extérieur (`exterior`) ou une pièce non chauffée (`unheated`) ; sans pièce en face, `contact` du mur (`wall.update`), ou du mur accolé le plus froid qui en a un, remplace l'extérieur : `heated_building` et `ground` (R des couches, sans `r_m2k_w` ni U), ou `unheated` sans `other_room_id` ; les menuiseries de ces murs restent `exterior` ; `side` = face côté chauffé ; couches de l'extérieur (face droite) vers l'intérieur, doublages compris ; R d'une couche = R fourni, sinon épaisseur / λ ; `r_m2k_w` = somme + résistances superficielles de `data/thermal/surface_resistances.json` (flux horizontal ; vers un local non chauffé, Rse = Rsi) ; `area_mm2` = longueur × hauteur du mur moins la part des baies dans la portion ; là où un autre mur touche celui-ci, la portion suit ce qui borde le mur juste à côté ; un mur accolé (parallèle à 30° près, à 300 mm au plus) est traversé : la paroi est découpée de face, chaque ligne garde les murs qui y sont pleins (`wall_id` le plus proche de la pièce, `behind_wall_ids` les autres), avec leurs couches et la lame d'air ; une menuiserie compte là où aucun mur plus froid ne la cache ; une fenêtre de toit au-dessus d'une pièce chauffée (au moins un tiers de sa surface) est listée avec `roof_id`, sans `wall_id` ni `kind`, et déduite de la toiture ; un plancher non saisi garde sa ligne, sans `slab_id` ni couches ; `orientation_deg` = azimut de la face froide depuis le nord (`site.north_deg`, nord en haut sinon), sens horaire ; `warnings` porte toujours `thermal_indicative` (ponts thermiques non comptés), `thermal_surface_unverified` tant que les résistances superficielles fournies ne sont pas vérifiées, `thermal_resistance_thickness` pour un matériau dont le R, donné sans épaisseur, sert à plusieurs épaisseurs, `thermal_room_open` pour une pièce que des démolitions ouvrent, ou déjà ouverte et dont les murs ne bordent plus 60 % du tour (extension effacée) : comptée comme l'extérieur, `thermal_room_unclosed` pour une autre pièce, chauffée ou non, déjà ouverte dans le dessin, ou d'un niveau importé sans murs (comptée avec son dernier contour), et `thermal_data_missing` pour une paroi dont une couche n'a ni λ ni R (mur sans type compris) et pour une menuiserie sans Uw. L'isolant d'un faux plafond (`dropceiling.create`, `insulation`) s'ajoute aux couches là où il est, sous le plancher haut d'une pièce chauffée ou, dans la pièce non chauffée du dessous, sous un plancher bas : cette part a sa ligne, avec `ceiling_id` ; sa plaque et l'air au-dessus ne sont pas comptés, et une toiture reste en donnée manquante ; deux faux plafonds isolés qui se recouvrent donnent `thermal_ceilings_overlap`, un seul isolant étant compté dans la partie commune.
 - Erreurs : `doc_not_found`
 - Story : S19.3
 
@@ -15999,7 +16054,7 @@ Sortie :
 | `floors` | tableau de ReportFloor | oui | Planchers et toitures, par pièce chauffée. |
 | `rooms` | tableau de ReportRoom | oui | Pièces et leur état chauffé. |
 | `walls` | tableau de ReportWall | oui |  |
-| `warnings` | tableau de Warning | oui | Toujours `thermal_indicative` (hors ponts thermiques), `thermal_surface_unverified` tant que les résistances superficielles fournies ne sont pas vérifiées ; `thermal_data_missing` (paroi ou menuiserie sans donnée), `thermal_resistance_thickness` (une résistance donnée sans épaisseur sert à plusieurs épaisseurs du même matériau), `thermal_room_open` (pièce que des démolitions ouvrent, ou dont presque tous les murs ont disparu : comptée comme l'extérieur), `thermal_room_unclosed` (pièce déjà ouverte dans le dessin : comptée avec son dernier contour). |
+| `warnings` | tableau de Warning | oui | Toujours `thermal_indicative` (hors ponts thermiques), `thermal_surface_unverified` tant que les résistances superficielles fournies ne sont pas vérifiées ; `thermal_data_missing` (paroi ou menuiserie sans donnée), `thermal_resistance_thickness` (une résistance donnée sans épaisseur sert à plusieurs épaisseurs du même matériau), `thermal_room_open` (pièce que des démolitions ouvrent, ou dont presque tous les murs ont disparu : comptée comme l'extérieur), `thermal_room_unclosed` (pièce déjà ouverte dans le dessin : comptée avec son dernier contour), `thermal_ceilings_overlap` (deux faux plafonds isolés d'un niveau se recouvrent : un seul isolant y est compté). |
 | `windows` | tableau de ReportWindow | oui |  |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
@@ -17229,7 +17284,7 @@ Schéma : [`commands/variant.switch.schema.json`](commands/variant.switch.schema
 
 **read** : Contrôle la ventilation du logement pièce par pièce : bouche d'extraction dans chaque pièce humide, entrée d'air dans chaque pièce principale, débits extraits selon le nombre de pièces principales et passage de transit d'air sous les portes intérieures.
 
-- En bref : entrée `{doc, lot_id?}` ; sortie `{rule_ids, findings: [{rule_id, room_id, key, found, required, opening_id?}], warnings, dwellings: [{lot_id?, main_rooms}], rooms: [{room_id, required_m3h?, provided_m3h?, ok, rule_id}]}` ; logement = le lot donné, sinon chaque lot de type logement qui a des pièces, contrôlé à part, sinon les pièces hors lot ; pièces principales = séjour, salle à manger, chambre, bureau ; pièces humides = cuisine, salle de bains, salle d'eau, WC ; bouches d'extraction (`extract_vent`) et entrées d'air (`air_inlet`) rattachées à la pièce où elles sont posées (S19.1). Écarts (`key`) : `extract_missing` (pièce humide sans bouche ; dans un logement d'une pièce principale, une salle de bains contiguë à un WC dont la bouche extrait 15 m³/h passe) et `air_inlet_missing` (pièce principale sans entrée d'air), règle `fr.ventilation.principles` ; `extract_rate` (somme des débits des bouches sous le débit de `fr.ventilation.extract_rates` pour le nombre de pièces principales, 1 à 5 et plus ; `bathroom_*` va à une salle de bains, sinon à la salle d'eau qui extrait le plus, `other_wet_room_*` aux autres ; WC multiples à partir de `multiple_wc_from`, cuvette posée dans une salle d'eau comprise) et `extract_rate_unknown` (bouche sans débit, `found` nul) ; `air_transfer_missing` (porte entre deux pièces du logement, dont une humide ou principale, sans détalonnage ni grille, `room_id` = pièce humide si elle en touche une ; une ouverture libre laisse passer l'air, une porte vers un garage, une cave, des combles ou une véranda reste étanche). État projeté : une porte démolie ou une pièce effacée ne compte pas. « Aucun écart » ne vaut que sans avertissement : `ventilation_usage_undefined` (pièces sans usage), `ventilation_no_main_room`, `ventilation_no_kitchen`, `ventilation_open_bedroom` (séjour sans chambre : ouvert sur une chambre, il compterait pour deux pièces), `ventilation_rooms_without_lot`, `ventilation_no_dwelling` (toutes les pièces sont dans des lots d'un autre type), `ventilation_room_open` (pièce ouverte, non contrôlée), `thermal_room_unclosed` (contrôlée avec son dernier contour), `rule_missing_for_country` (rien n'est contrôlé sans règle pour le pays), `rule_unverified` par règle appliquée non vérifiée. Lecture seule.
+- En bref : entrée `{doc, lot_id?}` ; sortie `{rule_ids, findings: [{rule_id, room_id, key, found, required, opening_id?}], warnings, dwellings: [{lot_id?, main_rooms}], rooms: [{room_id, required_m3h?, provided_m3h?, ok, rule_id}]}` ; logement = le lot donné, sinon chaque lot de type logement qui a des pièces, contrôlé à part, sinon les pièces hors lot ; pièces principales = séjour, salle à manger, chambre, bureau ; pièces humides = cuisine, salle de bains, salle d'eau, WC ; bouches d'extraction (`extract_vent`) et entrées d'air (`air_inlet`) rattachées à la pièce où elles sont posées (S19.1). Écarts (`key`) : `extract_missing` (pièce humide sans bouche ; dans un logement d'une pièce principale, une salle de bains contiguë à un WC dont la bouche extrait 15 m³/h passe) et `air_inlet_missing` (pièce principale sans entrée d'air), règle `fr.ventilation.principles` ; `extract_rate` (somme des débits des bouches sous le débit de `fr.ventilation.extract_rates` pour le nombre de pièces principales, 1 à 5 et plus ; `bathroom_*` pour chaque salle de bains ou de douche, `other_wet_room_*` pour une salle d'eau où un lavabo ou une vasque est posé, sans baignoire ni douche ; WC multiples à partir de `multiple_wc_from`, cuvette posée ou suspendue dans une autre pièce comprise) et `extract_rate_unknown` (bouche sans débit, `found` nul) ; `air_transfer_missing` (porte entre deux pièces du logement, dont une humide ou principale, sans détalonnage ni grille, `room_id` = pièce humide si elle en touche une ; une ouverture libre laisse passer l'air, une porte vers un garage, une cave, des combles ou une véranda reste étanche). État projeté : une porte démolie ou une pièce effacée ne compte pas. « Aucun écart » ne vaut que sans avertissement : `ventilation_usage_undefined` (pièces sans usage), `ventilation_no_main_room`, `ventilation_no_kitchen`, `ventilation_open_bedroom` (séjour sans chambre : ouvert sur une chambre, il compterait pour deux pièces), `ventilation_no_shower` (salle d'eau au débit plus bas, faute de douche posée), `ventilation_rooms_without_lot`, `ventilation_no_dwelling` (toutes les pièces sont dans des lots d'un autre type), `ventilation_room_open` (pièce ouverte, non contrôlée), `thermal_room_unclosed` (contrôlée avec son dernier contour), `rule_missing_for_country` (rien n'est contrôlé sans règle pour le pays), `rule_unverified` par règle appliquée non vérifiée. Lecture seule.
 - Erreurs : `doc_not_found`, `lot_not_found`
 - Story : S19.2
 
@@ -17248,7 +17303,7 @@ Sortie :
 | `findings` | tableau de Finding | oui |  |
 | `rooms` | tableau de RoomAirflow | oui | Pièces principales et de service, avec leur débit exigé et posé. |
 | `rule_ids` | tableau de texte | oui | Règles appliquées. |
-| `warnings` | tableau de Warning | oui | `rule_unverified` (règle appliquée non vérifiée), `rule_missing_for_country` ; ce que le contrôle n'a pas pu lire : `ventilation_usage_undefined` (pièces sans usage), `ventilation_no_main_room`, `ventilation_no_kitchen`, `ventilation_open_bedroom` (séjour sans chambre : ouvert sur une chambre, il compterait pour deux pièces), `ventilation_rooms_without_lot`, `ventilation_no_dwelling` (toutes les pièces sont dans des lots d'un autre type), `ventilation_room_open` (pièce ouverte, non contrôlée) et `thermal_room_unclosed` (contrôlée avec son dernier contour). |
+| `warnings` | tableau de Warning | oui | `rule_unverified` (règle appliquée non vérifiée), `rule_missing_for_country` ; ce que le contrôle n'a pas pu lire : `ventilation_usage_undefined` (pièces sans usage), `ventilation_no_main_room`, `ventilation_no_kitchen`, `ventilation_open_bedroom` (séjour sans chambre : ouvert sur une chambre, il compterait pour deux pièces), `ventilation_no_shower` (salle d'eau avec un lavabo, sans baignoire ni douche : débit plus bas), `ventilation_rooms_without_lot`, `ventilation_no_dwelling` (toutes les pièces sont dans des lots d'un autre type), `ventilation_room_open` (pièce ouverte, non contrôlée) et `thermal_room_unclosed` (contrôlée avec son dernier contour). |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `lot_not_found`.
 
@@ -17708,7 +17763,7 @@ Schéma : [`commands/view.export.schema.json`](commands/view.export.schema.json)
 
 **session** : Cadre dans la vue tous les objets du niveau affiché.
 
-- En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés (murs, pièces : S24.7 ; parcelle : S24.15 ; dalles et toitures : S24.20 ; repères de désordre : S24.19, ouvertures et fenêtres de toit : S24.20, avec 2 m autour) ou tout le niveau affiché, avec 5 % de marge ; niveau vide : la parcelle, sinon cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
+- En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés (murs, pièces : S24.7 ; parcelle : S24.15 ; dalles et toitures : S24.20 ; faux plafonds : #696 ; repères de désordre : S24.19, ouvertures et fenêtres de toit : S24.20, avec 2 m autour) ou tout le niveau affiché, avec 5 % de marge ; niveau vide : la parcelle, sinon cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
 - Erreurs : `doc_not_found`, `view_not_found`, `object_not_found`
 - Story : S06.1
 
@@ -18751,7 +18806,7 @@ Schéma : [`commands/wall.finish_zone.update.schema.json`](commands/wall.finish_
 
 **write** : Réunit deux murs alignés bout à bout, de même type, en un seul mur portant toutes leurs baies.
 
-- En bref : entrée `{doc, wall_ids: [a, b]}` ; réunit deux murs alignés (0,5° et 1 mm) qui se touchent bout à bout, de mêmes type, épaisseur (ou même pente, S03.7), hauteur, catégorie et alignement ; deux murs typés doivent être tracés dans le même sens ; le premier est gardé, dans son sens ; les éléments du second suivent (côtés et charnières échangés s'il était tracé à l'envers) ; doublages identiques contigus fusionnés ; sortie `{wall_id}`
+- En bref : entrée `{doc, wall_ids: [a, b]}` ; réunit deux murs alignés (0,5° et 1 mm) qui se touchent bout à bout, de mêmes type, épaisseur (ou même pente, S03.7), hauteur, catégorie, alignement et contact (#696) ; deux murs typés doivent être tracés dans le même sens ; le premier est gardé, dans son sens ; les éléments du second suivent (côtés et charnières échangés s'il était tracé à l'envers) ; doublages identiques contigus fusionnés ; sortie `{wall_id}`
 - Erreurs : `walls_not_aligned`, `walls_differ`, `walls_not_touching`
 - Story : S03.11
 
@@ -18776,7 +18831,7 @@ Schéma : [`commands/wall.join.schema.json`](commands/wall.join.schema.json)
 
 **read** : Liste les murs avec leurs paramètres et leur contour calculé, raccords compris.
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, start, end, thickness, height, alignment, length, walltype_id?, category?, outline, layers}]}` ; `category` = `partition` pour une cloison (absent pour un mur) ; `outline` = contour calculé, raccords compris (plusieurs polygones si un mur plus ancien le croise) ; `layers` = couches raccordées `{material_id?, load_bearing, outline}`, une seule pour un mur simple
+- En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, start, end, thickness, height, alignment, length, walltype_id?, category?, contact?, outline, layers}]}` ; `contact` absent pour un mur sur l'air extérieur ; `category` = `partition` pour une cloison (absent pour un mur) ; `outline` = contour calculé, raccords compris (plusieurs polygones si un mur plus ancien le croise) ; `layers` = couches raccordées `{material_id?, load_bearing, outline}`, une seule pour un mur simple
 - Story : S03.1
 
 Entrée :
@@ -18945,8 +19000,9 @@ Schéma : [`commands/wall.split.schema.json`](commands/wall.split.schema.json)
 
 **write** : Modifie un mur (extrémités, épaisseur, hauteur, alignement) ; les raccords suivent.
 
-- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?, thickness_end?, batter?: {left?, right?}, shape?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; ouvertures et doublages gardent leur distance au départ du mur : `opening_out_of_wall` si le mur raccourci coupe une ouverture, `opening_too_high` si le mur abaissé passe sous un linteau de fenêtre, `wall_too_thin` si un galandage ne tient plus, `niche_too_deep` si une niche traverserait le mur aminci ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
+- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?, thickness_end?, batter?: {left?, right?}, shape?, contact?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; ouvertures et doublages gardent leur distance au départ du mur : `opening_out_of_wall` si le mur raccourci coupe une ouverture, `opening_too_high` si le mur abaissé passe sous un linteau de fenêtre, `wall_too_thin` si un galandage ne tient plus, `niche_too_deep` si une niche traverserait le mur aminci ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
 - Mur ancien (S03.7) : `thickness` est l'épaisseur au départ, `thickness_end` celle de la fin (interpolée entre les deux, mur simple seulement) ; `batter` = fruit de chaque face, retrait horizontal en tête en mm (positif vers l'intérieur du mur), montré en coupe et en 3D, surfaces de face réelles dans les métrés ; `shape` remplace toute la forme (`{}` : mur droit d'épaisseur constante) ; épaisseur nulle ou négative à une extrémité, en pied ou en tête : `invalid_thickness`. `wall.list` donne `thickness_end` et `batter` `[gauche, droite]`
+- Contact (#696) : `contact` dit ce que touche le mur là où aucune pièce n'est dessinée derrière lui, jamais déduit : `open_air` (défaut), `heated_building` (mitoyen : ni perte ni exigence), `unheated_building` (contrôlé comme sur un local non chauffé) ou `ground` (enterré : R sans U, isolation neuve à l'examen). Pour une partie d'un mur, `wall.split` d'abord ; les deux moitiés gardent le contact du mur coupé
 - Story : S03.1, S03.7
 
 Entrée :
@@ -18955,6 +19011,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `alignment` | `center`, `left`, `right` ou `null` | non |  |
 | `batter` | BatterInput ou `null` | non | Fruit de chaque face en mm (retrait horizontal en tête, positif vers l'intérieur). |
+| `contact` | `open_air`, `heated_building`, `unheated_building`, `ground` ou `null` | non | Ce qui touche le mur du côté sans pièce dessinée (#696) : air extérieur, bâtiment voisin chauffé (mitoyen) ou non chauffé, terre. Change le rapport et le contrôle thermiques. |
 | `doc` | texte | oui | Document visé. |
 | `end` | tableau de nombre ou `null` | non | Nouvelle fin `[x, y]` en mm. |
 | `height` | nombre ou `null` | non | Hauteur en mm. |

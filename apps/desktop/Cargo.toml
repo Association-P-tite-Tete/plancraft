@@ -1,6 +1,6 @@
 [package]
 name = "plancraft-desktop-app"
-version = "0.0.2"
+version = "0.0.3"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/Association-P-tite-Tete/plancraft"
@@ -37,6 +37,8 @@ pollster = "1.0.3"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 raw-window-handle = "0.6"
+# Heure du poste dans la fenêtre « Reprendre le travail ».
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-always"] }
 sys-locale = "0.3.2"
 tokio = { version = "1.54.1", features = ["rt-multi-thread"] }
 

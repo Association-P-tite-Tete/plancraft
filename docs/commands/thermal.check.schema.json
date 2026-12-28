@@ -193,6 +193,16 @@
         "description": "Motif d'un élément travaillé laissé à l'examen.",
         "oneOf": [
           {
+            "const": "buried_wall",
+            "description": "Mur dit enterré : la règle vise les murs vers l'extérieur ou un local non chauffé.",
+            "type": "string"
+          },
+          {
+            "const": "insulated_ceiling",
+            "description": "Faux plafond isolé sous un plancher existant, sous le minimum : rien ne dit s'il fait\npartie des travaux.",
+            "type": "string"
+          },
+          {
             "const": "small_window",
             "description": "Petite fenêtre : la règle vise le vitrage (Ug), que le modèle ne connaît pas.",
             "type": "string"
@@ -315,7 +325,7 @@
         "type": "array"
       },
       "warnings": {
-        "description": "`rule_unverified` pour chaque règle appliquée non vérifiée ; `existing_building_only` pour un\nprojet au profil neuf ; `thermal_altitude_unknown` en H3 sans altitude du chantier\n(exigences de basse altitude appliquées) ;\n`thermal_existing_insulation` (parois existantes isolées sous le minimum, non contrôlées) ; `rule_missing_for_country` (parois ou menuiseries non contrôlées,\nfaute de règle) ; `thermal_room_open` et `thermal_room_unclosed` (pièces ouvertes) et\n`thermal_resistance_thickness`, comme dans `thermal.report`.",
+        "description": "`rule_unverified` pour chaque règle appliquée non vérifiée ; `existing_building_only` pour un\nprojet au profil neuf ; `thermal_altitude_unknown` en H3 sans altitude du chantier\n(exigences de basse altitude appliquées) ;\n`thermal_existing_insulation` (parois existantes isolées sous le minimum, non contrôlées) ; `rule_missing_for_country` (parois ou menuiseries non contrôlées,\nfaute de règle) ; `thermal_room_open` et `thermal_room_unclosed` (pièces ouvertes) et\n`thermal_resistance_thickness`, `thermal_ceilings_overlap`, comme dans `thermal.report`.",
         "items": {
           "$ref": "#/$defs/Warning"
         },

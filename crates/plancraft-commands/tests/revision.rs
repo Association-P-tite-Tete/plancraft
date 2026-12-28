@@ -94,7 +94,7 @@ impl T {
     fn add(&mut self, ids: &[&str], description: &str) -> Value {
         self.ok(
             "sheet.revision.add",
-            json!({"sheet_ids": ids, "description": description, "author": "C. Petitcuenot"}),
+            json!({"sheet_ids": ids, "description": description, "author": "A. Exemple"}),
         )
     }
 }
@@ -111,7 +111,7 @@ fn req01_indice_date_auteur_objet() {
     let list = t.ok("sheet.revision.list", json!({"sheet_id": a}));
     let r = &list["revisions"][0];
     assert_eq!(r["date"], "2026-12-19");
-    assert_eq!(r["author"], "C. Petitcuenot");
+    assert_eq!(r["author"], "A. Exemple");
     assert_eq!(r["description"], "Cuisine déplacée");
 }
 

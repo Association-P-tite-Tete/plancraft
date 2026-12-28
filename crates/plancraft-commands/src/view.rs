@@ -346,6 +346,11 @@ fn energy_extent(p: &Project, id: ProjectId) -> Option<Vec<[f64; 2]>> {
         if let Some(s) = l.slabs.iter().find(|s| s.id == id) {
             return s.polygon.first().cloned();
         }
+        if let Some(d) = l.drop_ceilings.iter().find(|d| d.id == id) {
+            return plancraft_geom::dropceiling::polygon_of(l, d)
+                .first()
+                .cloned();
+        }
         if let Some(w) = l.roofs.iter().flat_map(|r| &r.windows).find(|w| w.id == id) {
             return Some(around(w.position));
         }
