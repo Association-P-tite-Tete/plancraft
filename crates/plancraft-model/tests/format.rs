@@ -3170,5 +3170,5 @@ fn epaisseurs_de_lucarne_v86() {
     assert_eq!(d.roof_thickness, Some(200.0));
     assert_eq!(serde_json::to_value(&d).unwrap(), new);
     let v85 = json!({"levels": []});
-    assert_eq!(plancraft_model::v84_to_v86(v84.clone()).unwrap(), v85);
+    assert_eq!(plancraft_model::v85_to_v86(v85.clone()).unwrap(), v85);
 }
