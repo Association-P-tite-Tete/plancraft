@@ -2,6 +2,7 @@
   // Panneau Pièces, surfaces et lots (S24.7, déclaré en S24.2) : aucun calcul propre (INV-7),
   // tout passe par `ui_call` (INV-1). Relu à chaque changement de l'historique, du niveau ou de
   // la phase choisie.
+  import WrittenFile from "../../../../shared/ui/export/WrittenFile.svelte";
   import RoomsList from "../../../../shared/ui/rooms/RoomsList.svelte";
   import LotsList from "../../../../shared/ui/rooms/LotsList.svelte";
   import SharesTab from "../../../../shared/ui/rooms/SharesTab.svelte";
@@ -23,7 +24,8 @@
   let base = $state(1000);
   let shares = $state(null);
   let sharesError = $state(null);
-  let notice = $state(null);
+  /** Dernier tableau écrit. */
+  let written = $state(null);
 
   let levelId = $derived(app.status.level_id);
   let stamp = $derived(`${app.status.project}|${app.status.history_len}|${app.status.history_applied}`);
@@ -78,7 +80,7 @@
   async function exportShares(format, path) {
     await run(
       api.call("shares.export", { path: path || `tantiemes.${format}`, format, base }).then((out) => {
-        notice = t("panel-takeoff-exported", { path: out.path });
+        written = { path: out.path };
       }),
     );
   }
@@ -179,8 +181,8 @@
     {#if sharesError}
       <p class="error" role="alert" data-shares-error>{sharesError}</p>
     {/if}
-    {#if notice}
-      <p class="notice" role="status">{notice}</p>
+    {#if written}
+      <div class="notice">{#key written}<WrittenFile path={written.path} {t} />{/key}</div>
     {/if}
   {:else}
     <LotsList report={lots} {kinds} {checked} lang={app.lang} {t} onCreate={newLot} />

@@ -25,6 +25,8 @@ button img { width: 20px; height: 20px; }
 select, input { font: inherit; border: 1px solid var(--line); border-radius: var(--radius-medium); padding: 3px 5px; background: var(--surface-field); color: var(--ink); min-width: 0; }
 h2 { font-family: var(--font-title); font-size: 1.154rem; font-weight: 600; color: var(--ink); margin: 10px 10px 6px; }
 .error { color: var(--warn); margin: 4px 10px; }
+/* Un nom de fichier ou un chemin sans espace passe à la ligne au lieu d'élargir sa zone. */
+[role="alert"], [role="status"] { overflow-wrap: anywhere; }
 /* Une erreur se reconnaît aussi sans la couleur (S14.14/REQ-04). */
 .error::before { content: "⚠ " / ""; }
 .assistant { color: var(--ok); font-weight: 600; }

@@ -1,6 +1,7 @@
 <script>
   // Panneau Métrés et estimation (S24.12, déclaré en S24.2) : aucun calcul propre, tout passe
   // par `ui_call`. Relu à chaque changement de l'historique (REQ-13).
+  import WrittenFile from "../../../../shared/ui/export/WrittenFile.svelte";
   import TakeoffList from "../../../../shared/ui/takeoff/TakeoffList.svelte";
   import EstimateList from "../../../../shared/ui/takeoff/EstimateList.svelte";
   import { GROUPINGS, FORMATS, PLAN_VIEW, toFreeze, priceInput } from "../../../../shared/ui/takeoff/takeoff.js";
@@ -20,6 +21,8 @@
   let format = $state("xlsx");
   let path = $state("");
   let notice = $state(null);
+  /** Dernier tableau écrit. */
+  let written = $state(null);
   let error = $state(null);
 
   let stamp = $derived(`${app.status.project}|${app.status.history_len}|${app.status.history_applied}`);
@@ -114,7 +117,7 @@
     if (tab === "takeoff" && groupBy) input.group_by = [groupBy];
     await run(
       api.call(command, input).then((out) => {
-        notice = t("panel-takeoff-exported", { path: out.path });
+        written = { path: out.path };
       }),
     );
   }
@@ -173,6 +176,9 @@
   {/if}
   {#if notice}
     <p class="notice" role="status">{notice}</p>
+  {/if}
+  {#if written}
+    <div class="notice">{#key written}<WrittenFile path={written.path} {t} />{/key}</div>
   {/if}
   {#if error}
     <p class="error" role="alert">{error}</p>

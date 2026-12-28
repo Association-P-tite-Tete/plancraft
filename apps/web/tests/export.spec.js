@@ -41,7 +41,7 @@ test("REQ-01, REQ-05 : exporter télécharge le fichier écrit par le cœur", as
   const path = join(mkdtempSync(join(tmpdir(), "plancraft-export-")), "projet.glb");
   await download.saveAs(path);
   expect(readFileSync(path).subarray(0, 4).toString()).toBe("glTF");
-  await expect(dialog.locator("[data-export-notice]")).toBeVisible();
+  await expect(dialog.locator("[data-export-written]")).toBeVisible();
   await dialog.locator("[data-action=close]").click();
   await expect(dialog).toHaveCount(0);
 });
@@ -183,4 +183,45 @@ test("#604 : les tableaux et le dossier annoncés par un panneau sont téléchar
   // Le dossier donné n'existe pas dans le navigateur : seul le nom du fichier est gardé.
   await dossier.locator("[data-dossier-path]").fill("/ventes/dossier.pdf");
   expect(await saved(dossier.locator("[data-dossier-generate]"), "dossier.pdf")).toBe("%PDF");
+});
+
+test("un nom de fichier très long n'élargit pas le dialogue", async ({ page }) => {
+  await start(page);
+  await page.evaluate((name) => {
+    const p = window.plancraft;
+    const run = (command, input) => JSON.parse(p.app.call("web_execute", JSON.stringify({ name: command, input })));
+    const { doc } = run("project.new", { name });
+    run("project.save", { doc, path: "/long.plancraft" });
+    p.app.call("web_open", JSON.stringify({ path: "/long.plancraft" }));
+    p.backend.changed();
+  }, "renovation".repeat(16));
+  await page.locator("[data-file=export]").click();
+  const dialog = page.locator("[data-export-dialog=export]");
+  await dialog.locator("[data-format=gltf]").click();
+  const width = async () => (await dialog.boundingBox()).width;
+  const before = await width();
+  await Promise.all([page.waitForEvent("download"), dialog.locator("[data-action=export]").click()]);
+  await expect(dialog.locator("[data-written-text]")).toContainText("renovationrenovation");
+  // Le navigateur ne sait pas où va le fichier : pas de bouton pour le montrer.
+  await expect(dialog.locator("[data-written-reveal]")).toHaveCount(0);
+  expect(await width()).toBe(before);
+  // Fenêtre basse : le message reste entier, au-dessus des boutons.
+  await page.setViewportSize({ width: 1280, height: 520 });
+  await expect(dialog.locator("[data-written-text]")).toBeInViewport({ ratio: 1 });
+  const columns = dialog.locator(".columns");
+  expect(await columns.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+});
+
+test("À propos : version à copier, ouvert depuis l'accueil, fermé par Échap", async ({ page }) => {
+  await page.goto("./");
+  await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+  await page.locator("[data-file=about]").click();
+  const about = page.locator("[data-about-modal]");
+  const { version } = await page.evaluate(() =>
+    JSON.parse(window.plancraft.app.call("web_execute", JSON.stringify({ name: "app.about", input: {} }))),
+  );
+  await expect(about.locator("[data-about-version]")).toContainText(version);
+  await expect(about.locator("[data-about-copy]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(about).toHaveCount(0);
 });

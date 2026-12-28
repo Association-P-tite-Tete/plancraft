@@ -77,6 +77,7 @@ pub const PLAN_VIEW: &str = "plan";
 /// Préfixes des clés de l'interface (catalogues `app`, `menu`, `inspector`, `dialog`, `tool`,
 /// `status`, `log`).
 pub const UI_PREFIXES: &[&str] = &[
+    "about-",
     "app-",
     "menu-",
     "inspector-",
@@ -231,6 +232,26 @@ pub struct UiError {
     pub code: String,
     pub message: String,
     pub path: Option<String>,
+}
+
+/// Nom à l'écran du fichier `path` : un chemin entier, souvent très long, déformait les fenêtres.
+fn file_label(path: &str) -> &str {
+    path.trim_end_matches(['/', '\\'])
+        .rsplit(['/', '\\'])
+        .next()
+        .filter(|name| !name.is_empty())
+        .unwrap_or(path)
+}
+
+/// Paramètres d'un message affiché : les fichiers par leur nom ([`file_label`]).
+pub(crate) fn shown_params(
+    params: &serde_json::Map<String, Value>,
+) -> serde_json::Map<String, Value> {
+    let mut params = params.clone();
+    if let Some(Value::String(path)) = params.get_mut("path") {
+        *path = file_label(path).to_owned();
+    }
+    params
 }
 
 /// Outil actif de la vue plan.
@@ -779,9 +800,18 @@ impl Desktop {
     fn error(&self, e: &CommandError) -> UiError {
         UiError {
             code: e.code.clone(),
-            message: i18n::translate(&self.lang, &e.message_key, &e.params),
+            message: i18n::translate(&self.lang, &e.message_key, &shown_params(&e.params)),
             path: (!e.path.is_empty()).then(|| e.path.clone()),
         }
+    }
+
+    /// Fichier que le système ne trouve plus.
+    pub fn missing_file(&self, path: &str) -> UiError {
+        self.ui_error(
+            "file_not_found",
+            "error-file-not-found",
+            json!({ "path": file_label(path) }),
+        )
     }
 
     /// Exécute une commande du registre avec l'origine `ui` et la note au journal.

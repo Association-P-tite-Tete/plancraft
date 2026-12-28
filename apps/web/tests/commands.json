@@ -6,6 +6,7 @@
     "annotation.restore",
     "annotation.text",
     "annotation.update",
+    "app.about",
     "app.language.get",
     "app.language.set",
     "archive.list",

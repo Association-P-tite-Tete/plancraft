@@ -11,7 +11,9 @@ An export makes a file that other people can open without PlanCraft. Your projec
 1. Open **{{t:menu-file-export}}** (Ctrl+E).
 2. Choose a format, then its options.
 3. For a PDF, tick the sheets you want.
-4. Click **{{t:export-dialog-export}}**. In the browser, the file goes to your downloads.
+4. Click **{{t:export-dialog-export}}**. PlanCraft tells you which folder the file is in;
+   **{{t:export-dialog-reveal}}** (Finder on Mac) shows it there. In the browser, it goes to your
+   downloads.
 
 ![Export](/guide/captures/en/export.png)
 

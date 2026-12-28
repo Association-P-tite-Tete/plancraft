@@ -14,6 +14,7 @@ mod layout;
 #[cfg(target_os = "linux")]
 mod linux;
 mod menu;
+mod reveal;
 mod view;
 
 use std::collections::BTreeMap;
@@ -810,6 +811,14 @@ async fn ui_print(app: tauri::AppHandle, sheet_ids: Option<Vec<String>>) -> Resu
     export::print(&app, sheet_ids)
 }
 
+/// Montre un fichier écrit dans le gestionnaire de fichiers du système, sélectionné. Hors du fil de
+/// la fenêtre : le gestionnaire peut mettre du temps à répondre.
+#[tauri::command]
+async fn ui_reveal(shell: tauri::State<'_, Arc<Shell>>, path: String) -> Result<(), UiError> {
+    let missing = shell.desktop().missing_file(&path);
+    reveal::reveal(&path).map_err(|_| missing)
+}
+
 #[tauri::command]
 fn ui_close_dialog(window: tauri::Window) {
     let _ = window.close();
@@ -1020,6 +1029,7 @@ fn main() {
             ui_export_status,
             ui_export_cancel,
             ui_print,
+            ui_reveal,
             ui_close_dialog,
             ui_help,
             ui_open_url,

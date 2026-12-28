@@ -16,7 +16,7 @@ const texts = {
   "panel-estimate-frozen-delta": "(bibliothèque : { $delta } d'écart)",
   "panel-estimate-freeze-confirm": "Copier { $count } prix ?",
   "panel-estimate-frozen-done": "{ $count } prix figés.",
-  "panel-takeoff-exported": "Tableau écrit : { $path }",
+  "export-dialog-written-file": "« { $file } » enregistré.",
 };
 const t = translator(texts);
 

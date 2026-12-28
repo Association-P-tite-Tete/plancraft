@@ -290,7 +290,7 @@ fn key_part(command: &str) -> String {
 fn translated(lang: &str, e: &CommandError) -> UiError {
     UiError {
         code: e.code.clone(),
-        message: i18n::translate(lang, &e.message_key, &e.params),
+        message: i18n::translate(lang, &e.message_key, &crate::shown_params(&e.params)),
         path: (!e.path.is_empty()).then(|| e.path.clone()),
     }
 }

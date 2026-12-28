@@ -68,3 +68,6 @@ Dans la fenêtre d'impression, choisissez la taille réelle (100 %), jamais « a
 Décrivez ce que vous faisiez et ce qui s'est passé sur
 [la page des tickets](https://github.com/Association-P-tite-Tete/plancraft/issues). Cette page est
 publique : n'y joignez ni adresse, ni nom, ni plan d'un vrai logement.
+
+Donnez aussi le numéro de version : **{{t:about-menu}}** (menu PlanCraft sur Mac, menu
+**{{t:menu-help}}** ailleurs, en haut de la page dans le navigateur), puis **{{t:about-copy}}**.
