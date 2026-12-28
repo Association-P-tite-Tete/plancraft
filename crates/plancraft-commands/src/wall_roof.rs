@@ -8,7 +8,10 @@
 
 use plancraft_geom::roof::{self as roof_geom, RoofGeometry, WallRise};
 use plancraft_geom::wall_roof;
-use plancraft_model::{Level, Project, ProjectId, RoofAttachment, Wall, WallSide};
+use plancraft_model::{
+    Dormer, DormerPlacement, Level, Opening, Project, ProjectId, RoofAttachment, Wall, WallSide,
+    WallType,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -72,6 +75,95 @@ pub fn height_over(elevation: f64, w: &Wall, rises: &[WallRise], span: [f64; 2])
         .map(|z| z - elevation)
         .fold(w.height, f64::max)
 }
+
+/// Joues épaisses (#761) d'une lucarne pendante : ce qui peut passer devant une baie de sa façade.
+#[derive(Debug, Clone)]
+pub struct Cheeks {
+    dormer_id: ProjectId,
+    /// Milieu du pied de la façade, et direction de celle-ci, en plan.
+    at: [f64; 2],
+    along: [f64; 2],
+    /// Demi-largeur de la façade, et demi-passage entre les joues, en mm.
+    half: f64,
+    clear: f64,
+}
+
+/// Joues épaisses des lucarnes pendantes du niveau.
+pub fn cheeks(p: &Project, level: &Level) -> Vec<Cheeks> {
+    let thick = |d: &&Dormer| {
+        d.placement == DormerPlacement::Hanging && roof_geom::thicknesses(d)[2].is_some()
+    };
+    let roofs = level
+        .roofs
+        .iter()
+        .filter(|r| r.dormers.iter().any(|d| thick(&d)));
+    roofs
+        .filter_map(|r| Some((r, roof_geom::compute(p, level, r).ok()?)))
+        .flat_map(|(r, g)| {
+            let of = |d: &Dormer| {
+                Some(Cheeks {
+                    dormer_id: d.id,
+                    at: d.position,
+                    along: g.outline.get(d.plane as usize)?.frame().0,
+                    half: d.width / 2.0,
+                    clear: roof_geom::clear_half(d),
+                })
+            };
+            r.dormers
+                .iter()
+                .filter(thick)
+                .filter_map(of)
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// Lucarne dont une joue passerait devant la baie `o` du mur `w`, qui monte au-dessus de lui, et
+/// largeur de baie qu'elle cache, en mm. Une cloison qui part de la façade n'est pas concernée.
+fn cheek_over(
+    types: &[WallType],
+    cheeks: &[Cheeks],
+    w: &Wall,
+    o: &Opening,
+) -> Option<(ProjectId, f64)> {
+    if o.top() <= w.height + 1e-6 {
+        return None;
+    }
+    let f = plancraft_geom::WallFrame::of(w, types);
+    let [a, b] = o.span();
+    cheeks.iter().find_map(|c| {
+        let (o, q) = (f.at(0.0, 0.0), c.at);
+        let along = |v: [f64; 2]| (q[0] - o[0]) * v[0] + (q[1] - o[1]) * v[1];
+        let (at, away) = (along(f.d), along(f.n));
+        let hidden = (at - c.clear - a).max(0.0) + (b - at - c.clear).max(0.0);
+        let over = (f.d[0] * c.along[0] + f.d[1] * c.along[1]).abs() > PARALLEL
+            && (f.lo - ON_WALL..=f.hi + ON_WALL).contains(&away)
+            && ((a + b) / 2.0 - at).abs() <= c.half
+            && hidden > 1e-6;
+        over.then_some((c.dormer_id, hidden))
+    })
+}
+
+/// Lucarne dont une joue cache la baie `o`, ou la cache plus que `before` : son état d'avant, avec
+/// les joues d'avant. Une baie déjà un peu cachée se modifie donc encore.
+pub fn cut_by_cheek(
+    types: &[WallType],
+    cheeks: &[Cheeks],
+    w: &Wall,
+    o: &Opening,
+    before: Option<(&[Cheeks], &Opening)>,
+) -> Option<ProjectId> {
+    let (id, hidden) = cheek_over(types, cheeks, w, o)?;
+    let was = before.and_then(|(cheeks, o)| cheek_over(types, cheeks, w, o));
+    (hidden > was.map_or(0.0, |(_, h)| h) + 1e-6).then_some(id)
+}
+
+/// Cosinus de l'angle sous lequel un mur longe la façade d'une lucarne : 45°, à mi-chemin d'une
+/// cloison perpendiculaire.
+const PARALLEL: f64 = std::f64::consts::FRAC_1_SQRT_2;
+
+/// Écart, en mm, entre la façade d'une lucarne pendante et son mur.
+const ON_WALL: f64 = 5.0;
 
 /// Hauteur dessinée du mur au droit d'une baie, depuis le plancher : celle de [`height_over`], ou
 /// plus haut le pignon qui le prolonge et la toiture qu'il suit, pris au plus bas des deux bouts de

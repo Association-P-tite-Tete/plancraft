@@ -305,12 +305,15 @@ fn plafond_garde_quand_les_murs_bougent() {
 fn cuts(t: &mut T) -> Vec<(f64, f64, String)> {
     let out = t.run("ceiling.check", json!({}));
     let one = |i: &Value| {
-        assert_eq!(i["kind"], "opening_cut");
         let n = |k: &str| i[k].as_f64().unwrap();
         let id = i["object_ids"][0].as_str().unwrap().to_owned();
         (n("value"), n("limit"), id)
     };
-    out["issues"].as_array().unwrap().iter().map(one).collect()
+    let issues = out["issues"].as_array().unwrap().iter();
+    issues
+        .filter(|i| i["kind"] == "opening_cut")
+        .map(one)
+        .collect()
 }
 
 /// Pièce de 10 × 8 m aux murs de 1,20 m, sous un toit à deux pentes de 45° : murs, toit, pièce.
@@ -415,6 +418,88 @@ fn fenetre_de_toit_et_partie_plate() {
     assert_eq!(cuts(&mut t), []);
 }
 
+/// Une fenêtre de toit tout entière au-dessus de la partie plate est signalée aussi, et dégagée à la
+/// hauteur donnée ; au-dessus d'un plafond tout plat, elle éclaire les combles.
+#[test]
+fn fenetre_de_toit_au_dessus_de_la_partie_plate() {
+    let mut t = T::new();
+    let (_, roof, room) = under_roof(&mut t);
+    let i = json!({"roof_id": roof, "plane_id": 0, "position": [5000, 2500], "width_mm": 780, "height_mm": 980});
+    let id = t.run("roof_window.place", i)["window_id"].clone();
+    follow(&mut t, &room, Some(2200.0));
+    let found = cuts(&mut t);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!((found[0].1, json!(found[0].2)), (2200.0, id));
+    follow(&mut t, &room, Some(found[0].0));
+    assert_eq!(cuts(&mut t), []);
+    t.run("ceiling.set", json!({"room_id": room, "planes": []}));
+    assert_eq!(cuts(&mut t), []);
+}
+
+/// Une lucarne tout entière au-dessus de la partie plate est signalée si elle perce la partie en
+/// pente, et dégagée à la hauteur donnée ; au-dessus d'un plafond tout plat, c'est un choix.
+#[test]
+fn lucarne_au_dessus_de_la_partie_plate() {
+    let mut t = T::new();
+    let (_, roof, room) = under_roof(&mut t);
+    let d = json!({"roof_id": roof, "plane_id": 0, "kind": "gable", "position": [5000, 1100], "width_mm": 1200, "height_mm": 1000});
+    let id = t.run("dormer.create", d)["dormer_id"].clone();
+    follow(&mut t, &room, Some(2600.0));
+    let found = cuts(&mut t);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!((found[0].1, json!(found[0].2)), (2600.0, id));
+    follow(&mut t, &room, Some(found[0].0));
+    assert_eq!(cuts(&mut t), []);
+    t.run("ceiling.set", json!({"room_id": room, "planes": []}));
+    assert_eq!(cuts(&mut t), []);
+}
+
+/// Le toit rangé dans un niveau à lui compte comme celui du niveau : sa fenêtre est signalée. Avec un
+/// étage entre les deux, elle ne donne plus dans la pièce.
+#[test]
+fn fenetre_d_un_toit_d_un_autre_niveau() {
+    let mut t = T::new();
+    let l0 = t.l0.clone();
+    let pts = json!([[0, 0], [10000, 0], [10000, 8000], [0, 8000]]);
+    t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": pts, "closed": true, "thickness": 200, "height": 2500}),
+    );
+    let room = t.ws.docs[&t.doc].project.levels[0].rooms[0].id;
+    t.run(
+        "level.update",
+        json!({"level_id": l0, "storey_height": 2510}),
+    );
+    let top = t.run("level.create", json!({"name": "Toit", "kind": "storey", "elevation": 2510, "storey_height": 2500, "floor_thickness": 4}))["level_id"].clone();
+    t.run(
+        "wall.create",
+        json!({"level_id": top, "points": pts, "closed": true, "thickness": 200, "height": 10}),
+    );
+    let roof = t.run("roof.generate", json!({"level_id": top, "shape": "gable", "pitch_deg": 30, "ridge_direction_deg": 0, "thickness": 200}))["roof_id"].clone();
+    let id = t.run("roof_window.place", json!({"roof_id": roof, "plane_id": 0, "position": [5000, 500], "width_mm": 780, "height_mm": 980}))["window_id"].clone();
+    let planes = json!([
+        {"low_line": [[0, 100], [10000, 100]], "low_height": 2400, "slope_deg": 30},
+        {"low_line": [[10000, 7900], [0, 7900]], "low_height": 2400, "slope_deg": 30},
+    ]);
+    t.run(
+        "ceiling.set",
+        json!({"room_id": room, "planes": planes, "max_height": 2700}),
+    );
+    let found = cuts(&mut t);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(json!(found[0].2), id);
+    // Haut de la fenêtre dans le plafond en pente, sous le toit : 2 400 + 824 × tan 30°.
+    assert!((found[0].0 - 2876.0).abs() < 1.0, "{found:?}");
+    let level = t.ws.docs[&t.doc].project.levels[0].clone();
+    let p = &t.ws.docs[&t.doc].project;
+    let all = plancraft_geom::roof::level_roofs(p, &p.levels[1]);
+    let over = |p: &_| plancraft_geom::ceiling_roof::over(p, &level, &all).len();
+    assert_eq!(over(p), 1);
+    let mut p = p.clone();
+    p.levels[1].elevation -= 900.0;
+    assert_eq!(over(&p), 0, "étage habité entre la pièce et le toit");
+}
+
 /// Un plafond plat qui sort du toit est signalé avec la hauteur du toit à cet endroit ; un plafond qui
 /// suit le toit ne l'est pas, partie plate et lucarne comprises.
 #[test]
@@ -464,6 +549,7 @@ fn exemples_sans_fenetre_coupee() {
     for sample in ["townhouse", "single_storey"] {
         let out = t.run_raw("sample.open", json!({"sample": sample}));
         t.doc = out["doc"].as_str().unwrap().to_owned();
-        assert_eq!(cuts(&mut t), [], "{sample}");
+        let issues = t.run("ceiling.check", json!({}))["issues"].clone();
+        assert_eq!(issues, json!([]), "{sample}");
     }
 }

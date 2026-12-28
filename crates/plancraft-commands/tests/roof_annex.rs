@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-use plancraft_commands::{registry, CommandError, Env, Registry, Workspace};
+use plancraft_commands::{registry, takeoff, CommandError, Env, Registry, Workspace};
 use serde_json::{json, Value};
 
 struct TestEnv(AtomicU64);
@@ -371,4 +371,51 @@ fn rejeu() {
         t.run("history.redo", json!({}));
     }
     assert_eq!(t.ws.docs[&t.doc].project.levels, before.levels);
+}
+
+/// Le toit d'une annexe dépend de celui de sa voisine : les métrés affichés sont ceux d'un calcul
+/// neuf, après chaque commande.
+#[test]
+fn metres_a_jour_avec_la_voisine() {
+    let mut t = T::new(1000.0, 7000.0);
+    t.draw(json!([[9900, 4000], [13900, 4000]]), false);
+    let rooms = [[12_000.0, 2000.0], [12_000.0, 6000.0]].map(|q| t.room(q));
+    let check = |t: &mut T, what: &str| {
+        let shown = t.run("takeoff.compute", json!({}))["lines"].clone();
+        let p = &t.ws.docs[&t.doc].project;
+        let rules = takeoff::rules(&t.ws, &[]);
+        let fresh = takeoff::compute(p, &rules, &mut Default::default());
+        let of = |kind: &str| -> [f64; 2] {
+            let a = shown.as_array().unwrap().iter();
+            let a = a.filter(|l| l["kind"] == kind);
+            let b = fresh.iter().filter(|l| l.kind.as_deref() == Some(kind));
+            [
+                a.map(|l| l["quantity"].as_f64().unwrap()).sum(),
+                b.map(|l| l.quantity).sum(),
+            ]
+        };
+        for kind in ["gutter", "box_gutter", "wall_flashing", "downpipe", "verge"] {
+            let [a, b] = of(kind);
+            assert!((a - b).abs() < 1e-6, "{what}, {kind} : {a} pour {b}");
+        }
+        of("wall_flashing")[0]
+    };
+    let cover = |t: &mut T, k: usize| {
+        let input =
+            json!({"level_id": t.l0, "shape": "shed", "pitch_deg": 10, "room_ids": [rooms[k]]});
+        t.run("roof.generate", input)["roof_id"].clone()
+    };
+    let a = cover(&mut t, 0);
+    let alone = check(&mut t, "une annexe");
+    let b = cover(&mut t, 1);
+    let level = check(&mut t, "deux annexes");
+    t.update(&b, json!({"pitch_deg": 20}));
+    let higher = check(&mut t, "voisine plus pentue");
+    assert!(higher > level + 3.0, "{alone} {level} {higher}");
+    t.run("roof.delete", json!({"roof_id": b}));
+    assert_eq!(check(&mut t, "voisine supprimée"), alone);
+    t.run("history.undo", json!({}));
+    assert_eq!(check(&mut t, "annulation"), higher);
+    t.update(&a, json!({"fall": "inward"}));
+    check(&mut t, "pente vers la maison");
 }

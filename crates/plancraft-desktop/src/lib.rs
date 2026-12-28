@@ -1191,7 +1191,7 @@ impl Desktop {
         let doc = self.doc_or_err()?;
         let mut list = self.execute("level.list", json!({ "doc": doc }))?;
         list["active"] = json!(self.active_level());
-        // L'inspecteur explique le toit choisi, qui n'a pas de formulaire.
+        // L'inspecteur explique le toit choisi, au-dessus de ses réglages.
         let selected = self.selected_ids();
         let mut notices = json!(self
             .project_of_doc(plancraft_commands::roof::notices)

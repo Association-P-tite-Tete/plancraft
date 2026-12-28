@@ -234,6 +234,9 @@ fn dormer_properties(p: &Project, level: &Level, r: &Roof, d: &Dormer) -> Value 
         "depth_mm": d.recess.as_ref().map(|r| r.depth),
         "floor_mm": d.recess.as_ref().map(|r| r.floor),
         "guard_height_mm": d.recess.as_ref().map(|r| r.guard_height.unwrap_or(0.0)),
+        "cheek_thickness_mm": d.cheek_thickness,
+        "front_thickness_mm": d.front_thickness,
+        "roof_thickness_mm": d.roof_thickness,
     })
 }
 
@@ -275,8 +278,15 @@ pub fn applies(command: &str, field: &str, object: &Value) -> bool {
         }
         ("roof_window.update", "mullion_mm") => object["operation"] == "glazed_roof",
         ("dormer.update", "depth_mm" | "floor_mm" | "guard_height_mm") => recessed,
-        // Une terrasse creusée n'a ni toit ni façade à elle.
-        ("dormer.update", _) if recessed => matches!(field, "position" | "width_mm" | "placement"),
+        // Une terrasse creusée n'a pas de toit, et sa forme ne compte pas.
+        ("dormer.update", _) if recessed => matches!(
+            field,
+            "position" | "width_mm" | "placement" | "cheek_thickness_mm" | "front_thickness_mm"
+        ),
+        ("dormer.update", "cheek_thickness_mm") => {
+            object["kind"] != "trapezoid" && object["kind"] != "vent"
+        }
+        ("dormer.update", "front_thickness_mm") => object["kind"] != "vent",
         ("dormer.update", "front_overhang_mm") => object["kind"] == "half_hip",
         ("dormer.update", "pediment") => object["kind"] == "pediment",
         ("dormer.update", "rise_mm") => object["kind"] == "arched",

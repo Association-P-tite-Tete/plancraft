@@ -808,45 +808,80 @@ fn extended(b: &Building, p: &Project, level: &Level, ids: &[ProjectId]) -> Buil
     out
 }
 
+/// Largeur, en mm, sous laquelle un bout de contour est le bord d'un mur, et non un côté du toit.
+const EAR: f64 = 300.0;
+
 /// Emprise d'un toit d'annexe.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Annex {
     pub building: Building,
-    /// Reste du niveau, murs compris : le toit s'arrête contre lui.
-    pub rest: Region,
+    /// Reste du niveau, murs compris : la maison, contre laquelle le toit s'arrête.
+    pub house: Region,
+    /// Annexes sous un autre toit, jusqu'à l'axe des murs communs.
+    pub annexes: Region,
 }
 
-/// Pièce `room` et les murs qui la bordent, jusqu'à leur autre face, angles saillants compris.
-fn with_walls(room: &Region, walls: &[Wall], types: &[WallType]) -> Region {
-    let Some(ring) = room.first() else {
+/// Murs le long d'un côté de pièce.
+struct Beside {
+    /// Direction de l'extérieur de la pièce.
+    out: [f64; 2],
+    /// Du bord de la pièce à l'axe et à l'autre face du plus gros mur, en mm ; `None` sans mur.
+    wall: Option<[f64; 2]>,
+}
+
+/// Mur le long de chaque côté de `ring`.
+fn beside(ring: &[Point], walls: &[Wall], types: &[WallType]) -> Vec<Beside> {
+    let n = ring.len();
+    let side = |k: usize| {
+        let (a, b) = (ring[k], ring[(k + 1) % n]);
+        let d = crate::wall_edit::direction(a, b);
+        let out = [d[1], -d[0]];
+        let len = dist(a, b);
+        let deep = walls.iter().filter_map(|w| {
+            let f = WallFrame::of(w, types);
+            if crate::cross(f.d, d).abs() > 0.02 {
+                return None;
+            }
+            let at = |o: f64| crate::dot(crate::sub(f.at(0.0, o), a), out);
+            let (near, far) = (at(f.lo).min(at(f.hi)), at(f.lo).max(at(f.hi)));
+            let ends = [w.start, w.end].map(|q| crate::dot(crate::sub(q, a), d));
+            let shared = ends[0].max(ends[1]).min(len) - ends[0].min(ends[1]).max(0.0);
+            let beside = (-OVERRUN..=LINING_REACH).contains(&near) && far > 0.0;
+            (beside && shared > 1.0).then_some([(near + far) / 2.0, far])
+        });
+        let wall = deep.max_by(|x, y| x[1].total_cmp(&y[1]));
+        Beside { out, wall }
+    };
+    (0..n).map(side).collect()
+}
+
+/// Pièce `room` et les murs qui la bordent, jusqu'à leur autre face, angles saillants compris. Ouverte,
+/// elle garde la place du mur qui lui manque, de l'épaisseur des autres. Seul l'axe du mur est à elle
+/// contre les pièces `half`, sous un autre toit d'annexe : chacun couvre sa moitié.
+fn with_walls(room: &Room, walls: &[Wall], types: &[WallType], half: &Region) -> Region {
+    let Some(ring) = room.polygon.first() else {
         return Vec::new();
     };
     let n = ring.len();
-    // Avancée de chaque côté : du bord de la pièce à l'autre face du plus gros mur qui le longe.
-    let sides: Vec<([f64; 2], f64)> = (0..n)
-        .map(|k| {
-            let (a, b) = (ring[k], ring[(k + 1) % n]);
-            let d = crate::wall_edit::direction(a, b);
-            let out = [d[1], -d[0]];
-            let len = dist(a, b);
-            let deep = walls.iter().filter_map(|w| {
-                let f = WallFrame::of(w, types);
-                if crate::cross(f.d, d).abs() > 0.02 {
-                    return None;
-                }
-                let at = |o: f64| crate::dot(crate::sub(f.at(0.0, o), a), out);
-                let (near, far) = (at(f.lo).min(at(f.hi)), at(f.lo).max(at(f.hi)));
-                let ends = [w.start, w.end].map(|q| crate::dot(crate::sub(q, a), d));
-                let shared = ends[0].max(ends[1]).min(len) - ends[0].min(ends[1]).max(0.0);
-                let beside = (-OVERRUN..=LINING_REACH).contains(&near) && far > 0.0;
-                (beside && shared > 1.0).then_some(far)
-            });
-            (out, deep.fold(0.0, f64::max))
-        })
-        .collect();
+    let sides = beside(ring, walls, types);
+    let deepest = (sides.iter().filter_map(|s| s.wall)).fold(0.0, |m, w| f64::max(m, w[1]));
+    let missing = match room.state {
+        RoomState::Closed => 0.0,
+        _ => deepest,
+    };
+    let sides = sides.iter().enumerate().map(|(k, s)| {
+        let [axis, far] = s.wall.unwrap_or([missing / 2.0, missing]);
+        let (a, b) = (ring[k], ring[(k + 1) % n]);
+        let beyond = |t: &f64| {
+            let q = [0, 1].map(|i| a[i] + (b[i] - a[i]) * t + s.out[i] * (far + 5.0));
+            half.iter().any(|r| crate::elevation::contains(r, q))
+        };
+        let shared = [0.1, 0.3, 0.5, 0.7, 0.9].iter().any(beyond);
+        (s.out, if shared { axis } else { far })
+    });
     crate::slabs::union(&[
-        room.clone(),
-        crate::slabs::ring_region(&shifted(ring, &sides)),
+        room.polygon[..1].to_vec(),
+        crate::slabs::ring_region(&shifted(ring, &sides.collect::<Vec<_>>())),
     ])
 }
 
@@ -902,6 +937,57 @@ fn trim_spikes(mut r: Vec<Point>) -> Vec<Point> {
     r
 }
 
+/// Contour sans ses oreilles de moins de [`EAR`] de large : le bout d'un mur d'annexe plus épais que
+/// celui de la maison passe devant sa façade, et n'est pas un côté du toit.
+fn trim_ears(mut r: Vec<Point>) -> Vec<Point> {
+    // Côté `k` : bout de l'oreille, entre deux côtés de sens opposés qui tournent du même côté.
+    let ear = |r: &[Point], k: usize| {
+        let n = r.len();
+        let at = |i: usize| r[(k + n + i - 1) % n];
+        let (p, q, s, t) = (at(0), at(1), at(2), at(3));
+        let (a, b) = (
+            crate::wall_edit::direction(p, q),
+            crate::wall_edit::direction(s, t),
+        );
+        let tip = crate::sub(s, q);
+        let convex = crate::cross(a, tip) > 0.0 && crate::cross(tip, b) > 0.0;
+        if !convex || dist(q, s) > EAR || crate::dot(a, b) > -0.9998 {
+            return None;
+        }
+        // Le plus court des deux longs côtés s'en va : l'autre s'arrête où passait le suivant.
+        let (before, after) = (at(n - 1), at(4));
+        let short_last = dist(s, t) < dist(p, q);
+        let (line, next) = match short_last {
+            true => ((p, a), (t, crate::sub(after, t))),
+            false => ((t, b), (p, crate::sub(p, before))),
+        };
+        let den = crate::cross(line.1, next.1);
+        let long = dist(s, t).min(dist(p, q));
+        let u = crate::cross(crate::sub(next.0, line.0), next.1) / den;
+        let x = [line.0[0] + line.1[0] * u, line.0[1] + line.1[1] * u];
+        // La pointe d'un angle aigu n'est pas une oreille : le côté suivant doit la fermer.
+        let near = den.abs() > 1e-6 && dist(x, if short_last { t } else { p }) <= 2.0 * EAR;
+        (near && long <= 4.0 * EAR).then_some((short_last, x))
+    };
+    while let Some((k, (short_last, x))) =
+        (0..r.len()).find_map(|k| (r.len() > 4).then(|| ear(&r, k)).flatten().map(|e| (k, e)))
+    {
+        let n = r.len();
+        // Sommets de l'oreille : son bout, et celui du côté court.
+        let end = if short_last {
+            (k + 2) % n
+        } else {
+            (k + n - 1) % n
+        };
+        r[end] = x;
+        let mut gone = [k, (k + 1) % n];
+        gone.sort_unstable();
+        r.remove(gone[1]);
+        r.remove(gone[0]);
+    }
+    trim_spikes(r)
+}
+
 /// Emprise du toit d'annexe qui couvre les pièces `ids` : leurs murs, sauf ceux qu'elles partagent avec
 /// une pièce qu'il ne couvre pas. `None` si une pièce manque ou si elles ne se touchent pas toutes.
 pub fn annex(p: &Project, level: &Level, ids: &[ProjectId]) -> Option<Annex> {
@@ -913,24 +999,40 @@ pub fn annex(p: &Project, level: &Level, ids: &[ProjectId]) -> Option<Annex> {
     let types = &p.wall_types;
     let closed = own.iter().all(|r| r.state == RoomState::Closed);
     let filled = |r: &&Room| r.polygon[..1].to_vec();
-    let grown = |all: &[&Room]| {
-        let all = all
-            .iter()
-            .map(|r| with_walls(&filled(r), &level.walls, types));
+    let inside = crate::slabs::union(&own.iter().map(filled).collect::<Vec<_>>());
+    let grown = |all: &[&Room], half: &Region| {
+        let all = all.iter().map(|r| with_walls(r, &level.walls, types, half));
         crate::slabs::union(&all.collect::<Vec<_>>())
     };
-    let inside = crate::slabs::union(&own.iter().map(filled).collect::<Vec<_>>());
-    let shut: Vec<&Room> = (others.into_iter())
-        .filter(|r| r.state == RoomState::Closed)
-        .collect();
-    let rest = crate::slabs::difference(&grown(&shut), &inside);
+    // Une pièce ouverte compte tant qu'il lui reste un mur qui ne borde pas aussi l'autre côté.
+    let borders = |r: &Room, w: &Wall| {
+        let sides = beside(&r.polygon[0], std::slice::from_ref(w), types);
+        sides.iter().any(|s| s.wall.is_some())
+    };
+    let stands = |r: &Room, others: &[&Room]| {
+        let alone = |w: &Wall| borders(r, w) && !others.iter().any(|o| borders(o, w));
+        r.state == RoomState::Closed || level.walls.iter().any(alone)
+    };
+    if !own.iter().any(|r| stands(r, &others)) {
+        return None;
+    }
+    let shut = others.iter().copied().filter(|r| stands(r, &own));
+    // Un autre toit d'annexe s'arrête à l'axe du mur commun, comme celui-ci ; la maison garde le sien.
+    let roofed = |r: &&Room| level.roofs.iter().any(|x| x.rooms.contains(&r.id));
+    let (annexes, house): (Vec<&Room>, Vec<&Room>) = shut.partition(roofed);
+    let house = crate::slabs::difference(&grown(&house, &Vec::new()), &inside);
+    let annexes = crate::slabs::difference(&grown(&annexes, &inside), &inside);
+    let rest = crate::slabs::union(&[house.clone(), annexes.clone()]);
     // Seuls les vrais murs comptent : un côté peut longer deux murs d'épaisseurs différentes.
     let solid: Vec<Region> = (crate::slabs::footprint(&level.walls, types).into_iter())
         .map(|r| crate::slabs::ring_region(&r))
         .collect();
-    let walls = crate::slabs::intersection(&grown(&own), &crate::slabs::union(&solid));
+    let whole = grown(&own, &Vec::new());
     let mut body: Vec<Region> = own.iter().map(|r| swollen(&filled(r))).collect();
-    body.push(walls);
+    body.push(match closed {
+        true => crate::slabs::intersection(&whole, &crate::slabs::union(&solid)),
+        false => whole,
+    });
     let body = crate::slabs::difference(&crate::slabs::union(&body), &rest);
     // Contours extérieurs, dans le sens trigonométrique ; les éclats du découpage sont écartés.
     let rings = crate::slabs::union(&[inside, body]).into_iter();
@@ -939,6 +1041,7 @@ pub fn annex(p: &Project, level: &Level, ids: &[ProjectId]) -> Option<Annex> {
     let [ring] = rings.as_slice() else {
         return None;
     };
+    let ring = &trim_ears(ring.clone());
     let within = |w: &&Wall| crate::elevation::contains(ring, middle(w, types));
     let parts: Vec<Wall> = exterior_walls(level)
         .iter()
@@ -953,7 +1056,8 @@ pub fn annex(p: &Project, level: &Level, ids: &[ProjectId]) -> Option<Annex> {
             attached: Vec::new(),
             parts,
         },
-        rest,
+        house,
+        annexes,
     })
 }
 

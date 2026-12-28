@@ -6,6 +6,7 @@
     "command_not_found",
     "doc_not_found",
     "dormer_out_of_plane",
+    "dormer_panels_too_thick",
     "facade_wall_not_found",
     "invalid_input",
     "invalid_slope",
@@ -188,6 +189,17 @@
         "description": "Baie d'une lucarne pendante, créée dans le mur, ou de la façade du fond d'une rentrante ; au\nmilieu de la lucarne.",
         "x-plancraft-mode": "simple"
       },
+      "cheek_thickness_mm": {
+        "description": "Épaisseur des joues, en mm, prise vers l'intérieur ; moins de la moitié de la largeur. Refusée\npour un trapèze et un outeau, qui n'ont pas de joue.\nAbsente : une surface sans épaisseur.",
+        "format": "double",
+        "maximum": 1000.0,
+        "minimum": 1.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "depth_mm": {
         "description": "Profondeur en plan de la terrasse d'une lucarne `recessed`, en mm (1500 par défaut).",
         "exclusiveMinimum": 0,
@@ -227,6 +239,17 @@
         "format": "double",
         "maximum": 2000.0,
         "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "front_thickness_mm": {
+        "description": "Épaisseur de la façade, en mm, prise vers l'intérieur. Refusée pour un outeau.\nAbsente : une surface sans épaisseur.",
+        "format": "double",
+        "maximum": 1000.0,
+        "minimum": 1.0,
         "type": [
           "number",
           "null"
@@ -310,6 +333,17 @@
       "roof_id": {
         "format": "uuid",
         "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "roof_thickness_mm": {
+        "description": "Épaisseur du petit toit, en mm, perpendiculaire à ses versants, sous sa face extérieure ; moins que\nla hauteur de la lucarne. Refusée pour une lucarne `recessed`.\nAbsente : une surface sans épaisseur.",
+        "format": "double",
+        "maximum": 1000.0,
+        "minimum": 1.0,
+        "type": [
+          "number",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       },
       "slope_deg": {
