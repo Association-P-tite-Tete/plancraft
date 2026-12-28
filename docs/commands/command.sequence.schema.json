@@ -4,7 +4,9 @@
   "errors": [
     "command_not_found",
     "doc_not_found",
-    "invalid_input"
+    "invalid_input",
+    "outside_project",
+    "step_not_allowed"
   ],
   "input": {
     "$defs": {

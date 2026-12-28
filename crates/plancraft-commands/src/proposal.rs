@@ -25,6 +25,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 use crate::command::Kind;
+use crate::confined::{within, Reach};
 use crate::confirm::{ConfirmChoice, ConfirmMode, ConfirmPoint, Confirmation, Preview};
 use crate::describe::level_objects;
 use crate::file::Nothing;
@@ -267,13 +268,15 @@ fn create(
     let mut results = Vec::with_capacity(steps.len());
     for (i, s) in steps.iter().enumerate() {
         let kind = reg.entry(&s.command).map(|e| e.kind());
-        if kind.as_ref().is_ok_and(|k| *k != Kind::Write) {
+        if kind.as_ref().is_ok_and(|k| *k != Kind::Write) || crate::interface_only(&s.command) {
             let e = CommandError::new("step_not_allowed").param("command", s.command.clone());
             return Err(step_failed(i, &s.command, &e));
         }
-        let out = reg
-            .execute_from(&s.command, aimed(&s.input, &scratch), ws, Origin::Ui)
-            .map_err(|e| step_failed(i, &s.command, &e))?;
+        // Rien n'est encore accepté : l'essai lit, sans rien changer hors du projet.
+        let out = within(ws, Reach::Draft, &s.command, Some(&scratch), |ws| {
+            reg.execute_from(&s.command, aimed(&s.input, &scratch), ws, Origin::Ui)
+        })
+        .map_err(|e| step_failed(i, &s.command, &e))?;
         results.push(out.output);
     }
     ws.set_confirmation(saved);

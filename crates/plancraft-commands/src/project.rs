@@ -721,6 +721,11 @@ impl Workspace {
         self.env.clone()
     }
 
+    /// Remplace l'environnement de l'hôte et rend le précédent.
+    pub(crate) fn swap_env(&mut self, env: Arc<dyn Env>) -> Arc<dyn Env> {
+        std::mem::replace(&mut self.env, env)
+    }
+
     /// Espace de travail vide sur le même environnement : appels à blanc (S24.4/REQ-05).
     pub fn scratch(&self) -> Workspace {
         Workspace::new(self.env.clone())

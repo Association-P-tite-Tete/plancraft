@@ -27,8 +27,8 @@ dessus, sur les murs en gris ([toiture](toiture.md)). Choisissez un niveau pour 
 
 ## Régler les hauteurs
 
-Double-cliquez une valeur du tableau pour la changer : hauteur d'étage, hauteur sous plafond,
-épaisseur du plancher. Gardez **{{t:levels-propagate}}** coché pour que les étages du dessus suivent.
+Double-cliquez une valeur du tableau pour la changer : altitude, hauteur d'étage, épaisseur du
+plancher. La hauteur sous plafond s'en déduit. Gardez **{{t:levels-propagate}}** coché pour que les étages du dessus suivent.
 
 ## Calques
 

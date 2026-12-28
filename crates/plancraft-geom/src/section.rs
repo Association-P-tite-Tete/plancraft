@@ -479,6 +479,7 @@ fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mu
         for w in &g.windows {
             roof_window(w, a, b, frame, out);
         }
+        let gables = gables(level, &g, a, b, frame);
         // Murs prolongés jusqu'à leur lucarne (S15.6), autour de leurs baies.
         let mut raised: Vec<(ProjectId, f64, Vec<Point>)> = Vec::new();
         for piece in g.rises.iter().flat_map(|r| &r.pieces) {
@@ -499,12 +500,26 @@ fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mu
                 let (Some([a0, a1]), Some([b0, b1])) = (z(q0), z(q1)) else {
                     continue;
                 };
-                let mut poly = vec![[u0, a0], [u1, b0], [u1, b1], [u0, a1]];
+                let mut poly = [[u0, a0], [u1, b0], [u1, b1], [u0, a1]];
                 if u1 < u0 {
                     poly.reverse();
                 }
-                raised.push((piece.wall_id, piece.base, poly.clone()));
-                out.polygon_part(poly, (u1 - u0).abs(), piece.wall_id);
+                // Le pignon d'un mur d'angle garde sa place : le prolongement s'arrête contre lui.
+                let mut rest = vec![poly.iter().map(|q| [q[0], q[1], 0.0]).collect::<Vec<_>>()];
+                for (_, gable) in &gables {
+                    rest = rest
+                        .iter()
+                        .flat_map(|x| crate::roof::subtract_convex(x, gable))
+                        .collect();
+                }
+                for ring in rest {
+                    let poly: Vec<Point> = ring.iter().map(|q| [q[0], q[1]]).collect();
+                    if narrowest(&poly) < MIN_PART {
+                        continue;
+                    }
+                    raised.push((piece.wall_id, piece.base, poly.clone()));
+                    out.polygon_part(poly, (u1 - u0).abs(), piece.wall_id);
+                }
             }
         }
         // Un seul contour pour le mur et son prolongement : ni trait entre les morceaux, ni trait
@@ -518,6 +533,13 @@ fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mu
             let mut lines = Vec::new();
             for ring in union_rings(&polys) {
                 ring_lines(&ring, r.wall_id, &mut lines);
+            }
+            // Contre un pignon : un seul volume plein, posé sur les deux murs de l'angle.
+            let against = |ring: &[Point]| gables.iter().any(|(_, x)| touching(ring, x));
+            if polys.iter().any(|x| against(x)) {
+                let all: Vec<Vec<Point>> = gables.iter().map(|x| x.1.clone()).collect();
+                out.lines.extend(outside(lines, &all));
+                continue;
             }
             let on_base = |l: &Line| {
                 l.object_id == Some(r.wall_id)
@@ -539,41 +561,140 @@ fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mu
             }
             out.lines.extend(lines);
         }
-        for gb in &g.gables {
-            let f = &gb.frame;
-            let Some(w) = level.walls.iter().find(|w| w.id == gb.wall_id) else {
+        // Pignons : une bande par pente, un seul contour par mur.
+        let polys: Vec<Vec<Point>> = raised.into_iter().map(|x| x.2).collect();
+        let mut done: Vec<ProjectId> = Vec::new();
+        for (id, _) in &gables {
+            if done.contains(id) {
                 continue;
-            };
-            let body = f.rect(0.0, w.length(), f.lo, f.hi);
-            for iv in inside_intervals(a, b, std::slice::from_ref(&body)) {
-                let (mut q0, mut q1) = (lerp2(a, b, iv[0]), lerp2(a, b, iv[1]));
-                let (mut u0, mut u1) = (dot(q0, frame.r), dot(q1, frame.r));
-                if u1 < u0 {
-                    std::mem::swap(&mut q0, &mut q1);
-                    std::mem::swap(&mut u0, &mut u1);
+            }
+            done.push(*id);
+            let own = gables.iter().filter(|x| x.0 == *id);
+            let own: Vec<Vec<Point>> = own.map(|x| x.1.clone()).collect();
+            let mut lines = Vec::new();
+            for ring in union_rings(&own) {
+                ring_lines(&ring, *id, &mut lines);
+            }
+            out.lines.extend(outside(lines, &polys));
+        }
+        for (id, poly) in gables {
+            let us = || poly.iter().map(|q| q[0]);
+            let width = us().fold(f64::NEG_INFINITY, f64::max) - us().fold(f64::INFINITY, f64::min);
+            out.polygon_part(poly, width, id);
+        }
+    }
+}
+
+/// Pignons coupés d'une toiture, en bandes `[u, z]` convexes et trigonométriques : une par pente
+/// du haut, pour une coupe dans l'épaisseur du mur.
+fn gables(
+    level: &Level,
+    g: &crate::roof::RoofGeometry,
+    a: Point,
+    b: Point,
+    frame: &Frame,
+) -> Vec<(ProjectId, Vec<Point>)> {
+    let mut out = Vec::new();
+    for gb in &g.gables {
+        let f = &gb.frame;
+        let Some(w) = level.walls.iter().find(|w| w.id == gb.wall_id) else {
+            continue;
+        };
+        let body = f.rect(0.0, w.length(), f.lo, f.hi);
+        for iv in inside_intervals(a, b, std::slice::from_ref(&body)) {
+            let (q0, q1) = (lerp2(a, b, iv[0]), lerp2(a, b, iv[1]));
+            let t_of = |q: Point| dot(sub(q, f.origin), f.d);
+            let (t0, t1) = (t_of(q0), t_of(q1));
+            let mut cuts = vec![0.0, 1.0];
+            if (t1 - t0).abs() > 1e-6 {
+                let at = gb.outline.iter().map(|q| (q[0] - t0) / (t1 - t0));
+                cuts.extend(at.filter(|k| *k > 0.0 && *k < 1.0));
+            }
+            cuts.sort_by(f64::total_cmp);
+            for k in cuts.windows(2) {
+                // Haut juste à l'intérieur de la bande : le pignon peut y faire un ressaut.
+                let end = |k: f64, near: f64| {
+                    let z = gb.top_at(t0 + (t1 - t0) * (k + near));
+                    let z = if z - gb.base < 0.1 { gb.base } else { z };
+                    (dot(lerp2(q0, q1, k), frame.r), z)
+                };
+                let (mut x, mut y) = (end(k[0], 1e-7), end(k[1], -1e-7));
+                if y.0 < x.0 {
+                    std::mem::swap(&mut x, &mut y);
                 }
-                if u1 - u0 < MIN_PART {
+                if y.0 - x.0 < MIN_PART || x.1.max(y.1) <= gb.base + MIN_PART {
                     continue;
                 }
-                let t_of = |q: Point| dot(sub(q, f.origin), f.d);
-                let (z0, z1) = (gb.top_at(t_of(q0)), gb.top_at(t_of(q1)));
-                if z0.max(z1) <= gb.base + MIN_PART {
-                    continue;
+                let mut poly = vec![[x.0, gb.base], [y.0, gb.base], [y.0, y.1], [x.0, x.1]];
+                // Pointe d'un pignon : un triangle.
+                poly.dedup_by(|p, q| (p[1] - q[1]).abs() < 1e-6 && (p[0] - q[0]).abs() < 1e-6);
+                if (x.1 - gb.base).abs() < 1e-6 && poly.len() > 3 {
+                    poly.pop();
                 }
-                let poly = vec![[u0, gb.base], [u1, gb.base], [u1, z1], [u0, z0]];
-                let n = poly.len();
-                for k in 0..n {
-                    out.lines.push(Line {
-                        a: poly[k],
-                        b: poly[(k + 1) % n],
-                        kind: LineKind::Cut,
-                        object_id: Some(gb.wall_id),
-                    });
-                }
-                out.polygon_part(poly, u1 - u0, gb.wall_id);
+                out.push((gb.wall_id, poly));
             }
         }
     }
+    out
+}
+
+/// Écart sous lequel deux parties coupées se touchent, en mm.
+const TOUCH: f64 = 0.05;
+
+/// Part `[t0, t1]` du segment `a → b` dans un polygone convexe trigonométrique, bord compris.
+fn span_in(a: Point, b: Point, poly: &[Point]) -> Option<[f64; 2]> {
+    let d = sub(b, a);
+    let (mut t0, mut t1) = (0.0f64, 1.0f64);
+    let n = poly.len();
+    for k in 0..n {
+        let e = sub(poly[(k + 1) % n], poly[k]);
+        let l = e[0].hypot(e[1]);
+        if l < 1e-9 {
+            continue;
+        }
+        let f0 = cross(e, sub(a, poly[k])) / l + TOUCH;
+        let df = cross(e, d) / l;
+        if df.abs() < 1e-9 {
+            if f0 < 0.0 {
+                return None;
+            }
+        } else if df > 0.0 {
+            t0 = t0.max(-f0 / df);
+        } else {
+            t1 = t1.min(-f0 / df);
+        }
+    }
+    // Un simple contact ne compte pas.
+    ((t1 - t0) * d[0].hypot(d[1]) > 4.0 * TOUCH).then_some([t0, t1])
+}
+
+/// Deux polygones convexes ont un bord commun ou se recouvrent.
+fn touching(a: &[Point], b: &[Point]) -> bool {
+    let n = a.len();
+    (0..n).any(|k| span_in(a[k], a[(k + 1) % n], b).is_some())
+}
+
+/// Traits hors des polygones convexes `polys`, bords communs compris.
+fn outside(lines: Vec<Line>, polys: &[Vec<Point>]) -> Vec<Line> {
+    let mut out = Vec::new();
+    for l in lines {
+        let mut kept = vec![[0.0, 1.0]];
+        for poly in polys {
+            if let Some([t0, t1]) = span_in(l.a, l.b, poly) {
+                kept = crate::framing::cut(&kept, t0, t1);
+            }
+        }
+        let len = sub(l.b, l.a);
+        let len = len[0].hypot(len[1]);
+        for [t0, t1] in kept.into_iter().filter(|k| (k[1] - k[0]) * len > MIN_PART) {
+            out.push(Line {
+                a: lerp2(l.a, l.b, t0),
+                b: lerp2(l.a, l.b, t1),
+                ..l
+            });
+        }
+    }
+    out
 }
 
 /// Fenêtre de toit coupée (S15.8) : cadre et ouvrant pleins, d'un trait fort ; vitrage en trait fin,
@@ -581,7 +702,7 @@ fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mu
 fn roof_window(w: &crate::roof::WindowGeometry, a: Point, b: Point, frame: &Frame, out: &mut Cut) {
     use crate::roof::WindowPart;
     let mut solids: Vec<(WindowPart, Vec<Point>)> = Vec::new();
-    // Chaque pièce est une boîte : six faces à la suite.
+    // Chaque pièce est faite de boîtes convexes : six faces à la suite.
     for faces in w.faces.chunks(6) {
         let sides: Vec<&[[f64; 3]]> = faces.iter().map(|(_, f)| f.as_slice()).collect();
         let polygon = cut_convex(&sides, a, b, frame);
@@ -598,8 +719,9 @@ fn roof_window(w: &crate::roof::WindowGeometry, a: Point, b: Point, frame: &Fram
         for ring in union_rings(&polys) {
             ring_lines(&ring, w.id, &mut out.lines);
         }
+        // Une pièce pliée au droit du toit garde la même épaisseur de dessin partout.
+        let thickness = polys.iter().map(|q| narrowest(q)).fold(0.0, f64::max);
         for polygon in polys {
-            let thickness = narrowest(&polygon);
             out.polygon_part(polygon, thickness, w.id);
         }
     }

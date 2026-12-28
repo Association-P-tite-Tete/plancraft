@@ -81,6 +81,14 @@
         "type": "array",
         "x-plancraft-mode": "simple"
       },
+      "locale": {
+        "description": "Langue des noms (`fr`, `en`…) ; absente : celle du projet.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "margin_pct": {
         "description": "Marge globale en pour cent ; absente : 0.",
         "format": "double",
@@ -187,6 +195,10 @@
               "null"
             ]
           },
+          "name": {
+            "description": "Nom lisible de l'ouvrage dans la langue demandée ; `kind` garde le code.",
+            "type": "string"
+          },
           "phase": {
             "type": [
               "string",
@@ -194,6 +206,7 @@
             ]
           },
           "price_label": {
+            "description": "Libellé donné au prix ; absent s'il est celui que l'application avait rempli : `name` le\nremplace, dans la langue demandée.",
             "type": [
               "string",
               "null"
@@ -243,6 +256,7 @@
           "line_id",
           "category",
           "description_key",
+          "name",
           "quantity",
           "unit",
           "unit_price_cents",

@@ -241,11 +241,8 @@ const C_MARGIN: u32 = 8;
 const C_TOTAL: u32 = 9;
 const C_VAT: u32 = 10;
 
-fn estimate_label(tr: &Tr<'_>, l: &EstimateLine) -> String {
-    l.price_label
-        .clone()
-        .or_else(|| l.label.clone())
-        .unwrap_or_else(|| tr.t(&l.description_key))
+fn estimate_label(l: &EstimateLine) -> String {
+    l.price_label.clone().unwrap_or_else(|| l.name.clone())
 }
 
 fn cents(c: i64) -> f64 {
@@ -290,7 +287,7 @@ pub fn estimate_workbook(
             );
             rows.push(vec![
                 l.code.clone().map_or(Cell::Empty, Cell::text),
-                Cell::text(estimate_label(&tr, l)),
+                Cell::text(estimate_label(l)),
                 Cell::text(tr.trade(&l.trade)),
                 Cell::text(tr.phase(l.phase.as_deref())),
                 Cell::text(room_name(p, l.room_id)),
@@ -422,7 +419,7 @@ fn estimate_csv(p: &Project, lang: &str, lines: &[EstimateLine]) -> Vec<u8> {
         let (_, dec) = qty_fmt(&l.unit);
         rows.push(vec![
             CsvValue::Text(l.code.clone().unwrap_or_default()),
-            CsvValue::Text(estimate_label(&tr, l)),
+            CsvValue::Text(estimate_label(l)),
             CsvValue::Text(tr.trade(&l.trade)),
             CsvValue::Text(tr.phase(l.phase.as_deref())),
             CsvValue::Text(room_name(p, l.room_id)),
@@ -457,6 +454,7 @@ impl Query<Workspace> for EstimateExport {
                 margin_pct: input.margin_pct,
                 overrides: input.overrides,
                 group_by: Vec::new(),
+                locale: input.locale.clone(),
             },
             ws,
         )?;
@@ -510,14 +508,10 @@ const TAKEOFF_COLUMNS: [&str; 7] = [
     "label", "trade", "phase", "room", "level", "quantity", "unit",
 ];
 
-fn takeoff_label(tr: &Tr<'_>, l: &Line) -> String {
-    l.label.clone().unwrap_or_else(|| tr.t(&l.description_key))
-}
-
 fn takeoff_row(p: &Project, tr: &Tr<'_>, l: &Line) -> (Vec<Cell>, Vec<CsvValue>) {
     let (qf, dec) = qty_fmt(&l.unit);
     let texts = [
-        takeoff_label(tr, l),
+        l.name.clone(),
         tr.trade(&l.trade),
         tr.phase(l.phase.as_deref()),
         room_name(p, l.room_id),
@@ -544,7 +538,7 @@ impl Query<Workspace> for TakeoffExport {
     fn run(&self, input: TakeoffExportInput, ws: &Workspace) -> Result<ExportOutput, CommandError> {
         let d = ws.doc(&input.doc)?;
         let p = &d.project;
-        let lines = {
+        let mut lines = {
             let rules = crate::takeoff::rules(ws, &[]);
             let mut cache = d
                 .takeoff
@@ -555,6 +549,10 @@ impl Query<Workspace> for TakeoffExport {
         };
         let lang = language(p, input.locale.as_deref());
         let tr = Tr { lang: &lang };
+        let namer = crate::takeoff_name::Namer::new(p, &lang);
+        for l in &mut lines {
+            l.name = namer.name(l.item());
+        }
         let header: Vec<String> = TAKEOFF_COLUMNS
             .iter()
             .map(|c| tr.t(&format!("export-column-{c}")))

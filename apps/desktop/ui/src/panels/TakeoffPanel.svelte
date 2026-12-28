@@ -29,9 +29,9 @@
   });
   let pending = $derived(toFreeze(estimate));
 
-  async function loadTakeoff(by) {
+  async function loadTakeoff(by, locale) {
     const [out, rooms, lots] = await Promise.all([
-      api.call("takeoff.compute", by ? { group_by: [by] } : {}),
+      api.call("takeoff.compute", { locale, ...(by ? { group_by: [by] } : {}) }),
       api.call("room.list", {}),
       api.call("lot.report", {}),
     ]);
@@ -42,9 +42,9 @@
     };
   }
 
-  async function loadEstimate(m) {
+  async function loadEstimate(m, locale) {
     const [out, project, user] = await Promise.all([
-      api.call("estimate.build", m === null ? {} : { margin_pct: m }),
+      api.call("estimate.build", { locale, ...(m === null ? {} : { margin_pct: m }) }),
       api.call("pricebook.list", { scope: "project" }),
       api.call("pricebook.list", { scope: "user" }),
     ]);
@@ -65,13 +65,13 @@
   // REQ-01, REQ-02, REQ-13 : relecture au changement de regroupement ou du projet.
   $effect(() => {
     stamp;
-    if (app.status.project && tab === "takeoff") guard(loadTakeoff(groupBy));
+    if (app.status.project && tab === "takeoff") guard(loadTakeoff(groupBy, app.lang));
   });
 
   // REQ-03, REQ-04 : la marge saisie relit l'estimation, sans rien écrire dans le projet.
   $effect(() => {
     stamp;
-    if (app.status.project && tab === "estimate") guard(loadEstimate(marginPct));
+    if (app.status.project && tab === "estimate") guard(loadEstimate(marginPct, app.lang));
   });
 
   // REQ-12 : objets de la ligne sélectionnés puis cadrés ; une catégorie que la vue ne sait pas
@@ -92,7 +92,7 @@
 
   // REQ-06 : prix utilisateur pour une ligne sans prix.
   function setPrice(line, unitPriceCents, vatRate) {
-    run(api.call("pricebook.set", priceInput(t, line, unitPriceCents, vatRate)));
+    run(api.call("pricebook.set", priceInput(line, unitPriceCents, vatRate)));
   }
 
   // REQ-07, REQ-08 : une seule opération, après confirmation.

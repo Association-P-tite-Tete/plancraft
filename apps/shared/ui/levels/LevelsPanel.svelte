@@ -163,6 +163,41 @@
   }
 </script>
 
+{#snippet field(l, f)}
+  <div data-field={f}>
+    {#if editing?.id === l.level_id && editing.field === f}
+      <!-- svelte-ignore a11y_autofocus -->
+      <input
+        data-edit={f}
+        class:invalid={editing.invalid}
+        aria-invalid={editing.invalid ? "true" : undefined}
+        bind:value={editing.text}
+        onkeydown={key}
+        onblur={() => (editing = null)}
+        autofocus
+      />
+    {:else if f === "kind"}
+      <select
+        value={l.kind}
+        aria-label={t("levels-kind")}
+        onchange={(e) => write("level.update", { level_id: l.level_id, kind: e.currentTarget.value })}
+      >
+        {#each KINDS as k (k)}
+          <option value={k}>{t(`levels-kind-${k.replace("_", "-")}`)}</option>
+        {/each}
+      </select>
+    {:else if f === "name"}
+      <button type="button" class="cell" data-pick={l.level_id} onclick={() => setLevel(l.level_id)} ondblclick={() => edit(l, f)}>
+        {l.name}
+      </button>
+    {:else if f === "clear_height"}
+      <span>{meters(l[f], lang)}</span>
+    {:else}
+      <button type="button" class="cell" ondblclick={() => edit(l, f)}>{meters(l[f], lang)}</button>
+    {/if}
+  </div>
+{/snippet}
+
 <section class="levels-panel" data-levels-panel aria-label={t("panel-levels-name")}>
   <div class="tabs" role="tablist">
     <button type="button" role="tab" data-levels-tab="levels" aria-selected={tab === "levels"} onclick={() => (tab = "levels")}>
@@ -177,8 +212,7 @@
     <table class="levels">
       <thead>
         <tr>
-          <th>{t("levels-name")}</th>
-          <th>{t("levels-kind")}</th>
+          <th>{t("levels-name")}<br />{t("levels-kind")}</th>
           <th>{t("levels-elevation")}</th>
           <th>{t("levels-storey-height")}</th>
           <th>{t("levels-clear-height")}</th>
@@ -189,7 +223,7 @@
       <tbody>
         {#if roof?.available}
           <tr class:active={roof.shown}>
-            <td colspan="7">
+            <td colspan="6">
               <button type="button" class="cell roof" data-pick="roof" title={t("levels-roof-title")} aria-pressed={roof.shown} onclick={() => setLevel("roof")}>
                 <Icon id="metier-roof" size={20} /> {t("levels-roof")}
               </button>
@@ -198,39 +232,13 @@
         {/if}
         {#each shown as l (l.level_id)}
           <tr data-level={l.level_id} data-level-name={l.name} class:active={!roof?.shown && l.level_id === active}>
-            {#each ["name", "kind", "elevation", "storey_height", "clear_height", "floor_thickness"] as f (f)}
-              <td data-field={f}>
-                {#if editing?.id === l.level_id && editing.field === f}
-                  <!-- svelte-ignore a11y_autofocus -->
-                  <input
-                    data-edit={f}
-                    class:invalid={editing.invalid}
-                    aria-invalid={editing.invalid ? "true" : undefined}
-                    bind:value={editing.text}
-                    onkeydown={key}
-                    onblur={() => (editing = null)}
-                    autofocus
-                  />
-                {:else if f === "kind"}
-                  <select
-                    value={l.kind}
-                    aria-label={t("levels-kind")}
-                    onchange={(e) => write("level.update", { level_id: l.level_id, kind: e.currentTarget.value })}
-                  >
-                    {#each KINDS as k (k)}
-                      <option value={k}>{t(`levels-kind-${k.replace("_", "-")}`)}</option>
-                    {/each}
-                  </select>
-                {:else if f === "name"}
-                  <button type="button" class="cell" data-pick={l.level_id} onclick={() => setLevel(l.level_id)} ondblclick={() => edit(l, f)}>
-                    {l.name}
-                  </button>
-                {:else if f === "clear_height"}
-                  <span>{meters(l[f], lang)}</span>
-                {:else}
-                  <button type="button" class="cell" ondblclick={() => edit(l, f)}>{meters(l[f], lang)}</button>
-                {/if}
-              </td>
+            <!-- Nom et sorte partagent une colonne : le tableau tient dans le panneau étroit. -->
+            <td class="who">
+              {@render field(l, "name")}
+              {@render field(l, "kind")}
+            </td>
+            {#each ["elevation", "storey_height", "clear_height", "floor_thickness"] as f (f)}
+              <td>{@render field(l, f)}</td>
             {/each}
             <td>
               <button type="button" data-level-delete={l.level_id} title={t("levels-delete")} onclick={() => remove(l)}>×</button>
@@ -314,11 +322,20 @@
 
 <style>
   .roof { display: inline-flex; align-items: center; gap: 6px; }
-  .levels-panel { display: grid; gap: 6px; padding: 6px; font-size: 0.923rem; }
+  .levels-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 6px; font-size: 0.923rem; }
   .tabs { display: flex; gap: 4px; }
   .tabs button[aria-selected="true"] { border-bottom: 2px solid var(--accent); }
   table { border-collapse: collapse; width: 100%; }
-  th, td { padding: 2px 4px; text-align: left; white-space: nowrap; }
+  /* Les en-têtes passent à la ligne : aucune colonne ne sort du panneau. */
+  th, td { padding: 2px 3px; text-align: left; vertical-align: top; }
+  th { font-size: 0.846rem; line-height: 1.2; }
+  .who { width: 100%; overflow-wrap: anywhere; }
+  [data-field] { min-height: 24px; display: flex; align-items: center; }
+  [data-field] select, [data-field] input { width: 100%; min-width: 0; }
+  /* WebKit compte le texte entier d'un choix resserré dans la largeur de sa cellule. */
+  [data-field] select { contain: paint; }
+  [data-field="kind"] { margin-top: 2px; }
+  .ghost { min-width: 0; margin: 0; }
   tr.active { background: var(--accent-soft, rgba(0, 0, 0, 0.06)); }
   .cell { border: none; background: none; padding: 0; text-align: left; cursor: default; }
   input.invalid { outline: 2px solid var(--warn); }

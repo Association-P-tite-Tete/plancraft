@@ -31,7 +31,10 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
   pour les scripts). Annuler, rétablir et rejouer ne redemandent jamais.
 - Historique : chaque commande `write` réussie est enregistrée dans l'historique du document
   visé par son champ `doc`, avec son origine (`ui`, `cli`, `mcp`). Une commande qui génère des
-  identifiants les ajoute à l'entrée enregistrée pour que le rejeu les réutilise.
+  identifiants les ajoute à l'entrée enregistrée pour que le rejeu les réutilise. Annuler, rétablir,
+  rejouer et `command.sequence` ne lancent que des commandes `write` (`step_not_allowed`) et ne
+  touchent qu'au projet (`outside_project`). L'essai d'une proposition peut lire un fichier de
+  l'hôte et la bibliothèque de l'utilisateur, sans rien y écrire.
 - Exemples : exécutés en CI sur un espace de travail neuf, avec une horloge et un aléa fixes ;
   une entrée qui vise `doc-1` trouve ouvert un projet neuf « Maison » (`maison.plancraft` dans
   l'appel CLI), avec l'image, le mur, l'équipement, la toiture ou la fenêtre de toit que
@@ -1599,7 +1602,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `steps` | entier (min 0) | oui | Nombre d'étapes exécutées. |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `outside_project`, `step_not_allowed`.
 
 Schéma : [`commands/command.sequence.schema.json`](commands/command.sequence.schema.json)
 
@@ -4446,8 +4449,8 @@ Schéma : [`commands/elevation.update.schema.json`](commands/elevation.update.sc
 
 **read** : Chiffre le métré du projet : prix unitaire, marge et total HT par ligne, totaux HT, TVA par taux et TTC par lot, par phase et pour le projet.
 
-- En bref : entrée `{doc, margin_pct?, overrides?: [{line_id?|trade?, margin_pct?, code?}], group_by?: ["lot"|"phase"|"trade"]}` ; sortie `{lines, totals: {ht_cents, vat_by_rate: [{vat_rate, base_ht_cents, vat_cents}], ttc_cents}, groups?, warnings}` ; requête
-- Une ligne par ligne de métré (`takeoff.compute`, lu sans rien changer) : `line_id`, code et libellé du prix, provenance (`project` puis `user`), quantité, unité, prix unitaire, marge, total HT (`total_ht_cents`), taux de TVA, lot de travaux, phase, lot
+- En bref : entrée `{doc, margin_pct?, overrides?: [{line_id?|trade?, margin_pct?, code?}], group_by?: ["lot"|"phase"|"trade"], locale?}` ; sortie `{lines, totals: {ht_cents, vat_by_rate: [{vat_rate, base_ht_cents, vat_cents}], ttc_cents}, groups?, warnings}` ; requête
+- Une ligne par ligne de métré (`takeoff.compute`, lu sans rien changer) : `line_id`, nom lisible (`name`, langue `locale`), code et libellé du prix (`price_label`, absent quand c'est celui que l'application avait rempli : `name` s'affiche), provenance (`project` puis `user`), quantité, unité, prix unitaire, marge, total HT (`total_ht_cents`), taux de TVA, lot de travaux, phase, lot
 - Prix d'une ligne : celui de `overrides[].code` pour la ligne, sinon le prix de la catégorie de la ligne le plus précis (matériau, sorte), d'abord parmi les prix du projet, puis dans la bibliothèque
 - Marge en pour cent : globale (`margin_pct`, 0 par défaut), remplacée par celle du lot de travaux (`overrides[].trade`) puis par celle de la ligne (`overrides[].line_id`) ; coefficient sur le déboursé : total = quantité × prix × (1 + marge)
 - Calcul en entiers : quantité au millième, centimes, marge au centième de pour cent ; chaque total de ligne arrondi au centime (moitié vers le haut) ; TVA par taux sur la somme HT du groupe, arrondie au centime ; TTC = HT + TVA
@@ -4463,6 +4466,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `group_by` | tableau de `lot`, `phase`, `trade` | non | Regroupements des totaux (`groups`) ; absents : totaux du projet seuls. |
+| `locale` | texte ou `null` | non | Langue des noms (`fr`, `en`…) ; absente : celle du projet. |
 | `margin_pct` | nombre ou `null` | non | Marge globale en pour cent ; absente : 0. |
 | `overrides` | tableau de Override | non | Marges et prix par ligne ou par lot de travaux ; la ligne l'emporte sur le lot. |
 
@@ -5604,6 +5608,7 @@ Schéma : [`commands/history.list.schema.json`](commands/history.list.schema.jso
 **session** : Rétablit la dernière opération annulée (ou tout son groupe).
 
 - En bref : entrée `{doc}` ; sortie `{redone: op_id}` ; rétablit la dernière opération annulée, ou tout son groupe ; une nouvelle commande `write` après une annulation efface ce qui restait à rétablir
+- Erreurs : `nothing_to_redo`, `outside_project`, `step_not_allowed`
 - Story : S01.3
 
 Entrée :
@@ -5618,7 +5623,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `redone` | texte | oui | Opération rétablie (la plus ancienne du groupe). |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `nothing_to_redo`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `nothing_to_redo`, `outside_project`, `step_not_allowed`.
 
 Schéma : [`commands/history.redo.schema.json`](commands/history.redo.schema.json)
 
@@ -5653,7 +5658,7 @@ Schéma : [`commands/history.replay.schema.json`](commands/history.replay.schema
 
 - En bref : entrée `{doc, to?}` ; sortie `{undone: [op_id]}` (de la plus récente à la plus ancienne) ; sans `to`, annule la dernière opération appliquée, ou tout son groupe
 - Retour ciblé (`to`) : annule toutes les opérations plus récentes que `to`, qui reste appliquée, une à une (un groupe peut être coupé) ; « Revenir ici » du panneau Journal de l'application
-- Erreurs : `nothing_to_undo` (rien d'appliqué après `to`), `op_not_found` (`to` absent de l'historique : rien n'est annulé)
+- Erreurs : `nothing_to_undo` (rien d'appliqué après `to`), `op_not_found` (`to` absent de l'historique : rien n'est annulé), `outside_project` et `step_not_allowed` (étape hors du projet)
 - Stories : S01.3, S14.11
 
 Entrée :
@@ -5669,7 +5674,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `undone` | tableau de texte | oui | Opérations annulées, de la plus récente à la plus ancienne. |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `nothing_to_undo`, `op_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `nothing_to_undo`, `op_not_found`, `outside_project`, `step_not_allowed`.
 
 Schéma : [`commands/history.undo.schema.json`](commands/history.undo.schema.json)
 
@@ -11377,7 +11382,7 @@ Schéma : [`commands/proposal.apply.schema.json`](commands/proposal.apply.schema
 - En bref : entrée `{doc, title, steps: [{command, input}]}` ; sortie `{proposal_id, results}` (sortie de chaque étape) ; exécute les étapes sur une copie du projet, l'original et son historique ne changent pas ; hors historique
 - Étapes : commandes de nature `write` seulement ; leur champ `doc` est remplacé par la copie (il peut être omis) ; les validations des étapes prennent leur choix par défaut (l'accord porte sur la proposition entière)
 - Origine : une proposition créée par un agent connecté en MCP ou par l'assistant intégré le garde en mémoire ; l'application la montre dans le bandeau de proposition (S14.13)
-- Erreurs : `doc_not_found`, `step_failed` (`step`, `command`, `cause`, `cause_params` ; `cause` vaut `step_not_allowed` pour une commande qui n'est pas `write`) ; rien n'est créé
+- Erreurs : `doc_not_found`, `step_failed` (`step`, `command`, `cause`, `cause_params` ; `cause` vaut `step_not_allowed` pour une commande qui n'est pas `write` ou réservée à l'interface, `outside_project` pour une étape qui agit hors du projet) ; rien n'est créé
 - Story : S13.2
 
 Entrée :
@@ -15596,8 +15601,9 @@ Schéma : [`commands/surface.report.schema.json`](commands/surface.report.schema
 
 **read** : Renvoie les lignes de métré du projet (catégorie d'ouvrage, quantité, unité, objets d'origine) et leurs totaux, regroupés par niveau, pièce, lot, phase ou lot de travaux.
 
-- En bref : entrée `{doc, group_by?, categories?, level_ids?, rules?, phase_filter?}` ; sortie `{lines, totals, recomputed}` ; requête
-- Lignes : `line_id`, catégorie, lot de travaux (`trade`), clé de libellé, sorte (`kind`) et matériau éventuels, quantité, unité, pièce, lot, niveau, phase, objets d'origine (`object_ids`)
+- En bref : entrée `{doc, group_by?, categories?, level_ids?, rules?, phase_filter?, locale?}` ; sortie `{lines, totals, recomputed}` ; requête
+- Lignes : `line_id`, catégorie, lot de travaux (`trade`), clé de libellé, nom lisible (`name`), code de la sorte (`kind`) et matériau éventuels, quantité, unité, pièce, lot, niveau, phase, objets d'origine (`object_ids`)
+- `name` (lignes et totaux) : ouvrage, sorte et matériau dans la langue `locale`, à défaut celle du projet (« Appareil électrique · Prise 16 A ») ; c'est ce texte que montrent le panneau et les tableaux exportés, `kind` garde le code qui sert aux prix
 - Catégories : `wall_layer` et `partition` (une ligne par couche, m² de face = longueur du tracé × hauteur, vides déduits au-delà du seuil), `lining` (une ligne par couche hors lame d'air, dans la pièce bordée), `floor_covering` et `ceiling` (m² de la pièce, matériau de finition s'il y en a un), `skirting` (ml : périmètre de la pièce moins les portes qui y donnent), `slab` (m³ net), `door`, `window`, `stair`, `electrical` (u, par sorte ; un bloc de n postes compte n), `finish` (m² par face finie, S06.7), `partial_demolition` (m³ de mur démoli pour une baie neuve dans un mur conservé, lot `demolition`, état `demolished`) et `infill` (m³ de rebouchage d'une baie existante démolie, état `new`), S16.3 ; volumes arrondis au millième
 - Phase (S16.3) : chaque ligne d'un objet à phase porte `kept`, `demolished`, `new`, ou `temporary` pour un objet provisoire (étaiement, protection), compté à part ; `phase_filter` ne garde que les lignes des états donnés (les lignes sans phase, pièces et finitions, sont alors écartées)
 - `group_by` : `level`, `room`, `lot`, `phase`, `trade`, combinables ; `totals` additionne par groupe et par ouvrage (catégorie, sorte, matériau, unité) ; sans `group_by`, totaux du projet
@@ -15617,6 +15623,7 @@ Entrée :
 | `doc` | texte | oui | Document visé. |
 | `group_by` | tableau de `level`, `room`, `lot`, `phase`, `trade` | non | Regroupements des totaux ; absents : totaux du projet. |
 | `level_ids` | tableau de texte ou `null` | non | Niveaux retenus ; absents : tous. |
+| `locale` | texte ou `null` | non | Langue des noms (`fr`, `en`…) ; absente : celle du projet. |
 | `phase_filter` | tableau de `kept`, `demolished`, `new`, `temporary` ou `null` | non | États de phase retenus (S16.3) ; absents : toutes les lignes. Une ligne sans phase (pièce, finition) est écartée dès qu'un filtre est donné. |
 | `rules` | tableau de RuleOverride | non | Règles modifiées pour ce calcul, catégorie par catégorie. |
 

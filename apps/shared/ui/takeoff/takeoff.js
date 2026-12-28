@@ -11,11 +11,6 @@ export const GROUPINGS = ["lot", "room", "phase"];
 /** Formats d'export (REQ-11). */
 export const FORMATS = ["xlsx", "ods", "csv"];
 
-/** Clé de traduction d'un code (`floor_covering` → `takeoff-category-floor-covering`). */
-export function codeKey(prefix, code) {
-  return `${prefix}-${String(code).replaceAll("_", "-")}`;
-}
-
 /** Montant en euros selon la langue, depuis des centimes. */
 export function money(cents, lang = "fr") {
   if (cents === undefined || cents === null) return "–";
@@ -30,12 +25,9 @@ export function quantity(q, unit, lang = "fr") {
   return `${n.format(q)} ${shown}`;
 }
 
-/** Désignation d'une ligne ou d'un total : nom de forme, sinon catégorie traduite. */
-export function designation(t, row) {
-  if (row.price_label) return row.price_label;
-  if (row.label) return row.label;
-  const cat = t(codeKey("takeoff-category", row.category));
-  return row.kind ? `${cat} · ${row.kind}` : cat;
+/** Désignation d'une ligne ou d'un total : nom du prix appliqué, sinon celui de la commande. */
+export function designation(row) {
+  return row.price_label || row.name;
 }
 
 /** Nom d'un groupe de totaux `{room_id?, lot_id?, phase?}`. */
@@ -87,12 +79,12 @@ export function cents(text) {
  * code tiré de la catégorie (et du matériau), lié à cette catégorie pour que l'estimation le
  * retrouve.
  */
-export function priceInput(t, line, unitPriceCents, vatRate) {
+export function priceInput(line, unitPriceCents, vatRate) {
   const code = [line.category, line.material_id, line.kind].filter(Boolean).join("-").toUpperCase();
   const input = {
     scope: "user",
     code,
-    label: designation(t, { ...line, price_label: null }),
+    label: line.name,
     unit: line.unit,
     unit_price_cents: unitPriceCents,
     vat_rate: vatRate,
