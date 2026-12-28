@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Pose une porte (battante simple ou double, coulissante en applique, à galandage) dans un mur.",
   "errors": [
+    "bay_out_of_dormer",
     "command_not_found",
     "doc_not_found",
     "invalid_input",

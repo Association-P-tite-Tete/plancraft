@@ -2205,6 +2205,9 @@ fn s15_1_toitures_par_pans_v49() {
             pediment: None,
             rise: None,
             recess: None,
+            cheek_thickness: Some(120.0),
+            front_thickness: Some(150.0),
+            roof_thickness: Some(200.0),
         }],
         windows: vec![RoofWindow {
             id: ProjectId::from_u128(203),
@@ -3142,4 +3145,30 @@ fn releve_en_cours_v85() {
     });
     let s: plancraft_model::Survey = serde_json::from_value(new.clone()).unwrap();
     assert_eq!(serde_json::to_value(&s).unwrap(), new);
+}
+
+/// #761 : épaisseurs facultatives des parois d'une lucarne (format v86), relues à l'identique ; un
+/// fichier v85 n'a rien à réécrire.
+#[test]
+fn epaisseurs_de_lucarne_v86() {
+    use plancraft_model::Dormer;
+    let old = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001", "plane": 0, "kind": "gable",
+        "position": [1000.0, 1000.0], "width": 1200.0, "height": 900.0,
+    });
+    let d: Dormer = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(
+        [d.cheek_thickness, d.front_thickness, d.roof_thickness],
+        [None; 3]
+    );
+    assert_eq!(serde_json::to_value(&d).unwrap(), old);
+    let mut new = old;
+    new["cheek_thickness"] = json!(120.0);
+    new["front_thickness"] = json!(150.0);
+    new["roof_thickness"] = json!(200.0);
+    let d: Dormer = serde_json::from_value(new.clone()).unwrap();
+    assert_eq!(d.roof_thickness, Some(200.0));
+    assert_eq!(serde_json::to_value(&d).unwrap(), new);
+    let v85 = json!({"levels": []});
+    assert_eq!(plancraft_model::v85_to_v86(v85.clone()).unwrap(), v85);
 }

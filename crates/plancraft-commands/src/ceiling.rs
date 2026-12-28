@@ -11,7 +11,6 @@
 //! du projet.
 
 use plancraft_geom::ceiling::{below, contains, height_range};
-use plancraft_geom::roof::RoofGeometry;
 use plancraft_model::{clear_height, Ceiling, CeilingPlane, Level, Project, ProjectId, Room};
 use plancraft_rules::{Referential, RuleError, RuleWarning};
 use schemars::JsonSchema;
@@ -416,8 +415,7 @@ impl Query<Workspace> for CeilingCheck {
         let all: Vec<_> = p.levels.iter().flat_map(of_level).collect();
         for level in p.levels.iter().filter(wanted) {
             let flat = clear_height(level, &p.levels);
-            let here = |g: &&RoofGeometry| g.level_id == level.id;
-            let roofs: Vec<_> = all.iter().filter(here).cloned().collect();
+            let roofs = plancraft_geom::ceiling_roof::over(p, level, &all);
             let cuts = plancraft_geom::ceiling_roof::cuts(p, level, flat, &roofs);
             issues.extend(cuts.into_iter().map(|c| Issue {
                 kind: IssueKind::OpeningCut,

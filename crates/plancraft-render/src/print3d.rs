@@ -72,7 +72,7 @@ pub struct Print3dObject {
 pub struct Print3dWarning {
     /// `thickened`.
     pub code: String,
-    /// Mur ou plancher en cause.
+    /// Mur, plancher ou lucarne en cause.
     pub object_id: ProjectId,
     /// Épaisseur imprimée d'origine et retenue, en mm de maquette.
     pub from_mm: f64,
@@ -223,10 +223,36 @@ fn over(surface: &[RoofFacet], z: f64) -> (Vec<Csg>, f64) {
     (hulls.collect(), top)
 }
 
-/// Solide des toitures d'un niveau : chaque pan et chaque pignon est convexe.
-fn roof_solid(p: &Project, level: &Level) -> Option<Csg> {
+/// Solide des toitures d'un niveau : chaque pan et chaque pignon est convexe, comme chaque morceau
+/// des parois de lucarne dont l'épaisseur est réglée (#761) ; les autres n'ont pas de volume.
+fn roof_solid(
+    p: &Project,
+    level: &Level,
+    min: f64,
+    scale: f64,
+) -> (Option<Csg>, Vec<Print3dWarning>) {
     let mut items = Vec::new();
+    let mut warnings = Vec::new();
+    // Parois trop fines : épaisseur portée au minimum (REQ-05).
+    let mut level = level.clone();
+    for d in level.roofs.iter_mut().flat_map(|r| &mut r.dormers) {
+        let used = plancraft_geom::roof::thicknesses(d);
+        let fields = [
+            &mut d.roof_thickness,
+            &mut d.front_thickness,
+            &mut d.cheek_thickness,
+        ];
+        for (field, used) in fields.into_iter().zip(used) {
+            if let Some(t) = used.filter(|t| t + 1e-9 < min) {
+                warnings.push(thickened(d.id, t, min, scale));
+                *field = Some(min);
+            }
+        }
+    }
+    let level = &level;
     for g in plancraft_geom::roof::level_roofs(p, level) {
+        let solids = g.dormers.iter().flat_map(|d| &d.solids);
+        items.extend(solids.map(|s| Csg::Hull(s.faces.concat())));
         let mut pans: Vec<Vec<P3>> = vec![Vec::new(); g.pans.len()];
         for (i, face) in g.faces() {
             if let Some(v) = pans.get_mut(i) {
@@ -243,7 +269,7 @@ fn roof_solid(p: &Project, level: &Level) -> Option<Csg> {
             items.push(Csg::Hull(gable.faces().into_iter().flatten().collect()));
         }
     }
-    (!items.is_empty()).then_some(Csg::Union(items))
+    ((!items.is_empty()).then_some(Csg::Union(items)), warnings)
 }
 
 fn level_name(level: &Level) -> String {
@@ -299,14 +325,16 @@ pub fn meshes(ws: &Workspace, input: &Print3dInput) -> Result<Model, CommandErro
         .collect();
     let mut solids = Vec::new();
     let mut warnings = Vec::new();
-    let n = chosen.len().max(1) as u8;
+    let n = chosen.len().max(1);
     for (k, level) in chosen.into_iter().enumerate() {
-        ws.progress(5 + 80 * k as u8 / n, Print3d::SUMMARY_KEY)?;
+        ws.progress((5 + 80 * k / n) as u8, Print3d::SUMMARY_KEY)?;
         let (csg, w) = level_solid(p, level, min, input.scale);
         warnings.extend(w);
         let name = level_name(level);
         solids.push((csg, name.clone(), level.id, "level"));
-        if let Some(roof) = roof_solid(p, level) {
+        let (roof, w) = roof_solid(p, level, min, input.scale);
+        warnings.extend(w);
+        if let Some(roof) = roof {
             let mut params = Map::new();
             params.insert("level".into(), json!(name));
             let roof_name =

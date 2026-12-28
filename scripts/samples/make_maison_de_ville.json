@@ -652,7 +652,7 @@
     "wall_ids": [
      "e9ca3dc7-9ec0-5fed-818c-30ce5af66bb7"
     ],
-    "height": 2100
+    "height": 2160
    }
   },
   {
@@ -2039,7 +2039,7 @@
     "level_id": "5d25bbc9-53a0-5dff-b944-f1b6b8e34961",
     "shape": "gable",
     "pitch_deg": 14,
-    "eave_overhang": 150,
+    "eave_overhang": 0,
     "verge_overhang": 0,
     "thickness": 120,
     "ridge_direction_deg": 90,
@@ -8538,6 +8538,48 @@
     "fields": {
      "phase": "Projet"
     }
+   }
+  },
+  {
+   "command": "wall.attach_to_roof",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_ids": [
+     "1dc9064a-4a49-58c9-9ebf-6a1d580b3421",
+     "b6d5084c-516b-549a-bc2c-6759b9a1deb1",
+     "655d4022-d70f-5451-8dd9-5b485fcf7336"
+    ],
+    "roof_id": "7f35504d-bb47-54e1-8f74-15db6fc8e6fd"
+   }
+  },
+  {
+   "command": "wall.attach_to_roof",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_ids": [
+     "2387e42d-42ba-58a1-a893-c36ec1fbd35f",
+     "3cd7b8e5-cbb2-5fd0-8008-edbe2fb3e2fe",
+     "cfab261d-e802-51e2-b61a-8f6fd61671ce"
+    ],
+    "roof_id": "2063b935-bf80-5413-9b91-a598add08265"
+   }
+  },
+  {
+   "command": "wall.attach_to_roof",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_ids": [
+     "5945f9b0-c92a-56fa-82f9-ec8eb96ec8e8"
+    ],
+    "roof_id": "18a4d150-07f9-566d-bc3d-8eb133abba1d"
+   }
+  },
+  {
+   "command": "wall.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "c62254ef-aee1-5d19-8039-67f615edc6dd",
+    "height": 2370
    }
   }
  ]

@@ -444,7 +444,7 @@ fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mu
         let ab = sub(b, a);
         let len = dot(ab, ab).sqrt();
         for d in &g.dormers {
-            for (_, face) in &d.volumes() {
+            for (_, face) in &d.surfaces() {
                 if len < 1e-9 {
                     continue;
                 }
@@ -479,6 +479,25 @@ fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mu
                 });
             }
         }
+        // Leurs parois épaisses : coupées en plein, sans trait entre les morceaux d'une même paroi.
+        for d in g.dormers.iter().filter(|d| !d.solids.is_empty()) {
+            let (u0, k) = (dot(a, frame.r), dot(ab, frame.r) / len.max(1e-9));
+            let mut panels: Vec<(crate::roof::DormerPanel, Vec<Vec<Point>>)> = Vec::new();
+            for s in &d.solids {
+                let Some(ring) = s.slice(a, b) else {
+                    continue;
+                };
+                let ring: Vec<Point> = ring.iter().map(|q| [u0 + k * q[0], q[1]]).collect();
+                out.polygon_part(ring.clone(), s.thickness, d.id);
+                match panels.iter_mut().find(|(p, _)| *p == s.panel) {
+                    Some((_, rings)) => rings.push(ring),
+                    None => panels.push((s.panel, vec![ring])),
+                }
+            }
+            for ring in panels.iter().flat_map(|(_, x)| union_rings(x)) {
+                ring_lines(&ring, d.id, &mut out.lines);
+            }
+        }
         for w in &g.windows {
             roof_window(w, a, b, frame, out);
         }
@@ -499,7 +518,10 @@ fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mu
                 if (u1 - u0).abs() < MIN_PART {
                     continue;
                 }
-                let z = |q: Point| piece.heights_at(dot(sub(q, f.origin), f.d).clamp(t0, t1));
+                let z = |q: Point| {
+                    let q = sub(q, f.origin);
+                    piece.heights_on(dot(q, f.d).clamp(t0, t1), dot(q, f.n))
+                };
                 let (Some([a0, a1]), Some([b0, b1])) = (z(q0), z(q1)) else {
                     continue;
                 };

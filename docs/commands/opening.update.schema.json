@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Modifie une ouverture (position, cotes, type) ou inverse ses paumelles ou son côté d'ouverture.",
   "errors": [
+    "bay_out_of_dormer",
     "command_not_found",
     "doc_not_found",
     "invalid_input",

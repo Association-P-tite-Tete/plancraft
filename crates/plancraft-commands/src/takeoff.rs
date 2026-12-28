@@ -419,6 +419,9 @@ fn fmt_mm(v: f64) -> String {
 /// sa propre descente : il se raccorde au tronçon voisin.
 const MIN_DRAINED_RUN: f64 = 3000.0;
 
+/// Gouttière d'un toit d'annexe sous laquelle elle n'a pas de descente à elle, en mm.
+const MIN_ANNEX_RUN: f64 = 500.0;
+
 /// Longueurs de gouttière qui partagent leurs descentes, le long d'un même égout.
 fn drained_runs(runs: &[f64]) -> Vec<f64> {
     let mut out: Vec<f64> = Vec::new();
@@ -561,6 +564,31 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
             ));
         }
     }
+    // Parois de lucarne dont l'épaisseur est réglée (#761) : volume dessiné, baies et murs déduits,
+    // et surface moyenne qui lui correspond.
+    use plancraft_geom::roof::DormerPanel;
+    for d in &g.dormers {
+        for (panel, kind) in [
+            (DormerPanel::Cheek, "cheek"),
+            (DormerPanel::Front, "front"),
+            (DormerPanel::Roof, "roof"),
+        ] {
+            let solids = || d.solids.iter().filter(|s| s.panel == panel);
+            let Some(thickness) = solids().map(|s| s.thickness).next() else {
+                continue;
+            };
+            let mm3: f64 = solids().map(|s| s.volume()).sum();
+            for (quantity, unit) in [(mm3 / thickness / 1e6, "m2"), (mm3 / 1e9, "m3")] {
+                let part = format!("{kind}-{unit}");
+                let kind = kind.to_owned();
+                let line = roof_line(c, level, "dormer_panel", &part, kind, quantity, unit, d.id);
+                out.extend(line.map(|l| Line {
+                    label: Some(format!("{} mm", fmt_mm(thickness))),
+                    ..l
+                }));
+            }
+        }
+    }
     // Terrasses creusées dans le toit (S15.13/REQ-07) : sol, deux joues et garde-corps.
     for d in g.dormers.iter() {
         let Some(x) = r.dormers.iter().find(|x| x.id == d.id) else {
@@ -628,12 +656,13 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
         .flat_map(|runs| drained_runs(runs))
         .map(|l| l / 1000.0)
         .collect();
-    // Toit d'annexe (S15.15) : solin le long de la maison, et chéneau là où l'eau du pan y arrive.
+    // Toit d'annexe (S15.15) : solin le long de la maison ou du toit voisin plus haut, et chéneau là où
+    // l'eau du pan y arrive.
     let joints = |kinds: &[ArcKind]| -> Vec<f64> {
         let lines = g.lines.iter().filter(|l| kinds.contains(&l.kind));
         lines.map(|l| len3(&l.a, &l.b) / 1000.0).collect()
     };
-    let valleys = joints(&[ArcKind::AbutmentEave]);
+    let valleys = joints(&[ArcKind::AbutmentEave, ArcKind::PartyEave]);
     for (kind, ml) in [
         ("gutter", eaves.iter().sum::<f64>()),
         (
@@ -657,7 +686,11 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
             ));
         }
     }
-    let drained: Vec<f64> = eaves.into_iter().chain(valleys).collect();
+    let mut drained: Vec<f64> = eaves.into_iter().chain(valleys).collect();
+    // Toit d'annexe : un bout de gouttière à l'angle d'un mur commun s'écoule par la gouttière voisine.
+    if !r.rooms.is_empty() && drained.iter().any(|l| *l * 1000.0 >= MIN_ANNEX_RUN) {
+        drained.retain(|l| *l * 1000.0 >= MIN_ANNEX_RUN);
+    }
     if !drained.is_empty() {
         let every = c
             .rule("flashing")
@@ -1068,6 +1101,19 @@ fn prolonged_hash(w: &Wall, roofs: &[RoofGeometry], h: &mut DefaultHasher) {
     }
 }
 
+/// Empreinte d'un toit d'annexe calculé : ses bords changent avec les pièces, la maison et les toits
+/// d'à côté (#533).
+fn beside_hash(id: ProjectId, roofs: &[RoofGeometry], h: &mut DefaultHasher) {
+    for g in roofs.iter().filter(|g| g.roof_id == id) {
+        for l in &g.lines {
+            hash_of(&(l.a, l.b, l.kind as u8), h);
+        }
+        for pan in &g.pans {
+            hash_of(&(pan.edge, pan.plane, &pan.pieces), h);
+        }
+    }
+}
+
 /// Toutes les lignes du projet, par le cache.
 pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     let c = Ctx { p, rules };
@@ -1198,6 +1244,9 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
                 lvl(h);
                 hash_of(r, h);
                 hash_of(&level.walls, h);
+                if !r.rooms.is_empty() {
+                    beside_hash(r.id, roofs, h);
+                }
             });
             cached(r.id, k, &|| roof_lines(&c, level, r), &mut out);
         }
