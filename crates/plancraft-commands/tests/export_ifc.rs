@@ -2093,6 +2093,79 @@ fn s12_20_mur_entre_deux_annexes() {
     assert!(steps > 0, "aucune marche essayée");
 }
 
+/// Maison tournée : le mur commun attaché à un des deux toits d'annexe ne dépasse jamais le plus haut
+/// des deux.
+#[test]
+fn s12_20_mur_commun_d_une_maison_tournee() {
+    for (deg, deep, falls, attached) in [
+        (12, 12_000.0, ["outward", "outward"], 1),
+        (12, 12_000.0, ["inward", "outward"], 1),
+        (30, 12_000.0, ["inward", "outward"], 1),
+        (30, 13_900.0, ["inward", "outward"], 0),
+        (42, 12_000.0, ["inward", "outward"], 1),
+    ] {
+        let of = format!("{deg}° {deep} {falls:?} {attached}");
+        let mut t = T::new();
+        let l0 = t.level(0);
+        let (sin, cos) = f64::from(deg).to_radians().sin_cos();
+        let turn = |x: f64, y: f64| [x * cos - y * sin, x * sin + y * cos];
+        let mut draw = |points: &[[f64; 2]], closed: bool| {
+            let points: Vec<_> = points.iter().map(|q| turn(q[0], q[1])).collect();
+            let input = json!({"level_id": l0, "points": points, "closed": closed, "thickness": 200, "height": 2500});
+            t.ok("wall.create", input)["wall_ids"].clone()
+        };
+        draw(
+            &[
+                [100.0, 100.0],
+                [9900.0, 100.0],
+                [9900.0, 7900.0],
+                [100.0, 7900.0],
+            ],
+            true,
+        );
+        draw(
+            &[[9900.0, 1100.0], [13_900.0, 1100.0], [13_900.0, 4000.0]],
+            false,
+        );
+        let shared = draw(&[[9900.0, 4000.0], [13_900.0, 4000.0]], false)[0].clone();
+        draw(&[[deep, 4000.0], [deep, 6900.0], [9900.0, 6900.0]], false);
+        let mut roofs = Vec::new();
+        for (y, pitch, fall) in [(2500.0, 10, falls[0]), (5500.0, 20, falls[1])] {
+            let level = &t.ws.docs[&t.doc].project.levels[0];
+            let mut rooms = level.rooms.iter();
+            let at = turn(11_000.0, y);
+            let r = rooms.find(|r| plancraft_geom::ceiling::contains(&r.polygon, at));
+            let room = r.expect("pièce").id;
+            let input = json!({"level_id": l0, "shape": "shed", "pitch_deg": pitch, "fall": fall, "eave_overhang": 0, "verge_overhang": 0, "room_ids": [room]});
+            roofs.push(t.ok("roof.generate", input)["roof_id"].clone());
+        }
+        t.ok(
+            "wall.attach_to_roof",
+            json!({"wall_ids": [shared], "roof_id": roofs[attached]}),
+        );
+        let (_, text) = t.export(json!({}));
+        unique_ids(&text, &of);
+        let e = entities(&text);
+        let level = &t.ws.docs[&t.doc].project.levels[0];
+        let roofs = plancraft_geom::roof::level_roofs(&t.ws.docs[&t.doc].project, level);
+        let mut over = 0.0f64;
+        for q in points(&e, entity_of(&e, shared.as_str().unwrap())) {
+            // Plus haut des deux toits en face du point, de part et d'autre du mur.
+            let x = q[0] * cos + q[1] * sin;
+            let beside = |y: f64| {
+                let around = [-3.0, 3.0].map(|dx| turn((x + dx).clamp(10_001.0, 13_999.0), y));
+                let z = around
+                    .iter()
+                    .flat_map(|q| roofs.iter().filter_map(|g| g.underside_at(*q)));
+                z.fold(level.elevation + 2500.0, f64::max)
+            };
+            let top = beside(3990.0).max(beside(4010.0));
+            over = over.max(q[2] - top);
+        }
+        assert!(over < 10.0, "{of} : dépasse de {over} mm");
+    }
+}
+
 /// S12.20 REQ-14 : toutes les formes et poses de lucarnes, toutes les fenêtres de toit et un refend
 /// sous le toit, pour le lecteur libre de la CI.
 #[test]

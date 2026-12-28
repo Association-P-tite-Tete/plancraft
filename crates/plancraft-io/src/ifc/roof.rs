@@ -628,8 +628,12 @@ impl Writer<'_> {
                 // Mur commun à deux annexes : là où le toit suivi s'arrête dans son épaisseur, il
                 // monte comme dans la 3D, sous le plus haut des deux toits.
                 let mut beside: Vec<Gable> = gables.collect();
-                let outline = wall_roof::outline(level, w, g);
-                for ring in wall_roof::above(level, w, &outline) {
+                // Un pignon du toit suivi va déjà jusqu'au plus haut des deux.
+                let rings = match g.gables.iter().any(|x| x.wall_id == w.id) {
+                    true => Vec::new(),
+                    false => wall_roof::above(level, w, &wall_roof::outline(level, w, g)),
+                };
+                for ring in rings {
                     beside.push(Gable {
                         wall_id: w.id,
                         frame: plancraft_geom::WallFrame::of(w, &self.p.wall_types),
@@ -688,7 +692,8 @@ impl Writer<'_> {
         let tucked = g.tucked.iter().filter(|f| f.edge == pan.edge);
         for piece in pan.pieces.iter().cloned().chain(tucked.map(|f| f.plan())) {
             let ring = turned(&piece);
-            if ring.len() < 3 {
+            // Un pan réduit à un trait n'a pas de volume.
+            if ring.len() < 3 || !solid(&ring) {
                 continue;
             }
             let at = |down: f64| -> Vec<P3> {
