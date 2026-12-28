@@ -24,16 +24,36 @@ impl Desktop {
     /// l'interface (REQ-06). Les commandes `test.*` sont refusées hors des essais.
     pub fn ui_call(&mut self, command: &str, args: Value) -> Result<Value, UiError> {
         let input = self.ui_input(command, args)?;
+        if WRITERS.contains(&command) {
+            return self.write_table(command, input);
+        }
         if command == "view.3d.mode" && input.get("sun_preview").is_some() {
             return self.sun_gesture(input);
         }
-        let out = self.execute(command, input)?;
-        if WRITERS.contains(&command) {
-            if let Some(path) = out["path"].as_str() {
-                self.note_written(path);
-            }
+        self.execute(command, input)
+    }
+
+    /// Tableau ou dossier écrit pour un panneau. Donné sans dossier, il ne remplace aucun fichier :
+    /// « metres.csv » déjà là, il devient « metres 2.csv ».
+    fn write_table(&mut self, command: &str, mut input: Value) -> Result<Value, UiError> {
+        let reserved = input["path"].as_str().and_then(|p| self.reserve(p));
+        if let Some(path) = &reserved {
+            input["path"] = json!(path);
         }
-        Ok(out)
+        let out = self.execute(command, input);
+        match (&out, reserved) {
+            (Ok(out), _) => {
+                if let Some(path) = out["path"].as_str() {
+                    self.note_written(path);
+                }
+            }
+            // Rien n'a été écrit : la place prise est rendue.
+            (Err(_), Some(path)) if std::fs::metadata(&path).is_ok_and(|m| m.len() == 0) => {
+                let _ = std::fs::remove_file(&path);
+            }
+            _ => {}
+        }
+        out
     }
 
     /// Entrée d'une commande demandée par un panneau, document ouvert ajouté.
@@ -46,11 +66,6 @@ impl Desktop {
             ));
         }
         let mut args = if args.is_null() { json!({}) } else { args };
-        if WRITERS.contains(&command) {
-            if let Some(path) = args["path"].as_str() {
-                args["path"] = json!(self.full_path(path));
-            }
-        }
         if let (Some(obj), Some(doc)) = (args.as_object_mut(), self.doc.clone()) {
             let takes_doc = self
                 .registry

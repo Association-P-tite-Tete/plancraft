@@ -8,13 +8,17 @@ function reached(node) {
   return [...node.querySelectorAll(REACHED)].filter((e) => !e.disabled && e.tabIndex >= 0 && e.getClientRects().length > 0);
 }
 
+/** Fenêtres ouvertes, la dernière au-dessus : elle seule tient le clavier. */
+const stack = [];
+
 /** Action Svelte : `<div role="dialog" aria-modal="true" tabindex="-1" use:modal>`. */
 export function modal(node) {
   const before = document.activeElement;
+  stack.push(node);
   if (!node.contains(before)) node.focus({ preventScroll: true });
 
   function keydown(e) {
-    if (e.key !== "Tab" || e.defaultPrevented) return;
+    if (stack.at(-1) !== node || e.key !== "Tab" || e.defaultPrevented) return;
     const all = reached(node);
     const at = document.activeElement;
     const edge = e.shiftKey ? all[0] : all.at(-1);
@@ -28,6 +32,7 @@ export function modal(node) {
   document.addEventListener("keydown", keydown);
   return {
     destroy() {
+      stack.splice(stack.indexOf(node), 1);
       document.removeEventListener("keydown", keydown);
       if (before?.isConnected) before.focus({ preventScroll: true });
     },

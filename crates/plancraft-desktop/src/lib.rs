@@ -818,22 +818,38 @@ impl Desktop {
         self.files_dir = Some(dir);
     }
 
-    /// Chemin entier de `path` : dans le dossier du projet, sinon dans celui des documents. Sans
-    /// système de fichiers (navigateur), `path` reste tel quel.
-    pub(crate) fn full_path(&self, path: &str) -> String {
-        let Some(documents) = &self.files_dir else {
-            return path.to_owned();
-        };
+    /// Prend la place du fichier `path` donné sans dossier : dans celui du projet, sinon dans les
+    /// documents, sous un nom libre. Le fichier est créé vide, pour qu'aucun autre programme ne
+    /// prenne ce nom entre-temps. `None` pour un chemin entier, déjà choisi, et sans système de
+    /// fichiers (navigateur).
+    pub(crate) fn reserve(&self, path: &str) -> Option<String> {
+        /// Noms essayés avant de laisser la commande dire son erreur.
+        const TRIES: usize = 1000;
+        let documents = self.files_dir.as_ref()?;
+        let given = std::path::Path::new(path);
+        if given.is_absolute() {
+            return None;
+        }
         let project = self.path().map(std::path::PathBuf::from);
         let beside = project
             .as_ref()
             .and_then(|p| p.parent())
             .filter(|p| p.is_absolute());
-        beside
-            .unwrap_or(documents)
-            .join(path)
-            .to_string_lossy()
-            .into_owned()
+        let first = beside.unwrap_or(documents).join(given);
+        let stem = first.file_stem().unwrap_or_default().to_string_lossy();
+        let extension = first.extension().unwrap_or_default().to_string_lossy();
+        let named = |n: usize| match (n, extension.as_ref()) {
+            (1, _) => first.clone(),
+            (n, "") => first.with_file_name(format!("{stem} {n}")),
+            (n, e) => first.with_file_name(format!("{stem} {n}.{e}")),
+        };
+        let mut new = std::fs::OpenOptions::new();
+        new.write(true).create_new(true);
+        let free = (1..=TRIES).map(named).find(|p| {
+            let taken = new.open(p).err().map(|e| e.kind());
+            taken != Some(std::io::ErrorKind::AlreadyExists)
+        });
+        Some(free.unwrap_or(first).to_string_lossy().into_owned())
     }
 
     /// Retient un fichier écrit à la demande de l'utilisateur ([`Desktop::wrote`]).

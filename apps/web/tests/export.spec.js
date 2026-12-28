@@ -240,3 +240,20 @@ test("barre des fichiers sur une seule ligne à 1024 px", async ({ page }) => {
   const top = async (name) => (await page.locator(`[data-file=${name}]`).boundingBox()).y;
   expect(await top("about")).toBe(await top("new"));
 });
+
+test("À propos par-dessus les Préférences : Tab reste dans la fenêtre du dessus", async ({ page }) => {
+  await page.goto("./");
+  await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+  await page.keyboard.press("Control+,");
+  await expect(page.locator("[data-prefs-modal]")).toBeVisible();
+  await page.evaluate(() => window.plancraft.backend.call("ui_action", { name: "about" }));
+  const about = page.locator("[data-about-modal]");
+  await expect(about.locator("[data-about-version]")).toBeVisible();
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press("Tab");
+    expect(await about.evaluate((e) => e.contains(document.activeElement))).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(about).toHaveCount(0);
+  expect(await page.locator("[data-prefs-modal]").evaluate((e) => e.contains(document.activeElement))).toBe(true);
+});

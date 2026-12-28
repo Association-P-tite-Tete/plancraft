@@ -173,6 +173,28 @@ fn tableau_sans_dossier() {
     assert!(d.wrote(&path));
     assert!(!d.wrote(&documents.join("autre.csv").to_string_lossy()));
 
+    // Un tableau du même nom, peut-être retouché, n'est jamais remplacé.
+    std::fs::write(&path, "retouché").unwrap();
+    let second = export(&mut d);
+    assert_eq!(
+        std::path::Path::new(&second),
+        documents.join("metres 2.csv")
+    );
+    assert!(std::fs::metadata(&second).unwrap().len() > 0);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "retouché");
+    assert!(export(&mut d).ends_with("metres 3.csv"));
+    // Un chemin entier est un choix : il est remplacé.
+    d.ui_call("takeoff.export", json!({ "path": second, "format": "csv" }))
+        .unwrap();
+    assert!(!documents.join("metres 4.csv").exists());
+    // Export refusé : la place prise est rendue.
+    d.ui_call(
+        "takeoff.export",
+        json!({ "path": "refus.csv", "format": "csv", "group_by": ["inconnu"] }),
+    )
+    .unwrap_err();
+    assert!(!documents.join("refus.csv").exists());
+
     let saved = beside.join("maison.plancraft");
     d.ui_call("project.save", json!({ "path": saved.to_string_lossy() }))
         .unwrap();
