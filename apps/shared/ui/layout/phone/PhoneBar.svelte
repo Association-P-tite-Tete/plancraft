@@ -77,9 +77,10 @@
     .actions button:not(.icon-only) { padding-inline: 6px; }
     .actions button:not(.icon-only) :global(.icon) { display: none; }
   }
-  /* Couché, la hauteur manque : actions et destinations sur une ligne. */
+  /* Couché, la hauteur manque : actions et destinations sur une ligne, à la même marge des deux
+     côtés. Sans celle de droite, l'arrondi des largeurs sort la dernière destination de l'écran. */
   @media (orientation: landscape) and (min-width: 560px) and (max-height: 600px) {
-    .phonebar { flex-direction: row; align-items: center; }
+    .phonebar { flex-direction: row; align-items: center; padding-right: var(--space-s); }
     .actions { flex: 1 1 55%; padding-block: 2px; }
     nav { flex: 1 1 45%; }
   }
