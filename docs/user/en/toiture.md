@@ -18,6 +18,8 @@ The Roof tool covers one building of the current level at once, with two slopes 
 The roof is drawn as a dashed line on the plan (`roof.generate`). Without any setting, it has two
 slopes at 35°. Gable walls rise to the slope by themselves.
 
+Select the roof to change its shape, slope, thickness and overhangs in the properties.
+
 ## House, garage and garden wall
 
 The roof goes on the largest closed building of the level, then keeps it: enlarging an outbuilding or

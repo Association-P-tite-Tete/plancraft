@@ -20,6 +20,8 @@ L'outil Toit couvre d'un coup un bâtiment du niveau affiché, avec deux pans pa
 Le toit se dessine en pointillé sur le plan (`roof.generate`). Sans réglage, il a deux pans à 35°.
 Les murs pignons montent seuls jusqu'à la pente.
 
+Sélectionnez le toit pour changer sa forme, sa pente, son épaisseur et ses débords dans les propriétés.
+
 ## Maison, garage et muret
 
 Le toit se pose sur le plus grand bâtiment fermé du niveau, puis il le garde : agrandir une annexe ou
