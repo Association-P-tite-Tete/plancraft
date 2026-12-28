@@ -332,6 +332,8 @@
   .who { width: 100%; overflow-wrap: anywhere; }
   [data-field] { min-height: 24px; display: flex; align-items: center; }
   [data-field] select, [data-field] input { width: 100%; min-width: 0; }
+  /* WebKit compte le texte entier d'un choix resserré dans la largeur de sa cellule. */
+  [data-field] select { contain: paint; }
   [data-field="kind"] { margin-top: 2px; }
   .ghost { min-width: 0; margin: 0; }
   tr.active { background: var(--accent-soft, rgba(0, 0, 0, 0.06)); }
