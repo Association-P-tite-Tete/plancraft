@@ -63,6 +63,19 @@ describe("touches et zones (REQ-01)", () => {
     await waitFor(() => expect(web.container.querySelector("[data-view-tabs]")).toBeTruthy());
     expect(web.container.querySelector("[data-view-keys]")).toBeNull();
   });
+
+  it("Tab reste à l'outil Cote, qui en change le sens (S24.10/REQ-06)", async () => {
+    const state = appState();
+    state.status.command_bar = { ...state.status.command_bar, hint: "dimension-hint-tab" };
+    const backend = fakeBackend(state);
+    setBackend(backend);
+    const { container } = render(App, { panel: "views", viewKeys: true });
+    await waitFor(() => expect(container.querySelector("[data-view-keys]")).toBeTruthy());
+    const relay = container.querySelector("[data-view-keys]");
+    await fireEvent.keyDown(relay, { key: "Tab" });
+    await fireEvent.keyDown(relay, { key: "Tab", shiftKey: true });
+    expect(backend.calls.filter(([c]) => c === "ui_key")).toEqual([["ui_key", { key: "Tab" }]]);
+  });
 });
 
 describe("texte agrandi (REQ-06)", () => {
