@@ -237,6 +237,9 @@ fn dormer(kind: DormerKind, plane: u32, at: Point, w: f64, h: f64) -> Dormer {
         pediment: None,
         rise: None,
         recess: None,
+        cheek_thickness: None,
+        front_thickness: None,
+        roof_thickness: None,
     }
 }
 

@@ -443,3 +443,393 @@ fn autres_annexes_tournees() {
         }
     }
 }
+
+/// Pièce de `p` qui contient le point `q`, donné avant rotation de `deg`.
+fn room_at(p: &Project, q: Point, deg: f64) -> ProjectId {
+    let (s, c) = deg.to_radians().sin_cos();
+    let q = [q[0] * c - q[1] * s, q[0] * s + q[1] * c];
+    let inside = |r: &&Room| plancraft_geom::ceiling::contains(&r.polygon, q);
+    p.levels[0].rooms.iter().find(inside).unwrap().id
+}
+
+fn covering(shape: RoofShape, fall: RoofFall, rooms: Vec<ProjectId>) -> Roof {
+    Roof {
+        fall,
+        rooms,
+        ..roof(shape, &[])
+    }
+}
+
+/// Maison en U ouverte vers le haut, sa cour de 5,60 m, et une annexe qui la remplit jusqu'à `y`.
+fn court(y: f64) -> Vec<(Point, Point)> {
+    let u = [
+        [100.0, 100.0],
+        [13_900.0, 100.0],
+        [13_900.0, 7900.0],
+        [9900.0, 7900.0],
+        [9900.0, 4100.0],
+        [4100.0, 4100.0],
+        [4100.0, 7900.0],
+        [100.0, 7900.0],
+    ];
+    let mut out: Vec<(Point, Point)> = (0..8).map(|k| (u[k], u[(k + 1) % 8])).collect();
+    if y > 7900.0 {
+        out.push(([4100.0, 7900.0], [4100.0, y]));
+        out.push(([9900.0, y], [9900.0, 7900.0]));
+    }
+    out.push(([4100.0, y], [9900.0, y]));
+    out
+}
+
+/// Contours à angles rentrants, murs d'annexe de 200, 250 et 300, tournés : le découpage en morceaux
+/// convexes finit toujours, et la longueur contre la maison ne dépend pas de l'angle.
+#[test]
+fn angles_rentrants_tournes() {
+    let corner = vec![
+        ([100.0, 100.0], [9900.0, 100.0]),
+        ([9900.0, 100.0], [9900.0, 7900.0]),
+        ([9900.0, 7900.0], [100.0, 7900.0]),
+        ([100.0, 7900.0], [100.0, 100.0]),
+        ([9900.0, 1100.0], [13_900.0, 1100.0]),
+        ([13_900.0, 1100.0], [13_900.0, 11_900.0]),
+        ([13_900.0, 11_900.0], [5900.0, 11_900.0]),
+        ([5900.0, 11_900.0], [5900.0, 7900.0]),
+    ];
+    let cases = [
+        (court(7900.0), 8, [7000.0, 6000.0]),
+        (court(9900.0), 8, [7000.0, 6000.0]),
+        (corner, 4, [12_000.0, 4000.0]),
+    ];
+    let shapes = [
+        (RoofShape::Shed, RoofFall::Outward),
+        (RoofShape::Shed, RoofFall::Inward),
+        (RoofShape::Gable, RoofFall::Outward),
+        (RoofShape::Hip, RoofFall::Outward),
+    ];
+    for (lines, own, q) in cases {
+        for thickness in [200.0, 250.0, 300.0] {
+            for (shape, fall) in shapes {
+                let at = |deg: f64| {
+                    let mut p = project(&lines, deg);
+                    p.levels[0].walls[own..]
+                        .iter_mut()
+                        .for_each(|w| w.thickness = thickness);
+                    let regions = room_regions(&p.levels[0].walls, &p.wall_types);
+                    for (r, polygon) in p.levels[0].rooms.iter_mut().zip(regions) {
+                        r.polygon = polygon;
+                    }
+                    of(&p, &covering(shape, fall, vec![room_at(&p, q, deg)]))
+                };
+                let straight = at(0.0);
+                for deg in [3.0, 17.0, 45.0, 90.0, 123.4, 200.0, 315.0] {
+                    let g = at(deg);
+                    let name = format!("{shape:?} {fall:?} {thickness} à {deg}°");
+                    assert_eq!(g.outline.len(), straight.outline.len(), "{name}");
+                    // Faîtages à part : une croupe qui finit juste au ressaut de 200 mm en change le nom.
+                    for kind in [ArcKind::Abutment, ArcKind::AbutmentEave, ArcKind::Eave] {
+                        let gap = length(&g, kind) - length(&straight, kind);
+                        assert!(gap.abs() < 3.0, "{name} : {kind:?} {gap} mm");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Un raccord s'arrête au bout du mur de la maison, même si le toit continue dans son alignement.
+#[test]
+fn raccords_au_bout_du_mur() {
+    let p = project(&court(9900.0), 0.0);
+    let room = room_at(&p, [7000.0, 6000.0], 0.0);
+    let g = of(
+        &p,
+        &covering(RoofShape::Gable, RoofFall::Outward, vec![room]),
+    );
+    let joints = length(&g, ArcKind::Abutment) + length(&g, ArcKind::AbutmentEave);
+    let along: f64 = (g.outline.iter().filter(|e| e.against))
+        .map(|e| (e.b[0] - e.a[0]).hypot(e.b[1] - e.a[1]))
+        .sum();
+    // Les débords des deux bouts d'égout passent devant les murs de la cour.
+    assert!(
+        (joints - along - 600.0).abs() < 1.0,
+        "{joints} pour {along}"
+    );
+}
+
+/// Mur d'annexe plus épais que celui de la maison, dans son alignement : il dépasse de 50 mm devant la
+/// façade, sans faire de côté de plus.
+#[test]
+fn mur_plus_epais_aligne() {
+    for (y1, deg) in [(6000.0, 0.0), (8000.0, 0.0), (8000.0, 17.0)] {
+        let mut p = project(&house(0.0, y1), deg);
+        p.levels[0].walls[4..]
+            .iter_mut()
+            .for_each(|w| w.thickness = 300.0);
+        let regions = room_regions(&p.levels[0].walls, &p.wall_types);
+        for (r, polygon) in p.levels[0].rooms.iter_mut().zip(regions) {
+            r.polygon = polygon;
+        }
+        let room = room_at(&p, [12_000.0, 3000.0], deg);
+        for (shape, fall, pans) in [
+            (RoofShape::Shed, RoofFall::Outward, 1),
+            (RoofShape::Shed, RoofFall::Inward, 1),
+            (RoofShape::Gable, RoofFall::Outward, 2),
+            (RoofShape::Hip, RoofFall::Outward, 3),
+        ] {
+            let g = of(&p, &covering(shape, fall, vec![room]));
+            assert_eq!((g.outline.len(), g.pans.len()), (4, pans), "{shape:?} {y1}");
+            let house_side = g.outline.iter().filter(|e| e.against).count();
+            assert_eq!(house_side, 1);
+            let gutter = length(&g, ArcKind::AbutmentEave);
+            assert_eq!(gutter > 0.0, fall == RoofFall::Inward, "{shape:?} {gutter}");
+        }
+    }
+}
+
+/// Deux annexes accolées, un toit chacune : ils se rejoignent à l'axe du mur commun.
+#[test]
+fn deux_annexes_deux_toits() {
+    let mut lines = house(1000.0, 7000.0);
+    lines.push(([9900.0, 4000.0], [13_900.0, 4000.0]));
+    let mut p = project(&lines, 0.0);
+    let rooms = [[12_000.0, 2000.0], [12_000.0, 6000.0]].map(|q| room_at(&p, q, 0.0));
+    let one = |r| covering(RoofShape::Shed, RoofFall::Outward, vec![r]);
+    let mut roofs = rooms.map(one);
+    roofs[1].id = id(98);
+    p.levels[0].roofs = roofs.to_vec();
+    let rings = roofs.map(|r| {
+        let ring: Vec<Point> = of(&p, &r).outline.iter().map(|e| e.a).collect();
+        bounds(&ring)
+    });
+    assert_eq!(rings[0], [10_000.0, 1000.0, 14_000.0, 4000.0]);
+    assert_eq!(rings[1], [10_000.0, 4000.0, 14_000.0, 7000.0]);
+}
+
+/// Un mur manque, devant, sur le côté ou contre la maison : le toit garde sa place, dit ouvert. Tous
+/// les murs de l'annexe partis, il n'est plus dessiné.
+#[test]
+fn annexe_ouverte_garde_son_toit() {
+    let whole = project(&house(1000.0, 7000.0), 0.0);
+    let room = room_at(&whole, [12_000.0, 4000.0], 0.0);
+    let r = covering(RoofShape::Shed, RoofFall::Outward, vec![room]);
+    let without = |gone: &[usize], open: &[usize]| {
+        let mut p = whole.clone();
+        let mut k = 0;
+        p.levels[0].walls.retain(|_| {
+            k += 1;
+            !gone.contains(&(k - 1))
+        });
+        for i in open {
+            p.levels[0].rooms[*i].state = RoomState::NotClosed;
+        }
+        compute(&p, &p.levels[0], &r)
+    };
+    let full = of(&whole, &r);
+    let own = (whole.levels[0].rooms.iter())
+        .position(|x| x.id == room)
+        .unwrap();
+    for (gone, open) in [
+        (5, vec![own]),
+        (4, vec![own]),
+        (6, vec![own]),
+        (1, vec![0, 1]),
+    ] {
+        let g = without(&[gone], &open).unwrap();
+        assert!(g.open, "mur {gone}");
+        assert_eq!(g.outline, full.outline, "mur {gone}");
+    }
+    assert!(without(&[4, 5, 6], &[own]).is_err());
+}
+
+/// Solins, chéneaux et rives communes de deux toits d'annexe voisins.
+fn joints(roofs: &[RoofGeometry]) -> [f64; 3] {
+    let sum = |kinds: &[ArcKind]| -> f64 {
+        let one = |g: &RoofGeometry| kinds.iter().map(|k| length(g, *k)).sum::<f64>();
+        roofs.iter().map(one).sum()
+    };
+    [
+        sum(&[ArcKind::Abutment, ArcKind::AbutmentEave]),
+        sum(&[ArcKind::AbutmentEave, ArcKind::PartyEave]),
+        sum(&[ArcKind::Rake]),
+    ]
+}
+
+/// Deux annexes de 3 m de large sur 4 m, dos à dos contre la maison : la pente vient de la maison, pas
+/// de la voisine, bien que le mur commun soit plus long. Un seul solin entre elles, si leurs hauteurs
+/// diffèrent, et le mur commun monte au plus haut des deux toits, une seule fois.
+#[test]
+fn deux_annexes_etroites() {
+    for deg in [0.0, 17.0, 90.0, 200.0] {
+        let mut lines = house(1000.0, 7000.0);
+        lines.push(([9900.0, 4000.0], [13_900.0, 4000.0]));
+        let mut p = project(&lines, deg);
+        let party = id(10 + lines.len() as u128 - 1);
+        let rooms = [[12_000.0, 2000.0], [12_000.0, 6000.0]].map(|q| room_at(&p, q, deg));
+        let mut pair = |shapes: [RoofShape; 2], pitch: [f64; 2]| {
+            let mut k = 0;
+            let roofs = rooms.map(|r| {
+                k += 1;
+                Roof {
+                    id: id(90 + k as u128),
+                    pitch_deg: pitch[k - 1],
+                    ..covering(shapes[k - 1], RoofFall::Outward, vec![r])
+                }
+            });
+            p.levels[0].roofs = roofs.to_vec();
+            roofs.map(|r| of(&p, &r))
+        };
+        let shed = [RoofShape::Shed; 2];
+        let risen = |g: &[RoofGeometry]| -> Vec<Gable> {
+            let all = g.iter().flat_map(|g| g.gables.iter());
+            all.filter(|x| x.wall_id == party).cloned().collect()
+        };
+        for (pitch, common) in [
+            ([10.0, 10.0], 0.0),
+            ([10.0, 20.0], 1.0),
+            ([20.0, 10.0], 1.0),
+        ] {
+            let g = pair(shed, pitch);
+            for (x, deg) in g.iter().zip(pitch) {
+                let away = x.outline.iter().find(|e| e.inclined()).unwrap();
+                assert!(!away.against && !away.party, "{deg}");
+                assert_eq!(x.outline.iter().filter(|e| e.against).count(), 1);
+                assert_eq!(x.outline.iter().filter(|e| e.party).count(), 1);
+            }
+            // Le long de la maison (3 m et le débord de rive de 200 mm), puis entre elles : 4 m et le
+            // débord de 300 mm.
+            let [flashing, gutter, _] = joints(&g);
+            let want = 6400.0 + common * 4300.0;
+            assert!(
+                (flashing - want).abs() < 15.0,
+                "{pitch:?} {deg}° : {flashing} pour {want}"
+            );
+            assert_eq!(gutter, 0.0);
+            let walls = risen(&g);
+            assert_eq!(walls.len(), 1, "{pitch:?} {deg}°");
+            let top = walls[0]
+                .outline
+                .iter()
+                .map(|q| q[1])
+                .fold(f64::MIN, f64::max);
+            let high = pitch[0].max(pitch[1]).to_radians().tan();
+            // Le mur part de l'axe du mur de la maison, sous le toit prolongé.
+            assert!(
+                (top - 2500.0 - 4000.0 * high).abs() < 5.0,
+                "{pitch:?} {deg}° : {top}"
+            );
+        }
+        // Deux pentes chacune : l'eau des deux pans se rejoint sur le mur commun, un seul chéneau.
+        let [flashing, gutter, _] = joints(&pair([RoofShape::Gable; 2], [10.0, 10.0]));
+        assert!((flashing - 6400.0).abs() < 700.0, "{flashing}");
+        assert!((gutter - 4200.0).abs() < 2.0, "{gutter}");
+    }
+}
+
+/// Deux annexes côte à côte contre la maison : 5 puis 6 m de large, 3 puis 5,50 m de long.
+fn uneven(deg: f64, falls: [RoofFall; 2], pitch: [f64; 2], depth: [f64; 2]) -> [RoofGeometry; 2] {
+    let (x1, x2) = (9900.0 + depth[0], 9900.0 + depth[1]);
+    let mut lines = house(1000.0, 7000.0)[..4].to_vec();
+    lines[1].1[1] = 13_900.0;
+    lines[2] = ([9900.0, 13_900.0], [100.0, 13_900.0]);
+    lines[3].0[1] = 13_900.0;
+    lines.extend([
+        ([9900.0, 100.0], [x1, 100.0]),
+        ([x1, 100.0], [x1, 5100.0]),
+        ([x1, 5100.0], [9900.0, 5100.0]),
+        ([x1, 5100.0], [x2, 5100.0]),
+        ([x2, 5100.0], [x2, 11_100.0]),
+        ([x2, 11_100.0], [9900.0, 11_100.0]),
+    ]);
+    let mut p = project(&lines, deg);
+    let mut k = 0;
+    let roofs = [[11_000.0, 2000.0], [11_000.0, 8000.0]].map(|q| {
+        k += 1;
+        Roof {
+            id: id(90 + k as u128),
+            pitch_deg: pitch[k - 1],
+            ..covering(RoofShape::Shed, falls[k - 1], vec![room_at(&p, q, deg)])
+        }
+    });
+    p.levels[0].roofs = roofs.to_vec();
+    roofs.map(|r| of(&p, &r))
+}
+
+/// Une annexe courte qui penche vers la maison est haute devant, là où sa voisine plus longue continue :
+/// elle ne fait pas monter le mur de celle-ci, qu'elle ne couvre que de son débord.
+#[test]
+fn annexe_courte_et_haute() {
+    let (inward, outward) = (RoofFall::Inward, RoofFall::Outward);
+    for deg in [0.0, 17.0, 90.0] {
+        for pitch in [[5.0, 10.0], [20.0, 30.0], [40.0, 10.0]] {
+            for fall in [inward, outward] {
+                let g = uneven(deg, [inward, fall], pitch, [3000.0, 5500.0]);
+                // Le mur commun continue devant l'annexe courte, dans la direction de la maison.
+                let beyond = id(10 + 7);
+                let tops = |g: &RoofGeometry| {
+                    let own = g.gables.iter().filter(|x| x.wall_id == beyond);
+                    own.flat_map(|x| x.outline.clone()).collect::<Vec<_>>()
+                };
+                assert!(tops(&g[0]).is_empty(), "{deg}° {pitch:?}");
+                let run = pitch[1].to_radians().tan();
+                for [t, z] in tops(&g[1]) {
+                    let x = match fall {
+                        RoofFall::Inward => 3000.0 + t.min(2500.0),
+                        RoofFall::Outward => 2600.0 - t,
+                    };
+                    // Mur haut de 2,50 m, et au plus la pente de son toit.
+                    assert!(z < 2500.0 + x * run + 60.0, "{deg}° {pitch:?} : {t} {z}");
+                }
+            }
+        }
+    }
+}
+
+/// Deux toits à deux pans de même pente qui se rejoignent sur leur mur commun : un seul chéneau et aucun
+/// solin entre eux, quelle que soit la pente.
+#[test]
+fn cheneau_commun_une_fois() {
+    for deg in [0.0, 17.0] {
+        let mut lines = house(1000.0, 7000.0);
+        lines.push(([9900.0, 4000.0], [13_900.0, 4000.0]));
+        let mut p = project(&lines, deg);
+        let rooms = [[12_000.0, 2000.0], [12_000.0, 6000.0]].map(|q| room_at(&p, q, deg));
+        for pitch in [10.0, 26.0, 27.0, 35.0, 45.0, 60.0] {
+            let mut k = 90;
+            let roofs = rooms.map(|r| {
+                k += 1;
+                Roof {
+                    id: id(k),
+                    pitch_deg: pitch,
+                    ..covering(RoofShape::Gable, RoofFall::Outward, vec![r])
+                }
+            });
+            p.levels[0].roofs = roofs.to_vec();
+            let g = roofs.map(|r| of(&p, &r));
+            let [flashing, gutter, _] = joints(&g);
+            let house: f64 = (g.iter().flat_map(|g| g.outline.iter()))
+                .filter(|e| e.against)
+                .map(|e| (e.b[0] - e.a[0]).hypot(e.b[1] - e.a[1]))
+                .sum();
+            assert!((gutter - 4200.0).abs() < 3.0, "{deg}° {pitch}° : {gutter}");
+            assert!(
+                (flashing - house).abs() < 700.0,
+                "{deg}° {pitch}° : {flashing}"
+            );
+        }
+    }
+}
+
+/// Une maison tournée ne laisse pas de bout de chéneau d'un centimètre.
+#[test]
+fn pas_de_bout_de_cheneau() {
+    let fall = [RoofFall::Outward; 2];
+    for deg in [0.0, 17.0, 45.0, 90.0, 123.4] {
+        for g in uneven(deg, fall, [10.0; 2], [2500.0, 2000.0]) {
+            let kinds = [ArcKind::Eave, ArcKind::PartyEave];
+            for l in g.lines.iter().filter(|l| kinds.contains(&l.kind)) {
+                let run = (l.b[0] - l.a[0]).hypot(l.b[1] - l.a[1]);
+                assert!(!(0.5..10.0).contains(&run), "{deg}° : {:?} {run}", l.kind);
+            }
+        }
+    }
+}

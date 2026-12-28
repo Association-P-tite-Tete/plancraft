@@ -893,9 +893,15 @@ fn ceilings(p: &Project, level: &Level, parts: &mut Vec<Part>) {
     let flat = plancraft_model::clear_height(level, &p.levels);
     // La toiture ne se calcule que si un plafond en pente peut y être percé.
     let roofs = match level.rooms.iter().any(|r| r.ceiling.is_some()) {
-        true => plancraft_geom::roof::level_roofs(p, level),
+        true => {
+            let of_level = |l| plancraft_geom::roof::level_roofs(p, l);
+            let all: Vec<_> = p.levels.iter().flat_map(of_level).collect();
+            plancraft_geom::ceiling_roof::over(p, level, &all)
+        }
         false => Vec::new(),
     };
+    // Juste sous la dalle ou le toit, dont la face se confondrait avec le plafond.
+    let base = level.elevation - FINISH_GAP;
     for room in &level.rooms {
         if room.polygon.is_empty() {
             continue;
@@ -909,14 +915,11 @@ fn ceilings(p: &Project, level: &Level, parts: &mut Vec<Part>) {
         }
         let shape = plancraft_geom::ceiling_roof::shape(level, room, flat, &roofs);
         for piece in &shape.pieces {
-            let z = |q: Point| level.elevation + piece.height_at(q);
+            let z = |q: Point| base + piece.height_at(q);
             part.surface(&piece.region, z, true);
         }
         for face in &shape.reveals {
-            let up: Vec<P3> = face
-                .iter()
-                .map(|q| [q[0], q[1], q[2] + level.elevation])
-                .collect();
+            let up: Vec<P3> = face.iter().map(|q| [q[0], q[1], q[2] + base]).collect();
             polygon(&mut part, &up);
         }
         parts.push(part);
@@ -1643,6 +1646,7 @@ fn roof_walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
                 base: level.elevation + w.height,
                 across: 0.0,
                 miters: Default::default(),
+                lean: Vec::new(),
             };
             gable_parts(p, level, &gable, &mut extra);
         }

@@ -10,7 +10,7 @@
 use plancraft_model::{Ceiling, CeilingPlane, Level, Project, ProjectId, Room};
 
 use crate::ceiling::{clip, contains};
-use crate::roof::{DormerGeometry, DormerPart, RoofGeometry, P3};
+use crate::roof::{DormerGeometry, DormerPanel, DormerPart, RoofGeometry, P3};
 use crate::roof_skeleton::plane_of;
 use crate::rooms::Region;
 use crate::slabs::{area, difference, intersection, ring_region, union};
@@ -124,14 +124,22 @@ impl Hole<'_> {
         self.dormer.is_some_and(floor)
     }
 
+    /// Côté de direction `d`, la trémie à sa gauche, qui borde une lucarne ailleurs qu'à sa façade.
+    fn behind_front(&self, d: Point) -> bool {
+        self.dormer.is_some_and(|x| {
+            let (_, n) = self.roof.outline[x.plane].frame();
+            crate::dot([-d[1], d[0]], n) < 0.99
+        })
+    }
+
     /// Altitude où s'arrête l'habillage du côté de direction `d`, la trémie à sa gauche : le toit
     /// de la lucarne, ou celui de la maison pour une fenêtre et devant la façade d'une lucarne.
     fn top(&self, q: Point, d: Point) -> f64 {
-        let own = self.dormer.filter(|x| {
-            let (_, n) = self.roof.outline[x.plane].frame();
-            crate::dot([-d[1], d[0]], n) < 0.99
-        });
+        let own = self.dormer.filter(|_| self.behind_front(d));
         let z = own.and_then(|x| {
+            if let Some(under) = &x.under {
+                return Some(under.at(q));
+            }
             let roofs = x.faces.iter().filter(|(k, _)| *k == DormerPart::Roof);
             // Le versant le plus proche, le plus haut à un millimètre près : la découpe de la trémie
             // arrondit ses sommets, et le toit d'une lucarne à fronton commence derrière lui.
@@ -147,10 +155,84 @@ impl Hole<'_> {
     }
 }
 
+/// Dessous du toit d'une lucarne au-dessus de `hole` : contours en plan et plans `z = a·x + b·y + c`.
+fn soffits(d: &DormerGeometry, hole: &Region) -> Vec<(Vec<Point>, [f64; 3])> {
+    let Some(under) = &d.under else {
+        let roofs = d.faces.iter().filter(|(k, _)| *k == DormerPart::Roof);
+        return roofs.filter_map(|(_, f)| facet(f)).collect();
+    };
+    let Some([x0, y0, x1, y1]) = bbox(hole.iter().flatten()) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for (i, own) in under.planes.iter().enumerate() {
+        let z = |[a, b, c]: &[f64; 3], q: Point| a * q[0] + b * q[1] + c;
+        let mut zone = vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+        for other in under.planes.iter().take(i).chain(&under.planes[i + 1..]) {
+            zone = clip(&zone, |q| z(own, q) - z(other, q));
+        }
+        for (k, floor) in under.floors.iter().enumerate() {
+            let mut low = clip(&zone, |q| z(own, q) - z(floor, q));
+            for other in under.floors.iter().take(k).chain(&under.floors[k + 1..]) {
+                low = clip(&low, |q| z(other, q) - z(floor, q));
+            }
+            out.push((low, *floor));
+        }
+        for floor in &under.floors {
+            zone = clip(&zone, |q| z(floor, q) - z(own, q));
+        }
+        out.push((zone, *own));
+    }
+    out
+}
+
+/// Emprise en plan des joues et de la façade épaisses d'une lucarne.
+fn walls_of(d: &DormerGeometry) -> Vec<Region> {
+    let solids = d.solids.iter().filter(|s| s.panel != DormerPanel::Roof);
+    let faces = solids.flat_map(|s| &s.faces);
+    faces
+        .filter_map(|f| facet(f))
+        .map(|(plan, _)| ring_region(&plan))
+        .collect()
+}
+
 /// Contour en plan et plan `z = a·x + b·y + c` d'une face de toit vue de dessus.
 fn facet(face: &[P3]) -> Option<(Vec<Point>, [f64; 3])> {
     let plan: Vec<Point> = face.iter().map(|q| [q[0], q[1]]).collect();
     (crate::signed_area(&plan) > SLIVER).then(|| (plan, plane_of(face)))
+}
+
+/// Toits du projet au-dessus du niveau, `all` : les siens, et ceux d'une annexe rangés dans un autre
+/// niveau, avec leurs seules lucarnes et fenêtres qui donnent dans ses pièces. Un toit plus bas que son
+/// plancher, ou séparé de lui par les pièces d'un étage, n'y donne pas ; un niveau dont le plancher est
+/// juste sous le toit ne porte que lui et ne sépare rien.
+pub fn over(p: &Project, level: &Level, all: &[RoofGeometry]) -> Vec<RoofGeometry> {
+    let gives = |g: &RoofGeometry, ring: &[Point]| {
+        let n = ring.len().max(1) as f64;
+        let mid = ring
+            .iter()
+            .fold([0.0; 2], |s, q| [s[0] + q[0] / n, s[1] + q[1] / n]);
+        let Some(z) = g.underside_at(mid) else {
+            return false;
+        };
+        let between =
+            |l: &&Level| l.elevation > level.elevation + 1.0 && l.elevation + LOW_ROOF < z;
+        let mut rooms = p.levels.iter().filter(between).flat_map(|l| &l.rooms);
+        z >= level.elevation + LOW_ROOF && !rooms.any(|r| contains(&r.polygon, mid))
+    };
+    all.iter()
+        .filter_map(|g| {
+            let mut own = g.clone();
+            if g.level_id != level.id {
+                own.dormers.retain(|d| gives(g, &d.footprint));
+                own.windows.retain(|w| gives(g, &w.footprint));
+                if own.dormers.is_empty() && own.windows.is_empty() {
+                    return None;
+                }
+            }
+            Some(own)
+        })
+        .collect()
 }
 
 /// Trémies qui percent le plafond en pente de la pièce, dont `slope` est la partie inclinée.
@@ -165,7 +247,19 @@ fn holes<'a>(
     for g in roofs {
         for d in &g.dormers {
             let rings: Vec<Region> = d.openings().map(|r| ring_region(r)).collect();
-            let region = intersection(&union(&rings), slope);
+            // Le plafond va jusqu'au nu intérieur des parois épaisses.
+            let open = match (d.solids.is_empty(), union(&rings)) {
+                (true, open) => open,
+                (false, open) => difference(&open, &union(&walls_of(d))),
+            };
+            // Une terrasse creusée est dehors : aucun plafond ne la traverse, même plat.
+            let floors = d.faces.iter().filter(|(k, _)| *k == DormerPart::Floor);
+            let floor = floors.flat_map(|(_, f)| f).map(|q| q[2] - level.elevation);
+            let outside = floor.fold(f64::INFINITY, f64::min) < max.unwrap_or(f64::INFINITY);
+            let region = match outside {
+                true => intersection(&open, &room.polygon),
+                false => intersection(&open, slope),
+            };
             if area(&region) > SLIVER {
                 out.push(Hole {
                     region,
@@ -237,11 +331,8 @@ pub fn shape(level: &Level, room: &Room, flat: f64, roofs: &[RoofGeometry]) -> C
         // Sous le toit de la lucarne, puis la partie plate là où il monte plus haut.
         let lid = h.lid.unwrap_or(f64::INFINITY);
         let mut lined: Vec<Region> = Vec::new();
-        let faces = h.dormer.iter().flat_map(|d| &d.faces);
-        for (_, f) in faces.filter(|(k, _)| *k == DormerPart::Roof) {
-            let Some((mut plan, [a, b, c])) = facet(f) else {
-                continue;
-            };
+        let under = h.dormer.iter().flat_map(|d| soffits(d, &h.region));
+        for (mut plan, [a, b, c]) in under {
             let z = [a, b, c - level.elevation - GAP];
             if lid.is_finite() {
                 plan = clip(&plan, |q| z[0] * q[0] + z[1] * q[1] + z[2] - lid);
@@ -273,10 +364,15 @@ pub fn shape(level: &Level, room: &Room, flat: f64, roofs: &[RoofGeometry]) -> C
             for k in 0..ring.len() {
                 let (a, b) = (ring[k], ring[(k + 1) % ring.len()]);
                 let mid = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
-                if crate::dist(a, b) < 1.0 || to_edge(&room.polygon, mid) < 1.0 {
+                if crate::dist(a, b) < 1.0 {
                     continue;
                 }
                 let d = crate::wall_edit::direction(a, b);
+                // Contre un mur, qui peut s'arrêter sous le toit de la lucarne ; jamais devant la
+                // façade de celle-ci, ni devant une fenêtre de toit.
+                if to_edge(&room.polygon, mid) < 1.0 && !h.behind_front(d) {
+                    continue;
+                }
                 let top = |q: Point| (h.top(q, d) - level.elevation).min(lid);
                 // Devant le chant du toit et la jouée, qui sont sur le bord de la trémie ; le bas
                 // touche le plafond.
@@ -362,6 +458,10 @@ fn kinks(f: &dyn Fn(f64) -> f64, a: f64, b: f64, depth: u32, out: &mut Vec<f64>)
         out.push(mid);
         return;
     }
+    // Un changement de pente au milieu même ne se voit dans aucune des deux moitiés.
+    if ((quarter(0.375) + quarter(0.625)) / 2.0 - quarter(0.5)).abs() > 0.001 {
+        out.push(mid);
+    }
     kinks(f, a, mid, depth + 1, out);
     kinks(f, mid, b, depth + 1, out);
 }
@@ -443,22 +543,29 @@ pub fn cuts(p: &Project, level: &Level, flat: f64, roofs: &[RoofGeometry]) -> Ve
                 let z: Vec<f64> = panes.flat_map(|(_, f)| f).map(|q| q[2]).collect();
                 let low = z.iter().copied().fold(f64::INFINITY, f64::min) - level.elevation;
                 let high = z.iter().copied().fold(f64::NEG_INFINITY, f64::max) - level.elevation;
-                if low < lid
-                    && area(&intersection(&ring_region(&d.footprint), &room.polygon)) > SLIVER
-                {
+                // Au-dessus de la partie plate, mais percée dans la partie en pente : son habillage
+                // s'arrête sous elle.
+                let ring = ring_region(&d.footprint);
+                let within = if low < lid { &room.polygon } else { &slope };
+                if low.is_finite() && area(&intersection(&ring, within)) > SLIVER {
                     push(d.id, lid, high);
                 }
             }
             for w in &g.windows {
-                if crosses(level, g, &w.footprint, lid)
+                // Sous un plafond tout plat, une fenêtre des combles perdus n'est pas à la pièce ; dès
+                // qu'il a une partie en pente, la partie plate la cache.
+                if (!slope.is_empty() || crosses(level, g, &w.footprint, lid))
                     && area(&intersection(&ring_region(&w.footprint), &level_part)) > SLIVER
                 {
-                    let top = w.footprint.iter().filter_map(|q| g.underside_at(*q));
-                    push(
-                        w.id,
-                        lid,
-                        top.fold(f64::NEG_INFINITY, f64::max) - level.elevation,
-                    );
+                    // Hauteur du plafond en pente au haut de la fenêtre, ou du toit sous un plafond
+                    // tout plat.
+                    let tops = w.footprint.iter().filter_map(|q| {
+                        let slopes = c.iter().flat_map(|c| &c.planes).map(|h| h.height_at(*q));
+                        let own = slopes.fold(f64::INFINITY, f64::min);
+                        let roof = g.underside_at(*q)? - level.elevation;
+                        Some(own.min(roof))
+                    });
+                    push(w.id, lid, tops.fold(f64::NEG_INFINITY, f64::max));
                 }
             }
         }
@@ -537,4 +644,22 @@ pub fn above_roof(level: &Level, flat: f64, roofs: &[RoofGeometry]) -> Vec<Above
         out.extend(worst);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::kinks;
+
+    #[test]
+    fn un_changement_de_pente_est_trouve_ou_qu_il_soit() {
+        for at in [0.5, 0.25, 0.3, 0.871] {
+            let mut found = Vec::new();
+            let f = |t: f64| 2000.0 + 600.0 * f64::min(t, at);
+            kinks(&f, 0.0, 1.0, 0, &mut found);
+            assert!(
+                found.iter().any(|t| (t - at).abs() < 1e-3),
+                "{at} {found:?}"
+            );
+        }
+    }
 }

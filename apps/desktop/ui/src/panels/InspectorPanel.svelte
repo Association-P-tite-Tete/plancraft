@@ -13,8 +13,14 @@
   let form = $derived(app.inspector);
   let rest = $derived(form && { ...form, fields: form.fields.filter((f) => !pictured(form.command).includes(f.name)) });
   let notice = $derived(app.levels?.roof?.notices?.find((n) => n.selected));
-  // Un toit n'a pas de formulaire : l'explication remplace « pas de propriété modifiable ».
+  // Explication du toit choisi, au-dessus de ses réglages.
   let lines = $derived(noticeLines(notice));
+  // Fenêtres que cache le toit choisi (S15.15) : la montrer la sélectionne à son niveau.
+  let hidden = $derived(notice?.hidden_openings ?? []);
+  async function showOpening(o) {
+    await api.call("selection.set", { object_ids: [o.opening_id], mode: "replace" });
+    await api.setLevel(o.level_id);
+  }
   let choices = $derived(app.levels?.roof?.choices ?? []);
 </script>
 
@@ -22,6 +28,9 @@
   <h2>{t("inspector-title")}</h2>
   {#each lines as key (key)}
     <p class="notice" data-roof-notice={key}>{t(key)}</p>
+  {/each}
+  {#each hidden as o (o.opening_id)}
+    <button type="button" data-hidden-opening={o.opening_id} onclick={() => run(showOpening(o))}>{t("levels-notice-hidden-opening", { width: o.width_mm, height: o.height_mm, level: o.level_name })}</button>
   {/each}
   {#each choices as c (c.key)}
     <!-- Autre emprise possible pour le toit choisi (#726). -->

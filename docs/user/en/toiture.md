@@ -78,6 +78,15 @@ To change a dormer you have placed, click it with **{{t:tool-select}}**: **{{t:i
 its shapes and dimensions. Another shape starts again from its usual slope; clear the
 **{{t:inspector-field-slope_deg}}** field to return to it.
 
+The walls and roof of a dormer are drawn without thickness until you give one:
+**{{t:inspector-field-cheek_thickness_mm}}**, **{{t:inspector-field-front_thickness_mm}}** and
+**{{t:inspector-field-roof_thickness_mm}}**. Enter the real thickness of your build, insulation included:
+PlanCraft suggests none. It is taken inwards: the dormer keeps its size seen from outside, and the window
+drawn by default shrinks if needed, without changing shape, to stay whole between the side walls and
+under the roof. Thicknesses that leave no room for the window are refused. A window whose size you chose
+is never changed. The 3D view, sections, quantities and 3D printing use the thickness; IFC export does
+not yet. Clear the field to remove it.
+
 ## "Check the roof" in the bottom bar
 
 This message appears when a roof is not drawn as you set it (the walls have a shape it cannot follow,

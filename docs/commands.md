@@ -1355,6 +1355,7 @@ Schéma : [`commands/ceiling.below.schema.json`](commands/ceiling.below.schema.j
 
 - En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{kind, value, limit, object_ids, room_id, level_id}]}` ; `opening_cut` : le plafond de la pièce `room_id`, ou son faux plafond, passe à `limit` mm devant l'ouverture (`object_ids`), dont le haut est à `value` mm, la plus petite hauteur qui la dégage ; `above_roof` : le plafond de la pièce monte à `value` mm là où le dessous du toit (`object_ids`), rangé dans ce niveau ou un autre, n'est qu'à `limit` mm, lucarnes à part ; repris par `checks.run`
 - Le plafond n'est jamais déplacé : c'est à l'utilisateur de le monter ou de baisser l'ouverture. En 3D, un plafond en pente s'arrête de lui-même au bord des lucarnes et des fenêtres de toit
+- Une lucarne ou une fenêtre de toit compte même si son toit est rangé dans un autre niveau, sauf si les pièces d'un étage l'en séparent. Au-dessus de la partie plate, elle est signalée quand elle perce la partie en pente ; une fenêtre de toit aussi, dès que la pièce a une partie en pente et que la partie plate la cache, même en entier ; au-dessus d'un plafond tout plat, ni l'une ni l'autre ne l'est
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S04.4
 
@@ -2646,7 +2647,7 @@ largeur de tableau − 2 × huisserie (`frame`).
 **write** : Pose une porte (battante simple ou double, coulissante en applique, à galandage) dans un mur.
 
 - En bref : entrée `{doc, wall_id, offset, width, height, kind, hinge_side?, opens_to?, frame?, opening_id?, index?}` (défauts : `start`, `left`, huisserie 0) ; sortie `{opening_id, clear_width}` ; inverse : `opening.delete`
-- Erreurs : `doc_not_found`, `wall_not_found`, `opening_out_of_wall` (tableau ou logement hors du mur), `opening_overlap` (tableau ou logement sur une autre ouverture du mur ; bord à bord accepté), `wall_too_thin` (galandage dans un mur de moins de 100 mm), `invalid_input` (cotes ≤ 0, huisserie plus large que la moitié du tableau, type inconnu)
+- Erreurs : `doc_not_found`, `wall_not_found`, `bay_out_of_dormer` (cachée par une joue épaisse de lucarne pendante), `opening_out_of_wall` (tableau ou logement hors du mur), `opening_overlap` (tableau ou logement sur une autre ouverture du mur ; bord à bord accepté), `wall_too_thin` (galandage dans un mur de moins de 100 mm), `invalid_input` (cotes ≤ 0, huisserie plus large que la moitié du tableau, type inconnu)
 - Story : S03.4
 
 Entrée :
@@ -2672,7 +2673,7 @@ Sortie :
 | `clear_width` | nombre | oui | Passage libre en mm (largeur de tableau moins l'huisserie). |
 | `opening_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_overlap`, `wall_not_found`, `wall_too_thin`.
+Erreurs : `bay_out_of_dormer`, `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_overlap`, `wall_not_found`, `wall_too_thin`.
 
 Schéma : [`commands/door.place.schema.json`](commands/door.place.schema.json)
 
@@ -2706,10 +2707,11 @@ mur reste plein derrière la lucarne : sa fenêtre est posée devant lui et n'é
 
 **write** : Crée une lucarne (jacobine, capucine, rampante, chien-assis, normande, trapèze, à fronton, bombée, œil-de-bœuf ou outeau) ou une terrasse rentrante, qui perce un pan de toiture.
 
-- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip"|"half_hip"|"trapezoid"|"pediment"|"arched"|"oculus"|"vent", position: [x, y], width_mm, height_mm, slope_deg?, placement?: "roof"|"wall"|"hanging"|"recessed", depth_mm?, floor_mm?, guard_height_mm?, front_overhang_mm?, pediment?: "triangular"|"segmental", rise_mm?, bay?: {kind: "window"|"door", width_mm, height_mm, sill_mm?, opening_id?}, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°), `half_hip` normande (45°, demi-croupe qui déborde de `front_overhang_mm` devant la façade, 300 par défaut), `trapezoid` trapèze (un pan et deux joues à 60°, couvertes), `pediment` à fronton (30°, façade plus haute que le toit, fronton triangulaire ou cintré), `arched` bombée (toit en arc de cercle, flèche `rise_mm` d'un quart de la largeur par défaut, la moitié au plus), `oculus` œil-de-bœuf (baie ronde ou ovale de `width_mm` × `height_mm`, entourée de 100 mm de façade), `vent` outeau (triangle ouvert sans vitrage, sous deux versants) ; le toit de chaque forme compte dans les métrés de couverture ; `front_overhang_mm`, `pediment`, `rise_mm`, et `slope_deg` pour une forme sans pente à régler, sont refusés (`invalid_input`) pour une autre forme ; `placement: "wall"` ramène la façade sur la face extérieure du mur de façade, sans couper l'égout tant qu'aucune baie du mur ne monte dans la lucarne ; `placement: "recessed"` creuse une terrasse dans le pan, de `position` (milieu de son bord bas) vers le haut : `width_mm` × `depth_mm` (1500 par défaut), sol à `floor_mm` du plancher du niveau (0 par défaut), garde-corps de `guard_height_mm` au-dessus du sol (0 ou absent : aucun, hauteur non contrôlée), à l'intérieur des murs extérieurs plus hauts que ce sol (sinon `dormer_out_of_plane`), façade au fond percée de `bay` ; `kind` et `height_mm` sont alors sans effet, `rise_mm` est refusé et s'efface, et la pièce sous la terrasse garde sa surface au sol ; sortie `{dormer_id, opening_id?}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip"|"half_hip"|"trapezoid"|"pediment"|"arched"|"oculus"|"vent", position: [x, y], width_mm, height_mm, slope_deg?, placement?: "roof"|"wall"|"hanging"|"recessed", depth_mm?, floor_mm?, guard_height_mm?, front_overhang_mm?, pediment?: "triangular"|"segmental", rise_mm?, cheek_thickness_mm?, front_thickness_mm?, roof_thickness_mm?, bay?: {kind: "window"|"door", width_mm, height_mm, sill_mm?, opening_id?}, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°), `half_hip` normande (45°, demi-croupe qui déborde de `front_overhang_mm` devant la façade, 300 par défaut), `trapezoid` trapèze (un pan et deux joues à 60°, couvertes), `pediment` à fronton (30°, façade plus haute que le toit, fronton triangulaire ou cintré), `arched` bombée (toit en arc de cercle, flèche `rise_mm` d'un quart de la largeur par défaut, la moitié au plus), `oculus` œil-de-bœuf (baie ronde ou ovale de `width_mm` × `height_mm`, entourée de 100 mm de façade), `vent` outeau (triangle ouvert sans vitrage, sous deux versants) ; le toit de chaque forme compte dans les métrés de couverture ; `front_overhang_mm`, `pediment`, `rise_mm`, et `slope_deg` pour une forme sans pente à régler, sont refusés (`invalid_input`) pour une autre forme ; `placement: "wall"` ramène la façade sur la face extérieure du mur de façade, sans couper l'égout tant qu'aucune baie du mur ne monte dans la lucarne ; `placement: "recessed"` creuse une terrasse dans le pan, de `position` (milieu de son bord bas) vers le haut : `width_mm` × `depth_mm` (1500 par défaut), sol à `floor_mm` du plancher du niveau (0 par défaut), garde-corps de `guard_height_mm` au-dessus du sol (0 ou absent : aucun, hauteur non contrôlée), à l'intérieur des murs extérieurs plus hauts que ce sol (sinon `dormer_out_of_plane`), façade au fond percée de `bay` ; `kind` et `height_mm` sont alors sans effet, `rise_mm` est refusé et s'efface, et la pièce sous la terrasse garde sa surface au sol ; sortie `{dormer_id, opening_id?}` ; inverse : `roof.restore`
+- Épaisseurs (#761) : `cheek_thickness_mm` (joues, moins de la moitié de la largeur), `front_thickness_mm` (façade) et `roof_thickness_mm` (petit toit, moins que la hauteur), de 1 à 1000 mm, sans valeur d'office (`null`) : une paroi sans épaisseur saisie reste une surface. Prises vers l'intérieur, la forme extérieure ne change pas ; reprises par la 3D, les coupes, les métrés (`dormer_panel`) et l'impression 3D, pas par l'export IFC. La baie d'office reste entière et garde sa forme : réduite d'un seul rapport entre les joues et sous le petit toit, jamais plus bas que son appui. `dormer_panels_too_thick` si elle perdrait plus de la moitié de sa largeur et de sa hauteur (moins du quart de sa surface), ou si la façade est aussi épaisse que la lucarne est profonde ; c'est un avis de `roof.list` quand un autre changement y mène. Avis `dormer_window_reduced`, sans refus, dès qu'elle perd plus de la moitié de sa surface. Une baie saisie n'est jamais retaillée : `bay_out_of_dormer` si elle ne tient pas entre les parois. Les autres baies du mur suivent la même règle ; une baie déjà cachée en partie se modifie tant qu'elle ne l'est pas davantage. Le mur d'une lucarne pendante est coupé suivant la pente du petit toit. `invalid_input` pour une paroi que la lucarne n'a pas : joues d'un trapèze ou d'un outeau, façade d'un outeau, toit d'une terrasse creusée
 - Recouvrement : seules comptent les emprises percées dans le pan. Le débord d'une normande passe au-dessus du pan : une fenêtre de toit peut se poser dessous
 - Fronton `segmental` : arc jusqu'à 45° de pente ; au-delà, demi-cercle porté par deux montants, jamais plus large que la lucarne
-- Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `roof_opening_overlap` (place déjà prise par une autre lucarne ou fenêtre de toit), `facade_wall_not_found` (aucun mur de façade sous la lucarne pendante ou à l'aplomb du mur), `bay_out_of_dormer` (baie plus large ou plus haute que la lucarne), `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
+- Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `roof_opening_overlap` (place déjà prise par une autre lucarne ou fenêtre de toit), `facade_wall_not_found` (aucun mur de façade sous la lucarne pendante ou à l'aplomb du mur), `dormer_panels_too_thick` (parois qui ne laissent plus la place à la fenêtre), `bay_out_of_dormer` (baie plus large ou plus haute que la place libre dans la lucarne), `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
 Entrée :
@@ -2717,11 +2719,13 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `bay` | BayInput ou `null` | non | Baie d'une lucarne pendante, créée dans le mur, ou de la façade du fond d'une rentrante ; au milieu de la lucarne. |
+| `cheek_thickness_mm` | nombre ou `null` (min 1.0, max 1000.0) | non | Épaisseur des joues, en mm, prise vers l'intérieur ; moins de la moitié de la largeur. Refusée pour un trapèze et un outeau, qui n'ont pas de joue. Absente : une surface sans épaisseur. |
 | `depth_mm` | nombre ou `null` | non | Profondeur en plan de la terrasse d'une lucarne `recessed`, en mm (1500 par défaut). |
 | `doc` | texte | oui | Document visé. |
 | `dormer_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
 | `floor_mm` | nombre ou `null` (min 0.0) | non | Sol de la terrasse au-dessus du plancher du niveau, en mm (0 par défaut). |
 | `front_overhang_mm` | nombre ou `null` (min 0.0, max 2000.0) | non | Débord du toit d'une normande devant sa façade, en mm (300 par défaut, 2000 au plus). |
+| `front_thickness_mm` | nombre ou `null` (min 1.0, max 1000.0) | non | Épaisseur de la façade, en mm, prise vers l'intérieur. Refusée pour un outeau. Absente : une surface sans épaisseur. |
 | `guard_height_mm` | nombre ou `null` (min 0.0) | non | Hauteur du garde-corps au-dessus du sol de la terrasse, en mm ; 0 ou absente : aucun. |
 | `height_mm` | nombre | oui | Hauteur de la façade au-dessus du pan, en mm. |
 | `kind` | `gable`, `shed`, `reverse`, `hip`, `half_hip`, `trapezoid`, `pediment`, `arched`, `oculus`, `vent` | oui | `gable` (jacobine), `shed` (rampante), `reverse` (chien-assis), `hip` (capucine), `half_hip` (normande), `trapezoid` (trapèze), `pediment` (à fronton), `arched` (bombée), `oculus` (œil-de-bœuf : la baie a la largeur et la hauteur données) ou `vent` (outeau). |
@@ -2731,6 +2735,7 @@ Entrée :
 | `position` | tableau de nombre | oui | Milieu du pied de la façade, en plan `[x, y]`. |
 | `rise_mm` | nombre ou `null` | non | Flèche du toit d'une lucarne `arched`, en mm : un quart de la largeur par défaut, la moitié au plus. |
 | `roof_id` | texte | oui |  |
+| `roof_thickness_mm` | nombre ou `null` (min 1.0, max 1000.0) | non | Épaisseur du petit toit, en mm, perpendiculaire à ses versants, sous sa face extérieure ; moins que la hauteur de la lucarne. Refusée pour une lucarne `recessed`. Absente : une surface sans épaisseur. |
 | `slope_deg` | nombre ou `null` (max 75) | non | Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine, capucine, normande), 30 (à fronton), un tiers du pan (rampante et trapèze, 5 au moins) ou 15 (chien-assis). Refusée pour `arched`, `oculus` et `vent`. |
 | `width_mm` | nombre | oui | Largeur de la façade, en mm. |
 
@@ -2742,7 +2747,7 @@ Sortie :
 | `opening_id` | texte ou `null` | non | Baie créée dans le mur avec une lucarne pendante. |
 | `slope_reset` | booléen | non | Vrai si la pente réglée à la main a été remise d'office, le type ayant changé. |
 
-Erreurs : `bay_out_of_dormer`, `command_not_found`, `doc_not_found`, `dormer_out_of_plane`, `facade_wall_not_found`, `invalid_input`, `invalid_slope`, `no_exterior_walls`, `opening_out_of_wall`, `opening_overlap`, `roof_not_found`, `roof_opening_overlap`.
+Erreurs : `bay_out_of_dormer`, `command_not_found`, `doc_not_found`, `dormer_out_of_plane`, `dormer_panels_too_thick`, `facade_wall_not_found`, `invalid_input`, `invalid_slope`, `no_exterior_walls`, `opening_out_of_wall`, `opening_overlap`, `roof_not_found`, `roof_opening_overlap`.
 
 Exemple :
 
@@ -2788,19 +2793,21 @@ Schéma : [`commands/dormer.delete.schema.json`](commands/dormer.delete.schema.j
 
 **write** : Modifie une lucarne : pan, type, position, largeur, hauteur, pente de son toit.
 
-- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?, placement?, front_overhang_mm?, pediment?, rise_mm?, depth_mm?, floor_mm?, guard_height_mm?}` ; un changement de `kind` efface les réglages propres à l'ancienne forme ; `placement` prend les mêmes valeurs qu'à la création ; `placement: "roof"` ou `"wall"` retire du mur la baie d'une lucarne pendante ; `slope_deg: null` rend la pente d'office du type, et changer `kind` sans donner `slope_deg` la rend aussi (`slope_reset: true` si une pente réglée est ainsi effacée) ; sortie `{dormer_id, slope_reset?}` ; inverse : `roof.restore`
-- Erreurs : `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `roof_opening_overlap` (place déjà prise par une autre lucarne ou fenêtre de toit), `facade_wall_not_found`, `bay_out_of_dormer`, `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
+- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?, placement?, front_overhang_mm?, pediment?, rise_mm?, depth_mm?, floor_mm?, guard_height_mm?, cheek_thickness_mm?, front_thickness_mm?, roof_thickness_mm?}` ; une épaisseur à `null` est retirée, et part avec la paroi que la nouvelle forme n'a plus ; un changement de `kind` efface les réglages propres à l'ancienne forme ; `placement` prend les mêmes valeurs qu'à la création ; `placement: "roof"` ou `"wall"` retire du mur la baie d'une lucarne pendante ; `slope_deg: null` rend la pente d'office du type, et changer `kind` sans donner `slope_deg` la rend aussi (`slope_reset: true` si une pente réglée est ainsi effacée) ; sortie `{dormer_id, slope_reset?}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `dormer_panels_too_thick`, `roof_opening_overlap` (place déjà prise par une autre lucarne ou fenêtre de toit), `facade_wall_not_found`, `bay_out_of_dormer`, `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `cheek_thickness_mm` | nombre ou `null` (min 1.0, max 1000.0) | non | Épaisseur des joues, en mm, prise vers l'intérieur ; moins de la moitié de la largeur. Refusée pour un trapèze et un outeau, qui n'ont pas de joue. Absente : gardée ; `null` ou vide : retirée, la paroi redevient une surface. |
 | `depth_mm` | nombre ou `null` | non | Profondeur en plan de la terrasse d'une lucarne `recessed`, en mm (1500 par défaut). |
 | `doc` | texte | oui | Document visé. |
 | `dormer_id` | texte | oui |  |
 | `floor_mm` | nombre ou `null` (min 0.0) | non | Sol de la terrasse au-dessus du plancher du niveau, en mm (0 par défaut). |
 | `front_overhang_mm` | nombre ou `null` (min 0.0, max 2000.0) | non | Débord du toit d'une normande devant sa façade, en mm (300 par défaut, 2000 au plus). |
+| `front_thickness_mm` | nombre ou `null` (min 1.0, max 1000.0) | non | Épaisseur de la façade, en mm, prise vers l'intérieur. Refusée pour un outeau. Absente : gardée ; `null` ou vide : retirée, la paroi redevient une surface. |
 | `guard_height_mm` | nombre ou `null` (min 0.0) | non | Hauteur du garde-corps au-dessus du sol de la terrasse, en mm ; 0 ou absente : aucun. |
 | `height_mm` | nombre ou `null` | non |  |
 | `kind` | `gable`, `shed`, `reverse`, `hip`, `half_hip`, `trapezoid`, `pediment`, `arched`, `oculus`, `vent` ou `null` | non |  |
@@ -2809,6 +2816,7 @@ Entrée :
 | `plane_id` | entier ou `null` (min 0) | non |  |
 | `position` | tableau de nombre ou `null` | non |  |
 | `rise_mm` | nombre ou `null` | non | Flèche du toit d'une lucarne `arched`, en mm : un quart de la largeur par défaut, la moitié au plus. |
+| `roof_thickness_mm` | nombre ou `null` (min 1.0, max 1000.0) | non | Épaisseur du petit toit, en mm, perpendiculaire à ses versants, sous sa face extérieure ; moins que la hauteur de la lucarne. Refusée pour une lucarne `recessed`. Absente : gardée ; `null` ou vide : retirée, la paroi redevient une surface. |
 | `slope_deg` | nombre ou `null` (max 75) | non | Pente du toit de la lucarne, en degrés ; `null` ou vide : pente d'office de son type. Absente : gardée, ou d'office si `kind` change. |
 | `width_mm` | nombre ou `null` | non |  |
 
@@ -2820,7 +2828,7 @@ Sortie :
 | `opening_id` | texte ou `null` | non | Baie créée dans le mur avec une lucarne pendante. |
 | `slope_reset` | booléen | non | Vrai si la pente réglée à la main a été remise d'office, le type ayant changé. |
 
-Erreurs : `bay_out_of_dormer`, `command_not_found`, `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `facade_wall_not_found`, `invalid_input`, `invalid_slope`, `no_exterior_walls`, `opening_out_of_wall`, `opening_overlap`, `roof_opening_overlap`.
+Erreurs : `bay_out_of_dormer`, `command_not_found`, `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `dormer_panels_too_thick`, `facade_wall_not_found`, `invalid_input`, `invalid_slope`, `no_exterior_walls`, `opening_out_of_wall`, `opening_overlap`, `roof_opening_overlap`.
 
 Schéma : [`commands/dormer.update.schema.json`](commands/dormer.update.schema.json)
 
@@ -3233,7 +3241,7 @@ Schéma : [`commands/edit.mirror.schema.json`](commands/edit.mirror.schema.json)
 **write** : Déplace un ensemble d'éléments d'un niveau en une seule opération, sur place ou vers un autre niveau.
 
 - En bref : entrée `{doc, ids, vector: [dx, dy], level_id?}` (mm) ; déplace un ensemble en une seule opération ; sortie `{moved, detached}` ; un mur emporte ses baies, ses niches et ses doublages, et ce qui lui est accroché ; une baie ou une niche seule glisse le long de son mur ; un élément accroché garde son accroche s'il glisse le long du mur, sinon il est détaché (`detached`) ; un meuble de cuisine emporte ses appareils et leurs découpes ; la toiture suit les murs, et les lucarnes et fenêtres de toit gardent leur place quand tous les murs qu'elle couvre bougent ensemble ; si l'un de ces appareils est sur un calque verrouillé, le déplacement est refusé (`layer_locked`) ; `level_id` change de niveau les murs, objets, appareils et équipements de chauffage et de ventilation
-- Erreurs : `object_not_found`, `layer_locked`, `opening_out_of_wall` (baie sortie de son mur), `invalid_input` (pièce, toiture, plan de travail ou dalle du niveau, qui ne se déplacent pas seuls)
+- Erreurs : `object_not_found`, `layer_locked`, `bay_out_of_dormer` (cachée par une joue épaisse de lucarne pendante), `opening_out_of_wall` (baie sortie de son mur), `invalid_input` (pièce, toiture, plan de travail ou dalle du niveau, qui ne se déplacent pas seuls)
 - Story : S24.17
 
 Entrée :
@@ -3252,7 +3260,7 @@ Sortie :
 | `detached` | tableau de texte | oui | Éléments décrochés d'un mur qui n'a pas bougé, posés libres. |
 | `moved` | tableau de texte | oui | Éléments déplacés, dans l'ordre demandé. |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `level_not_found`, `object_not_found`, `opening_out_of_wall`, `opening_overlap`.
+Erreurs : `bay_out_of_dormer`, `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `level_not_found`, `object_not_found`, `opening_out_of_wall`, `opening_overlap`.
 
 Schéma : [`commands/edit.move.schema.json`](commands/edit.move.schema.json)
 
@@ -9500,7 +9508,7 @@ Schéma : [`commands/opening.delete.schema.json`](commands/opening.delete.schema
 **write** : Perce une ouverture libre sans menuiserie (rectangulaire ou cintrée), avec son linteau éventuel.
 
 - En bref : ouverture sans menuiserie (passage, baie de mur porteur, trémie murale), percée sur toute l'épaisseur ; entrée `{doc, wall_id, offset, width, height, sill?, shape?: "rect" | "arch", arch_rise?, lintel?: {height, bearing}, opening_id?}` (défauts : allège 0, rectangulaire ; `arch` sans `arch_rise` = plein cintre, flèche = demi-largeur) ; `height` va jusqu'au sommet (clé de l'arc) ; le linteau, de largeur `width + 2 × bearing`, est dessiné en coupe (partie coupée en béton) et en élévation (traits cachés) ; sortie `{opening_id, area_m2}` (surface de baie, segment d'arc compris, déduite des métrés de mur selon la règle) ; inverse : `opening.delete`
-- Erreurs : `doc_not_found`, `wall_not_found`, `opening_out_of_wall` (hors des extrémités du mur, ou sommet plus linteau au-dessus du mur), `opening_overlap` (sur une autre ouverture ou une niche du mur), `invalid_input` (cotes ≤ 0, flèche nulle ou plus grande que la demi-largeur ou la hauteur, `arch_rise` sans `shape: "arch"`)
+- Erreurs : `doc_not_found`, `wall_not_found`, `bay_out_of_dormer` (cachée par une joue épaisse de lucarne pendante), `opening_out_of_wall` (hors des extrémités du mur, ou sommet plus linteau au-dessus du mur), `opening_overlap` (sur une autre ouverture ou une niche du mur), `invalid_input` (cotes ≤ 0, flèche nulle ou plus grande que la demi-largeur ou la hauteur, `arch_rise` sans `shape: "arch"`)
 - Story : S03.6
 
 Entrée :
@@ -9525,7 +9533,7 @@ Sortie :
 | `area_m2` | nombre | oui | Surface de la baie en m² (déduite des surfaces de mur). |
 | `opening_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_overlap`, `wall_not_found`.
+Erreurs : `bay_out_of_dormer`, `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_overlap`, `wall_not_found`.
 
 Schéma : [`commands/opening.free.place.schema.json`](commands/opening.free.place.schema.json)
 
@@ -9599,7 +9607,7 @@ Sortie :
 
 Aucun champ.
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_overlap`, `opening_too_high`, `wall_not_found`, `wall_too_thin`.
+Erreurs : `bay_out_of_dormer`, `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_overlap`, `opening_too_high`, `wall_not_found`, `wall_too_thin`.
 
 Schéma : [`commands/opening.restore.schema.json`](commands/opening.restore.schema.json)
 
@@ -9713,7 +9721,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `opening_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_not_found`, `opening_out_of_wall`, `opening_overlap`, `opening_too_high`, `wall_too_thin`.
+Erreurs : `bay_out_of_dormer`, `command_not_found`, `doc_not_found`, `invalid_input`, `opening_not_found`, `opening_out_of_wall`, `opening_overlap`, `opening_too_high`, `wall_too_thin`.
 
 Schéma : [`commands/opening.update.schema.json`](commands/opening.update.schema.json)
 
@@ -12248,7 +12256,7 @@ Sortie :
 | `hidden_openings` | tableau de HiddenOpening | non | Ouvertures de la maison que cache un toit d'annexe. |
 | `roof_id` | texte | oui |  |
 | `wall_ids` | tableau de texte | non | À la pose ou au changement de bâtiment : murs du bâtiment couvert. |
-| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `roof_overlap` : ce bâtiment a déjà une toiture ; `roof_building_open` : ses murs ne se referment pas ; `roof_small_part` : elle ne couvre qu'une petite pièce fermée d'un bâtiment resté ouvert ; `roof_walls_uncovered` : un bâtiment fermé du niveau n'a pas de toiture ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ; `terrace_below_level` : terrasse rentrante au plancher d'un étage plein ; `roof_hides_opening` : ce toit d'annexe passe devant une fenêtre de la maison ; `roof_drains_to_house` : son eau arrive contre la maison, il lui faut un chéneau. |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `roof_overlap` : ce bâtiment a déjà une toiture ; `roof_building_open` : ses murs ne se referment pas ; `roof_small_part` : elle ne couvre qu'une petite pièce fermée d'un bâtiment resté ouvert ; `roof_walls_uncovered` : un bâtiment fermé du niveau n'a pas de toiture ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_panels_too_thick` : les parois d'une lucarne ne laissent plus la place à sa fenêtre ; `dormer_window_reduced` : elles lui prennent plus de la moitié de sa surface ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ; `terrace_below_level` : terrasse rentrante au plancher d'un étage plein ; `roof_hides_opening` : ce toit d'annexe passe devant une fenêtre de la maison ; `roof_drains_to_house` : son eau arrive contre la maison, il lui faut un chéneau. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `edge_not_found`, `invalid_input`, `no_exterior_walls`, `roof_not_found`.
 
@@ -12261,7 +12269,8 @@ Schéma : [`commands/roof.edge.set.schema.json`](commands/roof.edge.set.schema.j
 - En bref : entrée `{doc, level_id, shape: "gable"|"hip"|"shed", pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, wall_ids? | room_ids?, fall? | high_side?, roof_id?}` (défauts : 35°, ou 15° pour `shed`, égout 400, rive 200, complexe 250 mm, base = haut du plus haut mur extérieur du bâtiment couvert) ; contour non rectangulaire : toiture sur le rectangle englobant orienté et avertissement `roof_simplified`, avec `roof_sides_ignored` si des réglages par côté ne s'appliquent pas ; deux pans : faîtage parallèle au plus grand côté sauf direction donnée, murs pignons prolongés jusqu'à la sous-face ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
 - `shed` : un seul pan (S15.15). `high_side` choisit son côté haut ; sans lui, c'est le côté contre la maison, à défaut le plus long. La hauteur de base est celle du côté bas
 - `room_ids` : pièces fermées d'une annexe, qui se touchent toutes. Le toit s'arrête contre la maison. À une pente, `fall` donne le sens de l'eau : `outward` (vers l'extérieur, d'office) ou `inward` (vers la maison, la façade de l'annexe est alors plus haute que le raccord). À deux pentes, le faîtage part de la maison à angle droit
-- `roof_hides_opening` : le toit d'annexe passe devant une ouverture de la maison, nommée dans `hidden_openings` ; rien n'est bloqué. `roof_drains_to_house` : l'eau arrive contre la maison, conseil de prévoir un chéneau. `roof_rooms_apart` : les pièces ne se touchent plus ou ne sont plus fermées, le toit n'est plus dessiné
+- `roof_hides_opening` : le toit d'annexe passe devant une ouverture de la maison, nommée dans `hidden_openings` ; rien n'est bloqué. `roof_drains_to_house` : l'eau arrive contre la maison, conseil de prévoir un chéneau. `roof_rooms_apart` : les pièces ne se touchent plus, ou tous les murs de l'annexe sont supprimés, et le toit n'est plus dessiné. S'il ne manque qu'un mur, à l'annexe ou contre la maison, le toit garde sa place, avec `roof_building_open`
+- Deux annexes accolées, un toit chacune : ils se rejoignent à l'axe du mur commun (`against_annex`). Seule la maison donne la pente et le sens du faîtage. Le mur commun monte au plus haut des deux toits ; un seul solin entre eux, sur le plus bas, et seulement là où leurs hauteurs diffèrent ; un seul chéneau si l'eau des deux y arrive. Tant que la voisine n'a pas de toit, elle compte comme la maison
 - Hors périmètre : un toit d'annexe qui entre dans le toit de la maison, avec des noues entre les deux
 - Bâtiment couvert : celui des murs `wall_ids` s'ils sont donnés (un seul suffit ; ni un muret, ni des murs de deux bâtiments), sinon le plus grand bâtiment fermé du niveau encore sans toiture ; à surface égale, le plus à gauche, puis le plus bas. S'ils sont tous couverts, le plus grand, avec l'avertissement `roof_overlap`. Sans bâtiment fermé (deux pignons seuls, un auvent), tous les murs extérieurs portent le toit. Un muret, un mur ou une annexe détachés ne l'agrandissent pas, un mur de jardin accolé non plus : un mur qui ne borde aucune pièce fermée n'est pas du bâtiment
 - La toiture retient les murs de son bâtiment (`walls`, rendus à la pose dans `wall_ids`) : elle le garde quand un autre devient plus grand. Un jeu entre murs d'au plus 50 mm, l'accrochage par défaut du dessin, n'ouvre pas le bâtiment ; au-delà, ou après la suppression d'un mur, la toiture reste en place avec `roof_building_open`
@@ -12304,7 +12313,7 @@ Sortie :
 | `hidden_openings` | tableau de HiddenOpening | non | Ouvertures de la maison que cache un toit d'annexe. |
 | `roof_id` | texte | oui |  |
 | `wall_ids` | tableau de texte | non | À la pose ou au changement de bâtiment : murs du bâtiment couvert. |
-| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `roof_overlap` : ce bâtiment a déjà une toiture ; `roof_building_open` : ses murs ne se referment pas ; `roof_small_part` : elle ne couvre qu'une petite pièce fermée d'un bâtiment resté ouvert ; `roof_walls_uncovered` : un bâtiment fermé du niveau n'a pas de toiture ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ; `terrace_below_level` : terrasse rentrante au plancher d'un étage plein ; `roof_hides_opening` : ce toit d'annexe passe devant une fenêtre de la maison ; `roof_drains_to_house` : son eau arrive contre la maison, il lui faut un chéneau. |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `roof_overlap` : ce bâtiment a déjà une toiture ; `roof_building_open` : ses murs ne se referment pas ; `roof_small_part` : elle ne couvre qu'une petite pièce fermée d'un bâtiment resté ouvert ; `roof_walls_uncovered` : un bâtiment fermé du niveau n'a pas de toiture ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_panels_too_thick` : les parois d'une lucarne ne laissent plus la place à sa fenêtre ; `dormer_window_reduced` : elles lui prennent plus de la moitié de sa surface ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ; `terrace_below_level` : terrasse rentrante au plancher d'un étage plein ; `roof_hides_opening` : ce toit d'annexe passe devant une fenêtre de la maison ; `roof_drains_to_house` : son eau arrive contre la maison, il lui faut un chéneau. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `no_exterior_walls`.
 
@@ -12364,7 +12373,7 @@ Schéma : [`commands/roof.handles.schema.json`](commands/roof.handles.schema.jso
 **read** : Liste les toitures avec leurs pans, leur faîtage, leurs pignons et les plans de plafond rampant dérivés de leur sous-face.
 
 - En bref : entrée `{doc, level_id?}` ; sortie `{roofs: [{roof_id, level_id, roof, computed?, error?}]}` ; `computed` = `{rectangle, edges: [{segment, kind, slope_deg, eave_overhang, verge_overhang}], pans: [{plane_id, slope_deg, pieces: [{outline, heights}], tucked?: [{outline, heights}]}], lines: [{kind, a, b}], dormers: [{id, footprint}], windows: [{id, footprint}], ridge, eave_z, vertical_thickness, gables: [{wall_id, base, top}], ceiling_planes, warnings}` ; `error` = `no_exterior_walls` quand les murs extérieurs ont disparu
-- `lines.kind` : `ridge` (faîtage), `hip` (arêtier), `valley` (noue), `rake` (rive), `eave` (égout) ; avertissements `dormer_out_of_plane` et `opening_out_of_plane` quand une lucarne ou une fenêtre sort de son pan après un changement (elle n'est plus dessinée) ; `dormer_wall_missing` quand une lucarne pendante n'a plus de mur de façade sous elle (elle reste dessinée), `terrace_below_level` quand le sol d'une terrasse rentrante est à 1,80 m ou plus sous le haut du mur de façade : elle descend au plancher d'un étage plein
+- `lines.kind` : `ridge` (faîtage), `hip` (arêtier), `valley` (noue), `rake` (rive), `eave` (égout) ; avertissements `dormer_out_of_plane` et `opening_out_of_plane` quand une lucarne ou une fenêtre sort de son pan après un changement (elle n'est plus dessinée) ; `dormer_panels_too_thick` quand les parois d'une lucarne ne laissent plus la place à sa fenêtre, `dormer_window_reduced` quand elles lui prennent plus de la moitié de sa surface ; `dormer_wall_missing` quand une lucarne pendante n'a plus de mur de façade sous elle (elle reste dessinée), `terrace_below_level` quand le sol d'une terrasse rentrante est à 1,80 m ou plus sous le haut du mur de façade : elle descend au plancher d'un étage plein
 - `ceiling_planes` se passe tel quel à `ceiling.set` (`planes`) pour dériver le plafond rampant des combles de la sous-face (S04.4)
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S15.4, S15.1
@@ -12454,7 +12463,7 @@ Sortie :
 | `hidden_openings` | tableau de HiddenOpening | non | Ouvertures de la maison que cache un toit d'annexe. |
 | `roof_id` | texte | oui |  |
 | `wall_ids` | tableau de texte | non | À la pose ou au changement de bâtiment : murs du bâtiment couvert. |
-| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `roof_overlap` : ce bâtiment a déjà une toiture ; `roof_building_open` : ses murs ne se referment pas ; `roof_small_part` : elle ne couvre qu'une petite pièce fermée d'un bâtiment resté ouvert ; `roof_walls_uncovered` : un bâtiment fermé du niveau n'a pas de toiture ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ; `terrace_below_level` : terrasse rentrante au plancher d'un étage plein ; `roof_hides_opening` : ce toit d'annexe passe devant une fenêtre de la maison ; `roof_drains_to_house` : son eau arrive contre la maison, il lui faut un chéneau. |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `roof_overlap` : ce bâtiment a déjà une toiture ; `roof_building_open` : ses murs ne se referment pas ; `roof_small_part` : elle ne couvre qu'une petite pièce fermée d'un bâtiment resté ouvert ; `roof_walls_uncovered` : un bâtiment fermé du niveau n'a pas de toiture ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_panels_too_thick` : les parois d'une lucarne ne laissent plus la place à sa fenêtre ; `dormer_window_reduced` : elles lui prennent plus de la moitié de sa surface ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ; `terrace_below_level` : terrasse rentrante au plancher d'un étage plein ; `roof_hides_opening` : ce toit d'annexe passe devant une fenêtre de la maison ; `roof_drains_to_house` : son eau arrive contre la maison, il lui faut un chéneau. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `edge_not_found`, `invalid_input`, `invalid_slope`, `no_exterior_walls`, `roof_not_found`.
 
@@ -12524,7 +12533,7 @@ Sortie :
 | `hidden_openings` | tableau de HiddenOpening | non | Ouvertures de la maison que cache un toit d'annexe. |
 | `roof_id` | texte | oui |  |
 | `wall_ids` | tableau de texte | non | À la pose ou au changement de bâtiment : murs du bâtiment couvert. |
-| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `roof_overlap` : ce bâtiment a déjà une toiture ; `roof_building_open` : ses murs ne se referment pas ; `roof_small_part` : elle ne couvre qu'une petite pièce fermée d'un bâtiment resté ouvert ; `roof_walls_uncovered` : un bâtiment fermé du niveau n'a pas de toiture ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ; `terrace_below_level` : terrasse rentrante au plancher d'un étage plein ; `roof_hides_opening` : ce toit d'annexe passe devant une fenêtre de la maison ; `roof_drains_to_house` : son eau arrive contre la maison, il lui faut un chéneau. |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `roof_overlap` : ce bâtiment a déjà une toiture ; `roof_building_open` : ses murs ne se referment pas ; `roof_small_part` : elle ne couvre qu'une petite pièce fermée d'un bâtiment resté ouvert ; `roof_walls_uncovered` : un bâtiment fermé du niveau n'a pas de toiture ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_panels_too_thick` : les parois d'une lucarne ne laissent plus la place à sa fenêtre ; `dormer_window_reduced` : elles lui prennent plus de la moitié de sa surface ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ; `terrace_below_level` : terrasse rentrante au plancher d'un étage plein ; `roof_hides_opening` : ce toit d'annexe passe devant une fenêtre de la maison ; `roof_drains_to_house` : son eau arrive contre la maison, il lui faut un chéneau. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_exterior_walls`, `roof_not_found`.
 
@@ -16222,6 +16231,7 @@ Schéma : [`commands/survey.start.schema.json`](commands/survey.start.schema.jso
 - Cache par objet : seules les lignes des objets touchés sont recalculées (`recomputed`) ; les finitions sont recalculées à chaque appel
 - Formes de métré (S17.2) : une ligne par forme, nommée (`label`), dans sa catégorie, en m² (surface) ou ml (longueur), plus une ligne m² de surface verticale pour une longueur qui a une hauteur ; unité de la forme, lot de travaux de la forme, sinon de la règle de la catégorie, sinon `other` ; les totaux séparent les ouvrages par nom
 - Toitures (S15.3) : `roofing` (lot `roofing`) : une ligne m² par pan (`kind` `pan`, surface rampante dessus compris débords, lucarnes et fenêtres de toit déduites au-delà de `deduct_openings_over_m2`), une ligne m² par lucarne, de toute forme (`kind` `pan`, surface rampante de son toit, seulement si son percement est déduit du pan), une ligne ml par sorte de ligne de toiture (`ridge`, `hip`, `valley`, `rake`, `eave`, longueurs sur la pente ; lucarnes comprises : `valley` compte aussi leur raccord avec le pan, `rake` le bord haut d'un chien-assis) et, si la règle donne `units_per_m2` (produit de couverture choisi), une ligne `element` en u (surface nette × éléments par m², arrondi à l'unité supérieure) ; `flashing` (lot `roofing`) : gouttières `gutter` (ml d'égout) et descentes `downpipe` (u : une par tranche commencée de `downpipe_every_m` mètres de chaque longueur continue d'égout, 12 par défaut ; un tronçon de moins de 3 m coupé par une lucarne se raccorde à son voisin), et pour un toit d'annexe (S15.15) le solin `wall_flashing` (ml, tout le raccord contre la maison) et, là où l'eau y arrive, le chéneau `box_gutter` (ml), avec ses descentes ; une lucarne qui atteint l'égout interrompt l'égout et la gouttière sur sa largeur ; `framing` (lot `framing`) : bois de charpente S15.2 en ml et en m³ par type et section (`kind` `rafter:63x175`)
+- Parois de lucarne (#761) : `dormer_panel` (lot `roofing`), seulement pour une épaisseur saisie : par lucarne et par sorte (`cheek`, `front`, `roof`), une ligne m² (surface moyenne) et une ligne m³ (volume dessiné, baies déduites), nommées par l'épaisseur ; s'ajoutent à la couverture `roofing`. Derrière un fronton, `roofing` change un peu : le petit toit commence au dos de la façade épaisse
 - Sanitaires et meubles : comptés quand ils existeront dans le modèle (E09, S14.4)
 - Erreurs : `level_not_found`, `invalid_input` (unité inconnue, seuil négatif, `downpipe_every_m` ou `units_per_m2` non positif)
 - Story : S17.1, S17.2, S16.3, S15.3, S15.7, S15.15
@@ -19931,7 +19941,7 @@ en tirets.
 **write** : Pose une fenêtre ou une porte-fenêtre dans un mur, avec allège, volet roulant et position de la menuiserie.
 
 - En bref : entrée `{doc, wall_id, offset, width, height, sill?, kind, shutter?, setting?, hinge_side?, opens_to?, frame?, opening_id?}` (allège par défaut 950) ; sortie `{opening_id, head_height}` ; inverse : `opening.delete`
-- Erreurs : `doc_not_found`, `wall_not_found`, `opening_out_of_wall`, `opening_overlap`, `opening_too_high` (linteau, ou coffre extérieur, au-dessus du mur), `invalid_input` (type de porte, coffre intérieur plus haut que la baie, cotes ≤ 0)
+- Erreurs : `doc_not_found`, `wall_not_found`, `bay_out_of_dormer` (cachée par une joue épaisse de lucarne pendante), `opening_out_of_wall`, `opening_overlap`, `opening_too_high` (linteau, ou coffre extérieur, au-dessus du mur), `invalid_input` (type de porte, coffre intérieur plus haut que la baie, cotes ≤ 0)
 - Story : S03.5
 
 Entrée :
@@ -19959,6 +19969,6 @@ Sortie :
 | `head_height` | nombre | oui | Hauteur du linteau en mm : allège plus hauteur de baie. |
 | `opening_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_overlap`, `opening_too_high`, `wall_not_found`.
+Erreurs : `bay_out_of_dormer`, `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_overlap`, `opening_too_high`, `wall_not_found`.
 
 Schéma : [`commands/window.place.schema.json`](commands/window.place.schema.json)
