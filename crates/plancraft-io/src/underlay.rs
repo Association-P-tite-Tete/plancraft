@@ -96,15 +96,8 @@ impl std::fmt::Display for UnderlayError {
                 write!(f, "page {page} absente ({pages} pages)")
             }
             Self::Invalid(e) => write!(f, "fichier illisible : {e}"),
-            Self::TooLarge {
-                width,
-                height,
-                max_megapixels,
-                ..
-            } => write!(
-                f,
-                "image trop grande : {width} × {height} pixels, {max_megapixels} millions admis"
-            ),
+            // Code technique : le message montré vient de `image_too_many_pixels`.
+            Self::TooLarge { width, height, .. } => write!(f, "too_large:{width}x{height}"),
         }
     }
 }
@@ -327,7 +320,7 @@ pub fn clean_photo(bytes: &[u8]) -> Result<Vec<u8>, UnderlayError> {
 pub(crate) fn whole_jpeg(bytes: &[u8]) -> Result<(), UnderlayError> {
     match jpeg_complete(bytes) {
         true => Ok(()),
-        false => Err(UnderlayError::Invalid("unexpected end of file".into())),
+        false => Err(UnderlayError::Invalid("unexpected_eof".into())),
     }
 }
 
