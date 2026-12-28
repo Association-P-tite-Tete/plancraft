@@ -125,6 +125,7 @@ fn req01_req03_decouverte() {
     assert_eq!(
         ran(&out),
         [
+            "ceiling.check",
             "elec.check",
             "kitchen.check",
             "lining.check",

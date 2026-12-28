@@ -42,7 +42,7 @@ pub use format::{
     v61_to_v62, v62_to_v63, v63_to_v64, v64_to_v65, v65_to_v66, v66_to_v67, v67_to_v68, v68_to_v69,
     v69_to_v70, v6_to_v7, v70_to_v71, v71_to_v72, v72_to_v73, v73_to_v74, v74_to_v75, v75_to_v76,
     v76_to_v77, v77_to_v78, v78_to_v79, v79_to_v80, v7_to_v8, v80_to_v81, v81_to_v82, v82_to_v83,
-    v8_to_v9, v9_to_v10,
+    v83_to_v84, v8_to_v9, v9_to_v10,
 };
 pub use locale::{
     jurisdiction_country, primary_language, LocaleDefaults, LocaleField, LocaleProfile, PaperSize,
@@ -67,7 +67,7 @@ pub use project::{
     PedimentShape, PhaseHatch, PhaseLine, PhaseState, PhaseStyle, Pipe, PipeNetwork, PlacedObject,
     Preferences, Project, ProjectId, ProjectInfo, ProjectMaterial, Railing, RailingInfill,
     RailingKind, RcdType, Recess, RecessBay, ReferenceBuilding, Regulatory, RegulatoryProfile,
-    Roof, RoofAttachment, RoofEdge, RoofEdgeKind, RoofShape, RoofWindow, RoofWindowGrid,
+    Roof, RoofAttachment, RoofEdge, RoofEdgeKind, RoofFall, RoofShape, RoofWindow, RoofWindowGrid,
     RoofWindowOperation, Room, RoomState, RoomUsage, SavedView, Section, Shutter, ShutterBox,
     ShutterKind, Site, SiteFeature, SiteFeatureKind, SitePlan, SketchBlock, Slab, SlabBasis,
     SlabOpening, SlabOpeningUsage, Stair, StairShape, SunSetting, TakeoffShape, TextAlign,

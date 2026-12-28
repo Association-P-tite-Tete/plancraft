@@ -63,6 +63,16 @@
             "const": "eave",
             "description": "Égout : bord bas d'un pan.",
             "type": "string"
+          },
+          {
+            "const": "abutment",
+            "description": "Raccord contre un mur plus haut (toit d'annexe, S15.15), sans gouttière ni rive.",
+            "type": "string"
+          },
+          {
+            "const": "abutment_eave",
+            "description": "Raccord contre un mur où l'eau du pan arrive : il lui faut un chéneau.",
+            "type": "string"
           }
         ]
       },
@@ -461,9 +471,36 @@
           }
         ]
       },
+      "HiddenOpening": {
+        "description": "Ouverture de la maison cachée par un toit d'annexe.",
+        "properties": {
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "opening_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "opening_id",
+          "wall_id",
+          "level_id"
+        ],
+        "type": "object"
+      },
       "ListedEdge": {
         "description": "Côté du contour.",
         "properties": {
+          "against_house": {
+            "description": "Contre la maison (toit d'annexe) : sans débord, rive ni gouttière.",
+            "type": "boolean"
+          },
           "eave_overhang": {
             "format": "double",
             "type": "number"
@@ -501,7 +538,8 @@
           "kind",
           "slope_deg",
           "eave_overhang",
-          "verge_overhang"
+          "verge_overhang",
+          "against_house"
         ],
         "type": "object"
       },
@@ -581,7 +619,7 @@
           },
           "kind": {
             "$ref": "#/$defs/ArcKind",
-            "description": "`ridge`, `hip`, `valley`, `rake` ou `eave`."
+            "description": "`ridge`, `hip`, `valley`, `rake`, `eave`, `abutment` (raccord contre la maison) ou\n`abutment_eave` (le même, où l'eau du pan arrive)."
           }
         },
         "required": [
@@ -685,12 +723,20 @@
           "slope_deg": {
             "format": "double",
             "type": "number"
+          },
+          "tucked": {
+            "description": "Bandes qui continuent sous le débord de rive d'un corps plus haut, jusqu'à son mur.",
+            "items": {
+              "$ref": "#/$defs/ListedPiece"
+            },
+            "type": "array"
           }
         },
         "required": [
           "plane_id",
           "slope_deg",
-          "pieces"
+          "pieces",
+          "tucked"
         ],
         "type": "object"
       },
@@ -985,6 +1031,10 @@
             },
             "type": "array"
           },
+          "fall": {
+            "$ref": "#/$defs/RoofFall",
+            "description": "Sens de la pente d'un toit d'annexe à une pente (`shape: \"shed\"`)."
+          },
           "framing": {
             "anyOf": [
               {
@@ -1008,6 +1058,19 @@
             "minimum": 1.0,
             "type": "number"
           },
+          "place": {
+            "description": "Point du bâtiment couvert, en plan, retenu quand ses murs ne le ferment plus : s'ils sont\nsupprimés, la toiture n'est plus dessinée et attend une maison refermée à cet endroit.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "ridge_direction_deg": {
             "description": "Direction du faîtage en degrés (trigonométrique depuis +x) ; absente : parallèle au plus\ngrand côté.",
             "format": "double",
@@ -1015,6 +1078,14 @@
               "number",
               "null"
             ]
+          },
+          "rooms": {
+            "description": "Pièces couvertes par un toit d'annexe (S15.15) : le toit s'arrête contre le reste du niveau.\nVide : la toiture couvre le bâtiment de `walls`.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
           },
           "shape": {
             "$ref": "#/$defs/RoofShape"
@@ -1030,6 +1101,14 @@
             "format": "double",
             "minimum": 0.0,
             "type": "number"
+          },
+          "walls": {
+            "description": "Murs du bâtiment couvert, retenus à la pose pour que la toiture le garde ; vide (projets\nd'avant) : tous les murs extérieurs du niveau.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
           },
           "windows": {
             "description": "Fenêtres de toit (S15.1).",
@@ -1095,6 +1174,13 @@
             },
             "type": "array"
           },
+          "hidden_openings": {
+            "description": "Ouvertures de la maison que cache un toit d'annexe.",
+            "items": {
+              "$ref": "#/$defs/HiddenOpening"
+            },
+            "type": "array"
+          },
           "lines": {
             "description": "Faîtages, arêtiers, noues, rives et égouts.",
             "items": {
@@ -1142,7 +1228,7 @@
             "type": "number"
           },
           "warnings": {
-            "description": "`roof_simplified`, `roof_sides_ignored`, `dormer_out_of_plane`, `opening_out_of_plane`,\n`dormer_wall_missing`, `terrace_below_level`.",
+            "description": "Codes de `roof.generate`.",
             "items": {
               "type": "string"
             },
@@ -1168,7 +1254,8 @@
           "vertical_thickness",
           "gables",
           "ceiling_planes",
-          "warnings"
+          "warnings",
+          "hidden_openings"
         ],
         "type": "object"
       },
@@ -1229,6 +1316,21 @@
           }
         ]
       },
+      "RoofFall": {
+        "description": "Sens de la pente d'un toit d'annexe à une pente (S15.15).",
+        "oneOf": [
+          {
+            "const": "outward",
+            "description": "L'eau s'éloigne de la maison : le toit est haut contre elle.",
+            "type": "string"
+          },
+          {
+            "const": "inward",
+            "description": "L'eau coule vers la maison : la façade est plus haute que le raccord.",
+            "type": "string"
+          }
+        ]
+      },
       "RoofShape": {
         "description": "Forme d'une toiture simple (S15.4).",
         "oneOf": [
@@ -1240,6 +1342,11 @@
           {
             "const": "hip",
             "description": "Quatre pans (croupes aux deux bouts), sans pignon.",
+            "type": "string"
+          },
+          {
+            "const": "shed",
+            "description": "Une seule pente, sur le vrai contour des murs : appentis, garage accolé (S15.15).",
             "type": "string"
           }
         ]

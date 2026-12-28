@@ -85,3 +85,5 @@ takeoff-kind-roof-terrace-floor = Floor
 takeoff-kind-roof-terrace-cheek = Cheeks
 takeoff-kind-flashing-gutter = Gutter
 takeoff-kind-flashing-downpipe = Downpipe
+takeoff-kind-flashing-wall-flashing = Wall flashing
+takeoff-kind-flashing-box-gutter = Box gutter

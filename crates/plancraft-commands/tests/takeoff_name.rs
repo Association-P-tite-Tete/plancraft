@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use plancraft_commands::elec_bom::{protection_kind, BomProtection};
 use plancraft_commands::plumbing::FixtureKind;
+use plancraft_commands::takeoff::ROOF_KINDS;
 use plancraft_commands::takeoff_name::{Item, Namer};
 use plancraft_commands::{registry, Env, Registry, Workspace};
 use plancraft_model as m;
@@ -103,14 +104,9 @@ fn chaque_sorte_a_un_nom_dans_les_deux_langues() {
         ("boxing_face", values::<m::BoxingAgainst>()),
         ("roof_window", values::<m::RoofWindowOperation>()),
         ("plumbing_fixture", values::<FixtureKind>()),
-        (
-            "roofing",
-            own(&["pan", "element", "ridge", "hip", "valley", "rake", "eave"]),
-        ),
-        ("roof_terrace", own(&["floor", "cheek"])),
-        ("flashing", own(&["gutter", "downpipe"])),
         ("railing", own(&["handrail", "fence", "terrace"])),
     ];
+    kinds.extend(ROOF_KINDS.map(|(category, codes)| (category, own(codes))));
     let networks = values::<m::PipeNetwork>();
     kinds.push((
         "plumbing_pipe",
@@ -168,6 +164,18 @@ fn noms_composes() {
     let (fr, en) = (namer("fr"), namer("en"));
     for (category, kind, a, b) in [
         ("door", "swing", "Porte battante", "Swing door"),
+        (
+            "flashing",
+            "wall_flashing",
+            "Zinguerie · Solin",
+            "Flashing and gutters · Wall flashing",
+        ),
+        (
+            "flashing",
+            "box_gutter",
+            "Zinguerie · Chéneau",
+            "Flashing and gutters · Box gutter",
+        ),
         (
             "electrical",
             "ceiling_light",

@@ -988,7 +988,7 @@
         {
           "available": true,
           "command": "roof.generate",
-          "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
+          "help": "L'outil Toit couvre d'un coup un bâtiment du niveau affiché, avec deux pans par défaut.",
           "help_id": "guide.roof",
           "icon": "roof",
           "id": "roof",
@@ -997,8 +997,18 @@
         },
         {
           "available": true,
+          "command": "roof.generate",
+          "help": "L'outil Toit couvre d'un coup un bâtiment du niveau affiché, avec deux pans par défaut.",
+          "help_id": "guide.roof",
+          "icon": "roof-annex",
+          "id": "roof-annex",
+          "level": "simple",
+          "rank": 12
+        },
+        {
+          "available": true,
           "command": "roof_window.place",
-          "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
+          "help": "L'outil Toit couvre d'un coup un bâtiment du niveau affiché, avec deux pans par défaut.",
           "help_id": "guide.roof",
           "icon": "roof-window",
           "id": "roof-window",
@@ -1008,7 +1018,7 @@
         {
           "available": true,
           "command": "dormer.create",
-          "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
+          "help": "L'outil Toit couvre d'un coup un bâtiment du niveau affiché, avec deux pans par défaut.",
           "help_id": "guide.roof",
           "icon": "dormer",
           "id": "dormer",
@@ -1683,7 +1693,7 @@
         {
           "available": true,
           "command": "roof.generate",
-          "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
+          "help": "L'outil Toit couvre d'un coup un bâtiment du niveau affiché, avec deux pans par défaut.",
           "help_id": "guide.roof",
           "icon": "roof",
           "id": "roof",
@@ -1692,8 +1702,18 @@
         },
         {
           "available": true,
+          "command": "roof.generate",
+          "help": "L'outil Toit couvre d'un coup un bâtiment du niveau affiché, avec deux pans par défaut.",
+          "help_id": "guide.roof",
+          "icon": "roof-annex",
+          "id": "roof-annex",
+          "level": "simple",
+          "rank": 12
+        },
+        {
+          "available": true,
           "command": "roof_window.place",
-          "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
+          "help": "L'outil Toit couvre d'un coup un bâtiment du niveau affiché, avec deux pans par défaut.",
           "help_id": "guide.roof",
           "icon": "roof-window",
           "id": "roof-window",
@@ -1703,7 +1723,7 @@
         {
           "available": true,
           "command": "dormer.create",
-          "help": "L'outil Toit couvre d'un coup tous les murs extérieurs du niveau affiché, avec deux pans par défaut.",
+          "help": "L'outil Toit couvre d'un coup un bâtiment du niveau affiché, avec deux pans par défaut.",
           "help_id": "guide.roof",
           "icon": "dormer",
           "id": "dormer",

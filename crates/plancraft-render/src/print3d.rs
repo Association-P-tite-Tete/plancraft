@@ -10,6 +10,8 @@
 //! (REQ-05). Natif seulement : la voie wasm de Manifold est provisoire (spike S00.8).
 
 use plancraft_commands::{CommandError, CommandInfo, Query, Workspace};
+use plancraft_geom::roof::RoofFacet;
+use plancraft_geom::slabs::{difference, ring_region, union};
 use plancraft_geom::WallFrame;
 use plancraft_io::print3d::{self, Csg, Mesh, P3};
 use plancraft_model::{Level, Project, ProjectId, Wall};
@@ -128,16 +130,40 @@ fn level_solid(p: &Project, level: &Level, min: f64, scale: f64) -> (Csg, Vec<Pr
     let base = level.elevation;
     let mut items = Vec::new();
     for (w, rings) in walls.iter().zip(&pieces) {
-        let body = Csg::Union(
-            rings
-                .iter()
-                .map(|ring| Csg::Prism {
-                    rings: vec![ring.clone()],
-                    z0: base,
-                    z1: base + w.height,
-                })
-                .collect(),
-        );
+        let prisms = |z0: f64, z1: f64| {
+            Csg::Union(
+                rings
+                    .iter()
+                    .map(|ring| Csg::Prism {
+                        rings: vec![ring.clone()],
+                        z0,
+                        z1,
+                    })
+                    .collect(),
+            )
+        };
+        let mut body = prisms(base, base + w.height);
+        // Mur qui suit la toiture (S03.10) : élevé jusqu'à la sous-face des pans, arasé dessous.
+        let roof = plancraft_commands::wall_roof::attached_roof(p, level, w.id)
+            .filter(|g| plancraft_geom::wall_roof::covered(w, g));
+        if let Some(g) = roof {
+            let (above, top) = over(&g.surface, base + w.height);
+            // Un pignon est déjà prolongé, avec la toiture.
+            if top > base + w.height && !g.gables.iter().any(|gb| gb.wall_id == w.id) {
+                let plans: Vec<_> = (g.surface.iter()).map(|f| ring_region(&f.plan())).collect();
+                let foot: Vec<_> = rings.iter().map(|r| ring_region(r)).collect();
+                let mut cuts = above.clone();
+                // Hors des pans, le mur garde sa hauteur.
+                cuts.push(Csg::Prism {
+                    rings: difference(&union(&foot), &union(&plans)),
+                    z0: base + w.height,
+                    z1: top,
+                });
+                let more = Csg::Difference(Box::new(prisms(base + w.height, top)), cuts);
+                body = Csg::Union(vec![body, more]);
+            }
+            body = Csg::Difference(Box::new(body), above);
+        }
         let f = WallFrame::of(w, types);
         let cuts: Vec<Csg> = wall_cuts(&f, w)
             .into_iter()
@@ -170,6 +196,33 @@ fn level_solid(p: &Project, level: &Level, min: f64, scale: f64) -> (Csg, Vec<Pr
     (Csg::Union(items), warnings)
 }
 
+/// Débord des volumes au-dessus des pans, en mm : sans lui, un arrondi laisserait une lame entre deux
+/// pans voisins.
+const OVERLAP: f64 = 0.02;
+
+/// Volumes au-dessus de la sous-face de chaque pan, et altitude qu'aucun mur sous eux ne dépasse,
+/// au moins `z`.
+fn over(surface: &[RoofFacet], z: f64) -> (Vec<Csg>, f64) {
+    let under =
+        |f: &RoofFacet| -> Vec<P3> { (f.pts.iter()).map(|q| [q[0], q[1], q[2] - f.vt]).collect() };
+    let top = (surface.iter().flat_map(under)).fold(z, |m, q| m.max(q[2]));
+    let hulls = surface.iter().map(|f| {
+        let [a, b, c] = plancraft_geom::roof_skeleton::plane_of(&f.pts);
+        let n = f.pts.len() as f64;
+        let mid = [0, 1].map(|k| f.pts.iter().map(|q| q[k]).sum::<f64>() / n);
+        let mut points = Vec::new();
+        for q in &f.pts {
+            let d = [q[0] - mid[0], q[1] - mid[1]];
+            let l = d[0].hypot(d[1]).max(1.0);
+            let q = [0, 1].map(|k| mid[k] + d[k] * (1.0 + OVERLAP / l));
+            let low = a * q[0] + b * q[1] + c - f.vt;
+            points.extend([[q[0], q[1], low], [q[0], q[1], top.max(low) + 1000.0]]);
+        }
+        Csg::Hull(points)
+    });
+    (hulls.collect(), top)
+}
+
 /// Solide des toitures d'un niveau : chaque pan et chaque pignon est convexe.
 fn roof_solid(p: &Project, level: &Level) -> Option<Csg> {
     let mut items = Vec::new();
@@ -185,6 +238,7 @@ fn roof_solid(p: &Project, level: &Level) -> Option<Csg> {
             .gables
             .iter()
             .chain(g.rises.iter().flat_map(|r| &r.pieces))
+            .chain(g.flanks.iter().map(|x| &x.piece))
         {
             items.push(Csg::Hull(gable.faces().into_iter().flatten().collect()));
         }

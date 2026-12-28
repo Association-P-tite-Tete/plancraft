@@ -1339,6 +1339,21 @@ pub enum RoofShape {
     Gable,
     /// Quatre pans (croupes aux deux bouts), sans pignon.
     Hip,
+    /// Une seule pente, sur le vrai contour des murs : appentis, garage accolé (S15.15).
+    Shed,
+}
+
+/// Sens de la pente d'un toit d'annexe à une pente (S15.15).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum RoofFall {
+    /// L'eau s'éloigne de la maison : le toit est haut contre elle.
+    #[default]
+    Outward,
+    /// L'eau coule vers la maison : la façade est plus haute que le raccord.
+    Inward,
 }
 
 /// Toiture simple d'un niveau (S15.4) : elle couvre le contour extérieur des murs du niveau
@@ -1369,6 +1384,21 @@ pub struct Roof {
     /// du plancher du niveau ; absente : hauteur du plus haut mur extérieur.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_height: Option<f64>,
+    /// Murs du bâtiment couvert, retenus à la pose pour que la toiture le garde ; vide (projets
+    /// d'avant) : tous les murs extérieurs du niveau.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub walls: Vec<ProjectId>,
+    /// Point du bâtiment couvert, en plan, retenu quand ses murs ne le ferment plus : s'ils sont
+    /// supprimés, la toiture n'est plus dessinée et attend une maison refermée à cet endroit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<[f64; 2]>,
+    /// Pièces couvertes par un toit d'annexe (S15.15) : le toit s'arrête contre le reste du niveau.
+    /// Vide : la toiture couvre le bâtiment de `walls`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rooms: Vec<ProjectId>,
+    /// Sens de la pente d'un toit d'annexe à une pente (`shape: "shed"`).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub fall: RoofFall,
     /// Réglages par côté (S15.1) : présents, la toiture suit le vrai contour des murs (plan en L,
     /// en T…) au lieu de son rectangle englobant, un côté par entrée, dans l'ordre du contour
     /// (sens trigonométrique, depuis le sommet le plus bas puis le plus à gauche).

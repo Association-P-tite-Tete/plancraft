@@ -135,6 +135,15 @@
    "command_hint": "roof.generate"
   },
   {
+   "id": "roof-annex",
+   "style": "calque",
+   "file": "outils/roof-annex.svg",
+   "family": "Structure",
+   "accent": "#7A4B2A",
+   "label_fr": "Toit d'annexe",
+   "command_hint": "roof.generate"
+  },
+  {
    "id": "dormer",
    "style": "calque",
    "file": "outils/dormer.svg",

@@ -85,3 +85,5 @@ takeoff-kind-roof-terrace-floor = Sol
 takeoff-kind-roof-terrace-cheek = Joues
 takeoff-kind-flashing-gutter = Gouttière
 takeoff-kind-flashing-downpipe = Descente d'eaux pluviales
+takeoff-kind-flashing-wall-flashing = Solin
+takeoff-kind-flashing-box-gutter = Chéneau

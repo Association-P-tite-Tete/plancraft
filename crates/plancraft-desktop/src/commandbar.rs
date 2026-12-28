@@ -186,6 +186,9 @@ pub fn settled(tool: &str) -> &'static [&'static str] {
         "elevation" => &["kind", "direction", "all_facades", "side", "wall_offset"],
         "facade" => &["kind", "direction", "side", "room_id", "wall_offset"],
         "lining" => &["side"],
+        // Côté haut : par son numéro, pour l'assistant ; sens : seulement contre une maison.
+        "roof" => &["fall", "high_side"],
+        "roof-annex" => &["high_side", "ridge_direction_deg"],
         _ => &[],
     }
 }

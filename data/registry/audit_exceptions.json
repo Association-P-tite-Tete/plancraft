@@ -1532,12 +1532,6 @@
       "story": "S15.1"
     },
     {
-      "name": "roof.generate",
-      "check": "example",
-      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
-      "story": "S15.4"
-    },
-    {
       "name": "roof.handles",
       "check": "example",
       "reason": "Vise une toiture existante : les exemples sont rejoués sur un projet vide, sans toiture.",
@@ -1557,12 +1551,6 @@
     },
     {
       "name": "roof.restore",
-      "check": "example",
-      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
-      "story": "S15.4"
-    },
-    {
-      "name": "roof.update",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S15.4"

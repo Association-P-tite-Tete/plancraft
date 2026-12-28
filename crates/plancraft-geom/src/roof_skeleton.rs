@@ -36,6 +36,8 @@ const EPS_LEN: f64 = 1e-6;
 const EPS_PARALLEL: f64 = 1e-6;
 /// Écart sous lequel deux côtés parallèles sont confondus, en mm.
 const EPS_GAP: f64 = 1e-2;
+/// Pente sous laquelle une ligne de toit est horizontale.
+const LEVEL: f64 = 1e-3;
 
 /// Côté du contour : segment `a → b` (contour dans le sens trigonométrique, intérieur à gauche).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -70,6 +72,10 @@ pub enum ArcKind {
     Rake,
     /// Égout : bord bas d'un pan.
     Eave,
+    /// Raccord contre un mur plus haut (toit d'annexe, S15.15), sans gouttière ni rive.
+    Abutment,
+    /// Raccord contre un mur où l'eau du pan arrive : il lui faut un chéneau.
+    AbutmentEave,
 }
 
 /// Ligne de toiture.
@@ -558,6 +564,9 @@ fn sweep(lines: &Lines, f: &[usize], t0: f64, t1: f64, out: &mut Skeleton) {
         if len(sub(v1[k], v0[k])) > EPS_LEN {
             let kind = if lines.rate(i, t0) == 0.0 || lines.rate(j, t0) == 0.0 {
                 ArcKind::Rake
+            } else if t1 - t0 < LEVEL * len(sub(v1[k], v0[k])) {
+                // Deux égouts parallèles à un arrondi près : leur rencontre reste un faîtage.
+                ArcKind::Ridge
             } else if cross(lines.d[j], lines.d[i]) > 0.0 {
                 ArcKind::Hip
             } else {

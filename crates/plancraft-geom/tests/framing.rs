@@ -66,6 +66,10 @@ fn roof(shape: RoofShape) -> Roof {
         edges: Vec::new(),
         dormers: Vec::new(),
         windows: Vec::new(),
+        walls: Vec::new(),
+        place: None,
+        rooms: Vec::new(),
+        fall: Default::default(),
         framing: None,
     }
 }

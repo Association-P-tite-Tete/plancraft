@@ -18,7 +18,9 @@
 
 pub mod annotation;
 pub mod batter;
+pub mod building;
 pub mod ceiling;
+pub mod ceiling_roof;
 pub mod dimension;
 pub mod dropceiling;
 pub mod elevation;
@@ -589,6 +591,15 @@ enum End {
     End,
 }
 
+impl End {
+    fn other(self) -> Self {
+        match self {
+            End::Start => End::End,
+            End::End => End::Start,
+        }
+    }
+}
+
 /// Extrémité d'un mur : un point par limite de couche (de la face basse à la face haute), et
 /// le nœud éventuel (étoile).
 struct Cap {
@@ -745,45 +756,71 @@ impl Ctx<'_> {
         if members.len() >= 2 {
             return self.node_cap(&members, square);
         }
-        // Extrémité posée dans le corps d'un autre mur : raccord en T.
-        let other_end = point(
-            w,
-            match end {
-                End::Start => End::End,
-                End::End => End::Start,
-            },
-        );
-        for (j, host) in self.walls.iter().enumerate() {
-            if j == i || nearly_parallel(g.d, self.geo[j].d) {
-                continue;
+        // Extrémité posée dans le corps d'un autre mur : raccord en T. Si l'autre mur finit lui aussi dans
+        // celui-ci, aucun ne passe : leurs bouts, à moins d'une épaisseur l'un de l'autre, forment un angle.
+        let hosts: Vec<usize> = (0..self.walls.len())
+            .filter(|&j| j != i && self.lands_in(i, p, j))
+            .collect();
+        let meets = |j: usize| {
+            let ends = [End::Start, End::End].map(|e| (e, point(&self.walls[j], e)));
+            let met = ends.into_iter().find(|&(_, q)| {
+                self.lands_in(j, q, i) && dist(p, q) < dist(q, point(w, end.other()))
+            });
+            met.filter(|&(_, q)| self.free_end(j, q)).map(|m| (j, m.0))
+        };
+        let corner: Vec<(usize, End)> = hosts.iter().filter_map(|&j| meets(j)).collect();
+        let through = hosts.iter().find(|&&j| corner.iter().all(|&(k, _)| k != j));
+        let Some(&j) = through else {
+            if corner.is_empty() {
+                return square;
             }
-            let hg = &self.geo[j];
-            let rel = sub(p, host.start);
-            let (t, s) = (dot(rel, hg.d), dot(rel, hg.n));
-            let f = 1.0 + (self.scale[j] - 1.0) * (t / host.length().max(f64::MIN_POSITIVE));
-            let [hlo, hhi] = self.faces(j).map(|o| o * f.clamp(0.0, f64::MAX));
-            let inside = t >= -TOLERANCE
-                && t <= host.length() + TOLERANCE
-                && s >= hlo - TOLERANCE
-                && s <= hhi + TOLERANCE;
-            if !inside {
-                continue;
-            }
-            // Face du mur touché tournée vers le reste du mur qui s'y arrête : toutes les couches
-            // s'y arrêtent.
-            let side = dot(sub(other_end, host.start), hg.n);
-            let [flo, fhi] = self.faces(j);
-            let off = if side >= (hlo + hhi) / 2.0 { fhi } else { flo };
-            let target = self.line(j, off);
-            return Cap {
-                points: bounds
-                    .iter()
-                    .map(|&o| intersect(self.line(i, o), target))
-                    .collect(),
-                center: None,
-            };
+            members.extend(corner);
+            return self.node_cap(&members, square);
+        };
+        // Face du mur touché tournée vers le reste du mur qui s'y arrête : toutes les couches s'y
+        // arrêtent.
+        let host = &self.walls[j];
+        let hg = &self.geo[j];
+        let [hlo, hhi] = self.faces_at(j, dot(sub(p, host.start), hg.d));
+        let side = dot(sub(point(w, end.other()), host.start), hg.n);
+        let [flo, fhi] = self.faces(j);
+        let off = if side >= (hlo + hhi) / 2.0 { fhi } else { flo };
+        let target = self.line(j, off);
+        Cap {
+            points: bounds
+                .iter()
+                .map(|&o| intersect(self.line(i, o), target))
+                .collect(),
+            center: None,
         }
-        square
+    }
+
+    /// Faces du mur `j` à la distance `t` de son départ.
+    fn faces_at(&self, j: usize, t: f64) -> [f64; 2] {
+        let length = self.walls[j].length().max(f64::MIN_POSITIVE);
+        let f = 1.0 + (self.scale[j] - 1.0) * (t / length);
+        self.faces(j).map(|o| o * f.clamp(0.0, f64::MAX))
+    }
+
+    /// L'extrémité `p` du mur `i` est dans le corps du mur `j`, qui ne lui est pas parallèle.
+    fn lands_in(&self, i: usize, p: Point, j: usize) -> bool {
+        let (host, hg) = (&self.walls[j], &self.geo[j]);
+        if nearly_parallel(self.geo[i].d, hg.d) {
+            return false;
+        }
+        let rel = sub(p, host.start);
+        let (t, s) = (dot(rel, hg.d), dot(rel, hg.n));
+        let [lo, hi] = self.faces_at(j, t);
+        t >= -TOLERANCE
+            && t <= host.length() + TOLERANCE
+            && s >= lo - TOLERANCE
+            && s <= hi + TOLERANCE
+    }
+
+    /// Aucun autre mur que `j` ne finit exactement en `q`.
+    fn free_end(&self, j: usize, q: Point) -> bool {
+        let mut others = self.walls.iter().enumerate().filter(|(k, _)| *k != j);
+        others.all(|(_, w)| dist(w.start, q) > TOLERANCE && dist(w.end, q) > TOLERANCE)
     }
 
     /// Raccord au nœud formé par `members` (le premier est l'extrémité calculée). Chaque limite

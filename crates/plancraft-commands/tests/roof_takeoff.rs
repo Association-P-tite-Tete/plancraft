@@ -613,3 +613,132 @@ fn bords_du_toit_des_lucarnes_dans_les_metres() {
         }
     }
 }
+
+/// Corps de 14 × 4 m et aile de 6 × 8 m sous un toit à 45°, débord de rive `verge` ; la toiture.
+fn winged(t: &mut T, verge: i32) -> Value {
+    let id = t.roof.clone();
+    t.run("roof.delete", json!({"roof_id": id}));
+    let level = &t.ws.docs[&t.doc].project.levels[0];
+    let l = level.id;
+    let old: Vec<Value> = level.walls.iter().map(|w| json!(w.id)).collect();
+    t.run("wall.delete", json!({"wall_ids": old}));
+    let points = json!([
+        [100, 100],
+        [13_900, 100],
+        [13_900, 3900],
+        [9900, 3900],
+        [9900, 7900],
+        [4100, 7900],
+        [4100, 3900],
+        [100, 3900]
+    ]);
+    t.run(
+        "wall.create",
+        json!({"level_id": l, "points": points, "closed": true, "thickness": 200, "height": 2500}),
+    );
+    let r = t.run(
+        "roof.generate",
+        json!({"level_id": l, "shape": "hip", "pitch_deg": 45, "eave_overhang": 0, "verge_overhang": verge, "thickness": 250}),
+    )["roof_id"]
+        .clone();
+    for k in 0..8 {
+        let kind = if k % 2 == 1 { "gable" } else { "eave" };
+        t.run(
+            "roof.edge.set",
+            json!({"roof_id": r, "edge_index": k, "kind": kind}),
+        );
+    }
+    r
+}
+
+/// #748 : le toit d'une aile continue sous le débord de rive d'un corps plus haut, jusqu'à son mur.
+/// Corps de 14 × 4 m et aile de 6 × 8 m à 45° : 80 m² en plan sans débord ; un débord `v` ajoute 16 v
+/// aux rives, et 2 v (2 − h / 2) sous elles, `h` = 250 √2 mm étant l'épaisseur verticale du toit.
+#[test]
+fn bande_de_toit_sous_un_debord() {
+    for verge in [0, 200, 400] {
+        let mut t = T::new();
+        winged(&mut t, verge);
+        let v = f64::from(verge) / 1000.0;
+        let h = 0.25 * 2f64.sqrt();
+        let want = (80.0 + 16.0 * v + 2.0 * v * (2.0 - h / 2.0)) * 2f64.sqrt();
+        let got = get(&t.totals("roofing", json!([])), "pan", "m2");
+        assert!(
+            (got - want).abs() < 0.02,
+            "{verge} : {got} au lieu de {want}"
+        );
+        let roofs = t.run("roof.list", json!({}));
+        let pans = roofs["roofs"][0]["computed"]["pans"].as_array().unwrap();
+        let bands = pans.iter().filter(|p| p.get("tucked").is_some()).count();
+        assert_eq!(bands, if verge == 0 { 0 } else { 2 }, "{verge}");
+    }
+}
+
+/// Surface des murs, en m² ; les murs n'ont qu'une couche.
+fn walls_m2(t: &mut T) -> f64 {
+    get(&t.totals("wall_layer", json!([])), "", "m2")
+}
+
+/// #755 : un mur pignon compte jusqu'au rampant dans les métrés, sans être attaché, et l'attacher
+/// n'ajoute rien en double. La finition ne compte le pignon que dehors, ou des
+/// deux côtés d'un mur attaché.
+#[test]
+fn pignon_compte_dans_les_surfaces_de_mur() {
+    let mut t = T::new();
+    let level = &t.ws.docs[&t.doc].project.levels[0];
+    let ids: Vec<Value> = level.walls.iter().map(|w| json!(w.id)).collect();
+    // Quatre murs de 9,8 × 2,5 m ; chaque pignon monte de 0,1 à 5 m au-dessus, sur deux fois 4,9 m.
+    let gable = (0.1 + 5.0) * 4.9;
+    let want = 4.0 * 9.8 * 2.5 + 2.0 * gable;
+    let got = walls_m2(&mut t);
+    assert!((got - want).abs() < 0.03, "{got} au lieu de {want}");
+    let paint = |t: &mut T, face: &str| {
+        t.run(
+            "material.apply",
+            json!({"material_id": "paint_sage", "target": {"kind": "face", "id": ids[1], "face": face}}),
+        );
+        let areas = t.run("material.areas", json!({}))["materials"].clone();
+        t.run("history.undo", json!({}));
+        areas[0]["area_m2"].as_f64().unwrap()
+    };
+    // Mur tracé dans le sens trigonométrique : la maison est à sa gauche.
+    for (face, want) in [("left", 24.5), ("right", 24.5 + gable)] {
+        let got = paint(&mut t, face);
+        assert!((got - want).abs() < 0.006, "{face} {got} au lieu de {want}");
+    }
+    // Murs de rive attachés : même contour. Ceux d'égout gagnent 0,1 m jusqu'au rampant.
+    t.run("wall.attach_to_roof", json!({"wall_ids": ids}));
+    let got = walls_m2(&mut t);
+    let want = want + 2.0 * 0.98;
+    assert!((got - want).abs() < 0.03, "{got} au lieu de {want}");
+    for face in ["left", "right"] {
+        let (got, want) = (paint(&mut t, face), 24.5 + gable);
+        assert!((got - want).abs() < 0.006, "{face} {got} au lieu de {want}");
+    }
+}
+
+/// #755 : le mur du corps haut, prolongé au-dessus des ailes, compte pour ce qui dépasse de leur toit.
+/// Même maison que #748 : murs de 43,2 m de tracé, hauts de 2,5 m.
+#[test]
+fn mur_au_dessus_des_ailes_compte_dans_les_surfaces() {
+    for verge in [0, 300] {
+        let mut t = T::new();
+        let roof = winged(&mut t, verge);
+        // Pignons du corps : 3,9 à 4 m sur 0,1 m puis jusqu'à 0,1 m sur 3,9 m. Pignons des ailes : de
+        // 0,1 à 2 m, deux fois 1,9 m.
+        let gables = 2.0 * (7.9 / 2.0 * 0.1 + 4.1 / 2.0 * 3.9 + 2.1 * 1.9);
+        // Au-dessus d'une aile, le mur monte de 2 m par mètre depuis le croisement des deux toits.
+        let h = 0.25 * 2f64.sqrt();
+        let over = 2.0 * (3.9 - 2.0 - h / 2.0f64).powi(2);
+        let want = 43.2 * 2.5 + gables + over;
+        let got = walls_m2(&mut t);
+        assert!(
+            (got - want).abs() < 0.05,
+            "{verge} : {got} au lieu de {want}"
+        );
+        // Sans le toit, il ne reste que les murs.
+        t.run("roof.delete", json!({"roof_id": roof}));
+        let got = walls_m2(&mut t);
+        assert!((got - 43.2 * 2.5).abs() < 0.03, "{verge} : {got} sans toit");
+    }
+}
