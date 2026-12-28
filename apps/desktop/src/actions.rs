@@ -194,9 +194,7 @@ pub fn open_path(app: &AppHandle, path: &str) {
 pub fn open_kept(app: &AppHandle, project_id: String, archive_id: String) {
     let app2 = app.clone();
     confirm_close(app, move || {
-        let r = shell(&app2)
-            .desktop()
-            .open_kept(&project_id, &archive_id);
+        let r = shell(&app2).desktop().open_kept(&project_id, &archive_id);
         report(&app2, r);
     });
 }
