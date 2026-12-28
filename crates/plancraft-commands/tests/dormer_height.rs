@@ -246,3 +246,25 @@ fn degagee_a_travers_un_mur_epais() {
         }
     }
 }
+
+/// `object.get` dit si la hauteur suit la fenêtre ; jamais pour une forme qui a ses proportions.
+#[test]
+fn suivi_rendu_par_la_lecture() {
+    for (kind, follows) in [("gable", true), ("shed", true), ("oculus", false)] {
+        let mut t = T::new();
+        let bay = match follows {
+            true => window(3300.0),
+            false => json!({}),
+        };
+        let mut input = bay;
+        input["kind"] = json!(kind);
+        let id = t.create(input).unwrap()["dormer_id"].clone();
+        let read = |t: &mut T| {
+            let o = t.run("object.get", json!({"object_id": id}));
+            o["object"]["properties"]["height_follows_bay"].clone()
+        };
+        assert_eq!(read(&mut t), json!(follows), "{kind}");
+        t.run("dormer.update", json!({"dormer_id": id, "height_mm": 1000}));
+        assert_eq!(read(&mut t), json!(false), "{kind}");
+    }
+}

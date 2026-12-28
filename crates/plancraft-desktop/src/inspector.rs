@@ -46,6 +46,9 @@ pub struct Field {
     /// La borne basse est exclue (épaisseur > 0).
     pub exclusive_minimum: bool,
     pub choices: Vec<Choice>,
+    /// Clé d'une phrase sous le champ : d'où vient sa valeur, comment en changer.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<&'static str>,
     /// `false` : valeur composée, montrée seulement.
     pub editable: bool,
 }
@@ -201,6 +204,7 @@ fn field(name: &str, prop: &Value, defs: &Value, value: Option<&Value>) -> Field
         maximum: num("maximum"),
         exclusive_minimum: exclusive.is_some(),
         choices,
+        note: None,
     }
 }
 
@@ -329,6 +333,21 @@ pub fn name_floor_types(fields: &mut [Field], types: &[FloorType], lang: &str) {
                 },
             })
             .collect();
+    }
+}
+
+/// Hauteur d'une lucarne pendante : dit si elle suit la fenêtre, et comment passer de l'un à l'autre.
+pub fn note_dormer_height(fields: &mut [Field], object: &Value) {
+    let own = ["oculus", "vent"].contains(&object["kind"].as_str().unwrap_or_default());
+    if object["placement"] != "hanging" || own {
+        return;
+    }
+    let note = match object["height_follows_bay"] == true {
+        true => "inspector-note-dormer-height-auto",
+        false => "inspector-note-dormer-height-set",
+    };
+    for f in fields.iter_mut().filter(|f| f.name == "height_mm") {
+        f.note = Some(note);
     }
 }
 

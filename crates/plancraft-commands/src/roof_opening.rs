@@ -5,7 +5,8 @@
 
 use plancraft_geom::roof::{self, RoofGeometry};
 use plancraft_model::{
-    Dormer, DormerKind, Level, Project, ProjectId, Roof, RoofWindow, RoofWindowOperation,
+    Dormer, DormerKind, DormerPlacement, Level, Project, ProjectId, Roof, RoofWindow,
+    RoofWindowOperation,
 };
 
 use schemars::JsonSchema;
@@ -219,6 +220,13 @@ pub(crate) fn object(p: &Project, id: ProjectId) -> Option<ObjectRef> {
     })
 }
 
+/// Vrai si la hauteur de la lucarne peut suivre la fenêtre du mur : pendante, et d'une forme sans
+/// proportions propres.
+fn can_follow(d: &Dormer) -> bool {
+    d.placement == DormerPlacement::Hanging
+        && !matches!(d.kind, DormerKind::Oculus | DormerKind::Vent)
+}
+
 fn dormer_properties(p: &Project, level: &Level, r: &Roof, d: &Dormer) -> Value {
     // Pente d'office quand la lucarne n'en a pas de réglée.
     let slope = d.slope_deg.or_else(|| {
@@ -232,6 +240,7 @@ fn dormer_properties(p: &Project, level: &Level, r: &Roof, d: &Dormer) -> Value 
         "position": d.position,
         "width_mm": d.width,
         "height_mm": d.height,
+        "height_follows_bay": d.height_follows_bay && can_follow(d),
         "slope_deg": slope,
         "placement": d.placement,
         "front_overhang_mm": d.front_overhang.unwrap_or(roof::FRONT_OVERHANG),
@@ -276,6 +285,8 @@ pub fn applies(command: &str, field: &str, object: &Value) -> bool {
         ("roof.update", "ridge_direction_deg") => object["shape"] != "shed",
         ("roof.update", "fall") => object["shape"] == "shed" && object["rooms"].is_array(),
         ("dormer.update" | "roof_window.update", "plane_id") => false,
+        // Lue seulement : `height_mm` à `null` fait suivre la fenêtre, une valeur l'arrête.
+        ("dormer.update", "height_follows_bay") => false,
         ("roof_window.update", "open_deg") => {
             object["operation"] != "fixed" && object["operation"] != "glazed_roof"
         }

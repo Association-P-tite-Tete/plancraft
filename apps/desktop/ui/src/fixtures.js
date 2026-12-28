@@ -113,6 +113,7 @@ export const strings = {
   "panel-library-category": "Catégorie",
   "panel-library-empty": "Aucun objet trouvé.",
   "panel-library-catalog": "Catalogue",
+  "inspector-note-dormer-height-auto": "Automatique : suit la fenêtre. Une valeur saisie la fixe.",
   "panel-library-blocks-title": "Mes blocs",
   "panel-library-blocks-name": "Nom du bloc",
   "panel-library-blocks-save": "Enregistrer la sélection",

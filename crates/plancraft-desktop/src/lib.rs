@@ -4719,6 +4719,9 @@ impl Desktop {
             inspector::name_levels(&mut fields, &d.project.levels, &object["level_id"]);
             inspector::name_floor_types(&mut fields, &d.project.floor_types, &self.lang);
         }
+        if command == "dormer.update" {
+            inspector::note_dormer_height(&mut fields, &object["properties"]);
+        }
         fields.retain(|f| {
             plancraft_commands::roof_opening::applies(command, &f.name, &object["properties"])
                 && inspector::settable(command, &f.name, &object["properties"])
