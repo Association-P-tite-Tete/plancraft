@@ -184,6 +184,7 @@ journal-done-pricebook-freeze = Prices frozen
 journal-done-pricebook-import = Price book imported
 journal-done-pricebook-restore = Price book restored
 journal-done-pricebook-set = Price changed
+journal-done-project-new = Project created
 journal-done-project-regulatory-set = Regulatory data changed
 journal-done-project-restore-locale = Project formats restored
 journal-done-project-set-info = Project details changed

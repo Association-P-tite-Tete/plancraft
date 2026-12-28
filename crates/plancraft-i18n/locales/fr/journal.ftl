@@ -184,6 +184,7 @@ journal-done-pricebook-freeze = Prix figés
 journal-done-pricebook-import = Bordereau de prix importé
 journal-done-pricebook-restore = Bordereau de prix rétabli
 journal-done-pricebook-set = Prix modifié
+journal-done-project-new = Projet créé
 journal-done-project-regulatory-set = Données réglementaires modifiées
 journal-done-project-restore-locale = Formats du projet rétablis
 journal-done-project-set-info = Informations du projet modifiées
