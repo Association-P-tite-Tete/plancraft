@@ -3,14 +3,17 @@
 //! fil de l'interface, sur une copie de l'espace de travail : un réseau lent ne bloque rien
 //! (REQ-09).
 
+use std::cell::RefCell;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use plancraft_commands::update::{saved, Installed, Updater};
+use plancraft_commands::recovery::SessionMark;
+use plancraft_commands::update::{not_applicable, saved, Installed, Reason, Updater};
 use plancraft_commands::{i18n, CommandError, Origin, Workspace};
 use serde::Serialize;
 use serde_json::{json, Value};
 
+use crate::export::{ExportJob, ExportState};
 use crate::{Desktop, UiError};
 
 /// Hauteur du bandeau, en pixels logiques au texte normal ; `UpdateBand.svelte` a la même.
@@ -63,6 +66,14 @@ pub struct UpdateJob {
     notice: Mutex<Option<Notice>>,
     /// Recherche ou installation en cours : une seule à la fois.
     busy: Mutex<bool>,
+    gate: Mutex<Gate>,
+}
+
+/// Fin de l'application et remplacement de ses fichiers : jamais les deux à la fois.
+#[derive(Default, Clone, Copy)]
+struct Gate {
+    writing: bool,
+    closed: bool,
 }
 
 impl UpdateJob {
@@ -73,6 +84,18 @@ impl UpdateJob {
     fn busy(&self) -> MutexGuard<'_, bool> {
         self.busy.lock().unwrap_or_else(|e| e.into_inner())
     }
+
+    fn gate(&self) -> MutexGuard<'_, Gate> {
+        self.gate.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// Un export en cours serait coupé par l'arrêt de l'application.
+fn idle(export: &ExportJob) -> Result<(), CommandError> {
+    match export.state() {
+        ExportState::Running => Err(not_applicable(Reason::Busy)),
+        _ => Ok(()),
+    }
 }
 
 /// Service de l'hôte qui, avant d'installer, relit aussi l'espace de travail vivant : la commande
@@ -80,6 +103,9 @@ impl UpdateJob {
 struct Live {
     inner: Arc<dyn Updater>,
     workspace: Arc<Mutex<Workspace>>,
+    autosave_pass: Arc<Mutex<()>>,
+    export: Arc<ExportJob>,
+    job: Arc<UpdateJob>,
 }
 
 impl Updater for Live {
@@ -92,10 +118,29 @@ impl Updater for Live {
         version: &str,
         ready: &dyn Fn() -> Result<(), CommandError>,
     ) -> Result<Installed, CommandError> {
-        self.inner.install(version, &|| {
+        // Quand l'installation arrête l'application, l'espace de travail reste retenu jusque-là :
+        // aucune modification ni sauvegarde automatique ne commence pour être perdue. Rendu si
+        // l'installation échoue.
+        let held = RefCell::new(None);
+        let result = self.inner.install(version, &|| {
             ready()?;
-            saved(&self.workspace.lock().unwrap_or_else(|e| e.into_inner()))
-        })
+            idle(&self.export)?;
+            // Même ordre que la sauvegarde automatique.
+            let pass = self.autosave_pass.lock().unwrap_or_else(|e| e.into_inner());
+            let ws = self.workspace.lock().unwrap_or_else(|e| e.into_inner());
+            saved(&ws)?;
+            let mut gate = self.job.gate();
+            if gate.closed {
+                return Err(not_applicable(Reason::Busy));
+            }
+            gate.writing = true;
+            if self.inner.stops_application() {
+                *held.borrow_mut() = Some((ws, pass));
+            }
+            Ok(())
+        });
+        self.job.gate().writing = false;
+        result
     }
 
     fn can_install(&self) -> bool {
@@ -109,8 +154,34 @@ impl Desktop {
         let live = Live {
             inner: updater,
             workspace: self.workspace.clone(),
+            autosave_pass: self.autosave_pass.clone(),
+            export: self.export.clone(),
+            job: self.update.clone(),
         };
         self.ws().set_updater(Some(Arc::new(live)));
+    }
+
+    /// Marque de session, à retirer quand l'installateur arrête l'application.
+    pub fn session_mark(&self) -> SessionMark {
+        SessionMark::new(&self.ws())
+    }
+
+    /// Les fichiers de l'application sont en cours de remplacement : on ne quitte pas.
+    pub fn update_writing(&self) -> bool {
+        self.update.gate().writing
+    }
+
+    /// Fin de l'application : plus aucun remplacement ne commence, et celui qui est commencé se
+    /// termine. L'attente est bornée : macOS peut demander un mot de passe par ce même fil.
+    pub(crate) fn update_close(&self) {
+        self.update.gate().closed = true;
+        #[cfg(not(target_arch = "wasm32"))]
+        for _ in 0..3000 {
+            if !self.update_writing() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
     }
 
     /// Bandeau à montrer.
@@ -196,6 +267,9 @@ impl Desktop {
         };
         if *self.update.busy() {
             return Ok(());
+        }
+        if let Err(e) = idle(&self.export) {
+            return Err(self.error(&e));
         }
         // Date d'ensoleillement encore en réglage : elle compte dans le projet à enregistrer.
         self.settle_sun()?;

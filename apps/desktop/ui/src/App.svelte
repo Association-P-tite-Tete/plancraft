@@ -101,7 +101,7 @@
 </script>
 
 {#if state}
-  {#if panel === "status" && state.update}
+  {#if panel === "status"}
     <UpdateBand update={state.update} {t} act={(name) => run(api.action(name))} />
   {/if}
   <div class="panel {panel}" onwheel={wheel} bind:this={root} data-panel={panel} lang={state.lang}>

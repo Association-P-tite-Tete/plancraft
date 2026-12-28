@@ -149,8 +149,6 @@ class Manifeste(unittest.TestCase):
         # Autres fichiers de la version : ignorés.
         for name in ("PlanCraft_0.2.0_amd64.deb", "PlanCraft_0.2.0_universal.dmg", "plancraft-web-v0.2.0.tar.gz"):
             (self.dist / name).write_text(name)
-        for system in ("Linux", "Windows", "macOS"):
-            (self.sigs / f"updater-{system}.pub").write_text(base64.b64encode(system.encode()).decode())
 
     def build(self, tag="v0.2.0", comment="timestamp:1\tfile:x\tversion:0.2.0"):
         seen = []
@@ -159,7 +157,7 @@ class Manifeste(unittest.TestCase):
             seen.append((package.name, signature.decode(), pubkey.decode()))
             return comment
         now = datetime.datetime(2026, 1, 2, tzinfo=datetime.timezone.utc)
-        return release.update_manifest(tag, "o/r", self.dist, self.sigs, now, verify), seen
+        return release.update_manifest(tag, "o/r", self.dist, self.sigs, base64.b64encode(b"cle").decode(), now, verify), seen
 
     def test_req08_manifeste_complet(self):
         m, seen = self.build()
@@ -175,11 +173,11 @@ class Manifeste(unittest.TestCase):
             "darwin-aarch64": "universal.app.tar.gz",
             "darwin-x86_64": "universal.app.tar.gz",
         })
-        # Chaque paquet est contrôlé avec sa signature et la clé publique de son système.
+        # Chaque paquet est contrôlé avec sa signature et la clé publique de l'application.
         self.assertEqual(len(seen), 4)
-        for name, signature, system in seen:
+        for name, signature, pubkey in seen:
             self.assertEqual(name, signature)
-            self.assertEqual(system, {"age": "Linux", "exe": "Windows", "msi": "Windows", ".gz": "macOS"}[name[-3:]])
+            self.assertEqual(pubkey, "cle")
 
     def test_req08_incomplet_refuse(self):
         (self.sigs / "PlanCraft_0.2.0_x64_en-US.msi.sig").unlink()

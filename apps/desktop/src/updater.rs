@@ -6,8 +6,9 @@
 
 use std::time::Duration;
 
+use plancraft_commands::recovery::SessionMark;
 use plancraft_commands::update::{
-    not_applicable, unreachable, user_agent, Installed, Reason, Updater, TIMEOUT,
+    not_applicable, package_prefix, unreachable, user_agent, Installed, Reason, Updater, TIMEOUT,
 };
 use plancraft_commands::CommandError;
 use tauri::utils::config::BundleType;
@@ -20,9 +21,11 @@ const STALLED: Duration = Duration::from_secs(30);
 /// L'extension, vue par `update.check` et `update.install`.
 pub struct Service<R: Runtime> {
     app: AppHandle<R>,
-    /// Appelé juste avant que l'installateur de Windows arrête l'application.
-    #[cfg_attr(not(windows), allow(dead_code))]
-    before_exit: fn(&AppHandle<R>),
+    /// Retirée juste avant que l'installateur de Windows arrête l'application, qui ne passe alors
+    /// pas par sa fin normale.
+    session: SessionMark,
+    /// Début permis de l'adresse des paquets d'une version.
+    packages: fn(&str) -> String,
     can_install: bool,
     /// Fichier remplacé (essais) ; sinon celui de l'application.
     target: Option<std::path::PathBuf>,
@@ -30,14 +33,15 @@ pub struct Service<R: Runtime> {
 
 impl<R: Runtime> Service<R> {
     /// Service de cette copie, ou `None` si elle n'a pas de clé publique.
-    pub fn new(app: &AppHandle<R>, before_exit: fn(&AppHandle<R>)) -> Option<Self> {
+    pub fn new(app: &AppHandle<R>, session: SessionMark) -> Option<Self> {
         let pubkey = &app.config().plugins.0.get("updater")?["pubkey"];
         if pubkey.as_str().is_none_or(str::is_empty) {
             return None;
         }
         Some(Self {
             app: app.clone(),
-            before_exit,
+            session,
+            packages: package_prefix,
             can_install: self_installing(tauri::utils::platform::bundle_type()),
             target: None,
         })
@@ -53,9 +57,10 @@ impl<R: Runtime> Service<R> {
         }
         #[cfg(windows)]
         {
-            let (app, before_exit) = (self.app.clone(), self.before_exit);
+            // L'espace de travail est retenu ici (`stops_application`) : ne pas le reprendre.
+            let (app, session) = (self.app.clone(), self.session.clone());
             builder = builder.on_before_exit(move || {
-                before_exit(&app);
+                session.lift();
                 app.cleanup_before_exit();
             });
         }
@@ -68,7 +73,18 @@ impl<R: Runtime> Service<R> {
             .builder()
             .and_then(|b| b.timeout(TIMEOUT).build())
             .map_err(error)?;
-        tauri::async_runtime::block_on(updater.check()).map_err(error)
+        let update = tauri::async_runtime::block_on(updater.check()).map_err(error)?;
+        match update {
+            Some(u)
+                if !u
+                    .download_url
+                    .as_str()
+                    .starts_with(&(self.packages)(&u.version)) =>
+            {
+                Err(unreachable(format!("adresse refusée : {}", u.download_url)))
+            }
+            update => Ok(update),
+        }
     }
 }
 
@@ -125,7 +141,11 @@ impl<R: Runtime> Updater for Service<R> {
             tauri::async_runtime::block_on(update.download(|_, _| {}, || {})).map_err(error)?;
         ready()?;
         // Windows : l'installateur arrête l'application ici, puis la relance.
-        update.install(package).map_err(error)?;
+        update.install(package).map_err(|e| {
+            // L'installateur n'a pas démarré : la session continue.
+            self.session.put_back();
+            error(e)
+        })?;
         Ok(Installed {
             restart_required: true,
         })
@@ -133,6 +153,10 @@ impl<R: Runtime> Updater for Service<R> {
 
     fn can_install(&self) -> bool {
         self.can_install
+    }
+
+    fn stops_application(&self) -> bool {
+        cfg!(windows)
     }
 }
 
@@ -288,7 +312,10 @@ mod tests {
             .plugin(tauri_plugin_updater::Builder::new().build())
             .build(context)
             .unwrap();
-        let mut service = Service::new(app.handle(), |_| {})?;
+        let env = SystemEnv::with_data_dir(target.with_file_name("session"));
+        let session = Desktop::new(Arc::new(env), "fr").session_mark();
+        let mut service = Service::new(app.handle(), session)?;
+        service.packages = |_| "http://127.0.0.1:".to_owned();
         service.can_install = true;
         service.target = Some(target.to_owned());
         Some(service)
@@ -331,6 +358,20 @@ mod tests {
                 format!("user-agent: {}", user_agent()),
             ]
         );
+    }
+
+    /// Un manifeste qui envoie ailleurs que sur la page de sa version n'est pas suivi.
+    #[test]
+    fn adresse_etrangere_refusee() {
+        let (key, dir) = (key(), Installed::new("adresse"));
+        let server = server("0.2.0", &sign(&key, "0.2.0"));
+        let mut service = service(&server.url, &public(&key), &dir.file()).unwrap();
+        service.packages = package_prefix;
+        assert_eq!(service.check().unwrap_err().code, "update_unreachable");
+        let e = service.install("0.2.0", &|| Ok(())).unwrap_err();
+        assert_eq!(e.code, "update_unreachable");
+        assert_eq!(server.paths(), ["/latest.json", "/latest.json"]);
+        assert_eq!(dir.content(), b"ancienne version");
     }
 
     /// Même version ou plus ancienne : rien à annoncer.

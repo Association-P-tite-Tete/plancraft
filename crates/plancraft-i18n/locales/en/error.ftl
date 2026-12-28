@@ -308,6 +308,7 @@ error-shortcut-invalid = "{ $shortcut }" cannot be a shortcut here. A tool takes
 error-not-applicable = { $reason ->
     [disabled] The search for updates is turned off in Preferences.
     [manual] PlanCraft cannot update itself here: download the new version from its notes.
+    [busy] An export is running: wait until it ends, then start the installation again.
    *[host] This copy of PlanCraft does not update itself.
 }
 error-update-unreachable = The update service cannot be reached. Check the connection, then try again.

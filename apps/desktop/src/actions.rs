@@ -283,8 +283,14 @@ fn save_as(app: &AppHandle, done: impl FnOnce(bool) + Send + 'static) {
 
 /// Projet non modifié : `then` tout de suite. Sinon : Enregistrer (puis `then` si
 /// l'enregistrement a réussi), Ne pas enregistrer (`then`), Annuler (rien).
+///
+/// Pendant que la mise à jour remplace les fichiers de l'application, rien : le bandeau le dit, et
+/// cela dure un instant.
 pub fn confirm_close(app: &AppHandle, then: impl FnOnce() + Send + 'static) {
     let s = shell(app);
+    if s.desktop().update_writing() {
+        return;
+    }
     let (modified, name) = {
         let d = s.desktop();
         (d.modified(), d.status().project.unwrap_or_default())

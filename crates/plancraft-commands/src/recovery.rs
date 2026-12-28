@@ -104,6 +104,28 @@ pub fn end_session(ws: &Workspace) {
     let _ = ws.env().data_delete(SESSION_LOCK);
 }
 
+/// Marque de session, sans l'espace de travail : l'installateur d'une mise à jour arrête
+/// l'application pendant que celui-ci est retenu (S25.8).
+#[derive(Clone)]
+pub struct SessionMark(std::sync::Arc<dyn Env>);
+
+impl SessionMark {
+    pub fn new(ws: &Workspace) -> Self {
+        Self(ws.shared_env())
+    }
+
+    /// L'application va s'arrêter normalement.
+    pub fn lift(&self) {
+        let _ = self.0.data_delete(SESSION_LOCK);
+    }
+
+    /// Finalement, elle continue : la session en cours reprend, sans rien reproposer.
+    pub fn put_back(&self) {
+        let stamp = format!("{}\n", self.0.now_millis());
+        let _ = self.0.data_write(SESSION_LOCK, stamp.as_bytes());
+    }
+}
+
 // --- recovery.list ---------------------------------------------------------------------------
 
 #[derive(Debug, Deserialize, JsonSchema)]

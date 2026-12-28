@@ -35,6 +35,6 @@ prefs-grid-visible = Grid visible
 prefs-grid-step-mm = Grid step (mm)
 prefs-files-default-dir = Default project folder
 prefs-files-recent-max = Number of recent files
-prefs-updates-check = Look for a new version at startup (only the version, the system and the processor type are sent to GitHub)
+prefs-updates-check = Look for new versions (GitHub receives only the version, the system and the processor type)
 prefs-reset-group = Restore defaults
 prefs-open = Preferences…

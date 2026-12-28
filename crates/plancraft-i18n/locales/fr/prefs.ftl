@@ -35,6 +35,6 @@ prefs-grid-visible = Grille visible
 prefs-grid-step-mm = Pas de la grille (mm)
 prefs-files-default-dir = Dossier par défaut des projets
 prefs-files-recent-max = Nombre de fichiers récents
-prefs-updates-check = Chercher une nouvelle version au démarrage (seuls la version, le système et le type de processeur sont envoyés à GitHub)
+prefs-updates-check = Chercher les nouvelles versions (GitHub reçoit seulement la version, le système et le type de processeur)
 prefs-reset-group = Rétablir les valeurs par défaut
 prefs-open = Préférences…

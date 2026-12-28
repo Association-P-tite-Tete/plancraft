@@ -308,6 +308,7 @@ error-shortcut-invalid = « { $shortcut } » ne peut pas servir de raccourci ici
 error-not-applicable = { $reason ->
     [disabled] La recherche de mises à jour est désactivée dans les Préférences.
     [manual] PlanCraft ne peut pas se mettre à jour seul ici : téléchargez la nouvelle version depuis ses notes.
+    [busy] Un export est en cours : attendez sa fin, puis relancez l'installation.
    *[host] Cette copie de PlanCraft ne se met pas à jour seule.
 }
 error-update-unreachable = Impossible de joindre le service des mises à jour. Vérifiez la connexion, puis réessayez.

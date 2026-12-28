@@ -17,6 +17,11 @@ struct Service {
     published: Option<&'static str>,
     offline: bool,
     manual: bool,
+    /// Comme sous Windows : l'installation arrête l'application, ou échoue (`install_fails`).
+    stops: bool,
+    install_fails: bool,
+    /// Retient l'installation, une fois `ready` accepté.
+    hold_install: Mutex<bool>,
     hold: Mutex<bool>,
     released: Condvar,
     calls: Mutex<Vec<String>>,
@@ -60,12 +65,21 @@ impl Updater for Service {
             .lock()
             .unwrap()
             .push(format!("install {version}"));
+        while *self.hold_install.lock().unwrap() {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        if self.install_fails {
+            return Err(CommandError::new("update_unreachable"));
+        }
         Ok(Installed {
             restart_required: true,
         })
     }
     fn can_install(&self) -> bool {
         !self.manual
+    }
+    fn stops_application(&self) -> bool {
+        self.stops
     }
 }
 
@@ -221,6 +235,134 @@ fn req07_modifie_avant_ou_pendant_le_telechargement() {
     let n = d.update_wait(WAIT_MS).unwrap();
     assert!(n.error.unwrap().contains("Maison"));
     assert_eq!(service.calls(), ["check", "download 9.2.0"]);
+}
+
+fn wait_calls(service: &Service, n: usize) {
+    let start = std::time::Instant::now();
+    while service.calls().len() < n {
+        assert!(start.elapsed().as_millis() < u128::from(WAIT_MS));
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+}
+
+/// Seul le bandeau lance une recherche ou une installation : un panneau n'y arrive pas.
+#[test]
+fn commandes_refusees_aux_panneaux() {
+    let (mut d, service, _dir) = app(published());
+    d.update_check(false);
+    d.update_wait(WAIT_MS);
+    for (name, input) in [
+        ("update.install", json!({ "version": "9.2.0" })),
+        ("update.check", json!({})),
+    ] {
+        let e = d.ui_call(name, input.clone()).unwrap_err();
+        assert_eq!(e.code, "command_not_found");
+        assert_eq!(
+            d.execute(name, input).unwrap_err().code,
+            "command_not_found"
+        );
+    }
+    assert_eq!(service.calls(), ["check"]);
+}
+
+/// Windows : une modification demandée pendant l'installation attend sa fin. Si l'installateur ne
+/// démarre pas, elle se fait et l'application continue.
+#[test]
+fn req07_modification_retenue_pendant_l_installation() {
+    let (mut d, service, _dir) = app(Service {
+        stops: true,
+        install_fails: true,
+        hold_install: Mutex::new(true),
+        ..published()
+    });
+    d.update_check(false);
+    d.update_wait(WAIT_MS);
+    d.update_install().unwrap();
+    wait_calls(&service, 3);
+    assert!(d.update_writing());
+    let edit = std::thread::spawn(move || {
+        d.new_project("Maison").unwrap();
+        d
+    });
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    assert!(!edit.is_finished(), "la modification attend");
+    *service.hold_install.lock().unwrap() = false;
+    let d = edit.join().unwrap();
+    assert_eq!(state(&d.update_wait(WAIT_MS)), Some(NoticeState::Available));
+    assert!(!d.update_writing());
+}
+
+/// Fermer l'application attend la fin du remplacement, et n'en laisse pas commencer un autre.
+#[test]
+fn fermeture_pendant_l_installation() {
+    let (mut d, service, _dir) = app(Service {
+        hold_install: Mutex::new(true),
+        ..published()
+    });
+    d.update_check(false);
+    d.update_wait(WAIT_MS);
+    d.update_install().unwrap();
+    wait_calls(&service, 3);
+    let end = std::thread::spawn(move || {
+        d.end_session();
+        d
+    });
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    assert!(!end.is_finished(), "la fermeture attend");
+    *service.hold_install.lock().unwrap() = false;
+    end.join().unwrap();
+
+    let (mut d, service, _dir) = app(published());
+    d.update_check(false);
+    d.update_wait(WAIT_MS);
+    service.set_hold(true);
+    d.update_install().unwrap();
+    wait_calls(&service, 2);
+    d.end_session();
+    service.set_hold(false);
+    d.update_wait(WAIT_MS);
+    assert_eq!(service.calls(), ["check", "download 9.2.0"]);
+}
+
+/// L'installateur n'a pas démarré : un arrêt brutal est de nouveau reconnu au démarrage suivant.
+#[test]
+fn session_reprise_apres_un_echec() {
+    let (mut d, _, dir) = app(published());
+    let start = || {
+        let env = Arc::new(SystemEnv::with_data_dir(dir.0.clone()));
+        Desktop::with_adapter(env, "fr", Adapter::Software).begin_session()
+    };
+    assert!(!d.begin_session());
+    let mark = d.session_mark();
+    mark.lift();
+    mark.put_back();
+    assert!(start(), "arrêt brutal reconnu");
+    mark.lift();
+    assert!(!start(), "arrêt voulu");
+}
+
+/// Un export serait coupé par l'arrêt de l'application : l'installation attend.
+#[test]
+fn installation_refusee_pendant_un_export() {
+    let (mut d, service, dir) = app(published());
+    d.update_check(false);
+    d.update_wait(WAIT_MS);
+    d.new_project("Maison").unwrap();
+    d.save(Some(&dir.0.join("m.plancraft").to_string_lossy()))
+        .unwrap();
+    let request = serde_json::from_value(json!({
+        "format": "dxf",
+        "path": dir.0.join("sortie.dxf").to_string_lossy(),
+    }))
+    .unwrap();
+    d.export_detach(&request).unwrap();
+    let e = d.update_install().unwrap_err();
+    assert_eq!(e.code, "not_applicable");
+    assert!(e.message.contains("export"), "{}", e.message);
+    assert_eq!(service.calls(), ["check"]);
+    d.export_cancel();
+    d.update_install().unwrap();
+    assert_eq!(state(&d.update_wait(WAIT_MS)), Some(NoticeState::Restart));
 }
 
 /// Paquet DEB : la version est annoncée, seules ses notes sont proposées.

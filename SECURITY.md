@@ -91,24 +91,38 @@ pour tout téléchargement. La préférence `updates.check` coupe toute requête
 
 ### Clé de signature (mainteneur)
 
-La clé privée n'est jamais dans le dépôt. À faire une seule fois, sur un ordinateur de confiance :
+La clé privée n'est jamais dans le dépôt ni dans ses secrets généraux : elle vit dans l'environnement
+GitHub `mises-a-jour`, que seul le job de signature de `release.yml` utilise, pour une étiquette `v*` et
+après approbation. Ce job ne compile rien. À faire une seule fois, sur un ordinateur de confiance :
 
-1. Fabriquer la paire : `npx @tauri-apps/cli@2 signer generate -w plancraft-maj.key`.
-   `plancraft-maj.key` est la clé privée, `plancraft-maj.key.pub` la clé publique.
-2. Garder deux copies de la clé privée, et de son mot de passe si elle en a un, hors de GitHub :
-   gestionnaire de mots de passe de l'association et support hors ligne.
-3. Mettre la clé privée dans le secret GitHub `TAURI_SIGNING_PRIVATE_KEY` (et le mot de passe dans
-   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`).
-4. Mettre la clé publique dans `plugins.updater.pubkey`, par une PR.
+1. Créer l'environnement (Settings, Environments, New environment, `mises-a-jour`) : cocher *Required
+   reviewers* et choisir le mainteneur, laisser *Prevent self-review* décoché s'il est seul, décocher
+   *Allow administrators to bypass configured protection rules*, puis dans
+   *Deployment branches and tags* choisir *Selected branches and tags* et ajouter la seule règle
+   d'étiquette `v*`.
+2. Fabriquer la paire : `npx @tauri-apps/cli@2.13.1 signer generate -w plancraft-maj.key`, avec un
+   mot de passe (obligatoire). `plancraft-maj.key` est la clé privée, `plancraft-maj.key.pub` la clé
+   publique.
+3. Garder deux copies de la clé privée et de son mot de passe, hors de GitHub : gestionnaire de mots de
+   passe de l'association et support hors ligne.
+4. Dans l'environnement, *Add environment secret* : `TAURI_SIGNING_PRIVATE_KEY` (contenu de
+   `plancraft-maj.key`) et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Effacer ensuite le fichier de
+   l'ordinateur.
+5. Mettre la clé publique dans `plugins.updater.pubkey`, par une PR.
 
-**Clé perdue** : plus aucune mise à jour ne peut atteindre les applications installées, et un secret
-GitHub ne se relit pas. Il faut une nouvelle paire, et chaque utilisateur réinstalle une version à la
-main. **Clé divulguée** : retirer le secret, publier une version avec une nouvelle clé publique et
-demander la réinstallation à la main.
+À chaque version, l'exécution attend l'approbation avant de signer : n'approuver qu'une étiquette posée
+soi-même. Un refus arrête la version, sans brouillon.
 
-Sans le secret ou sans la clé publique, `release.yml` publie sans `latest.json`, avec un avertissement,
-et l'application n'annonce rien. Sur une PR, il signe avec une clé d'essai fabriquée pendant
-l'exécution, jamais avec le secret.
+**Changer de clé** tant que l'ancienne est sûre : publier une version signée par l'ancienne clé, dont
+`pubkey` est la nouvelle clé publique ; signer les suivantes avec la nouvelle. Pour cette
+version de passage, `release.yml` doit donner l'ancienne clé publique à `update-manifest --pubkey`. Qui a sauté la version de
+passage réinstalle à la main. **Clé perdue** : plus aucune mise à jour ne peut atteindre les applications
+installées, et un secret GitHub ne se relit pas. Il faut une nouvelle paire, et chaque utilisateur
+réinstalle une version à la main. **Clé divulguée** : retirer le secret, publier une version avec une
+nouvelle clé publique et demander la réinstallation à la main.
+
+Sans clé publique ou sans secret, `release.yml` publie sans `latest.json` et l'application n'annonce
+rien. Hors étiquette, il signe avec une clé d'essai fabriquée pendant l'exécution.
 
 ## Dépendances
 

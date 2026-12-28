@@ -30,12 +30,13 @@ async function mount(update, panel = "status") {
   const view = render(App, { props: { panel } });
   await waitFor(() => expect(view.container.querySelector(".panel")).not.toBeNull());
   const names = () => [...view.container.querySelectorAll("[data-update] button")].map((b) => b.textContent);
-  return { ...view, backend, names, band: () => view.container.querySelector("[data-update]") };
+  const said = () => view.container.querySelector("[role=status][data-update-announce]")?.textContent;
+  return { ...view, backend, names, said, band: () => view.container.querySelector("[data-update]") };
 }
 
 it("REQ-04 annonce la version, avec Installer, Notes et Plus tard", async () => {
-  const { band, names, backend, getByText } = await mount(found);
-  expect(band().querySelector("[role=status]").textContent).toBe("La version 0.2.0 est disponible.");
+  const { said, names, backend, getByText } = await mount(found);
+  expect(said()).toBe("La version 0.2.0 est disponible.");
   expect(names()).toEqual(["Installer", "Notes", "Plus tard"]);
   // REQ-06 : rien ne part sans un clic.
   const sent = () => backend.calls.filter((c) => JSON.stringify(c).includes("update_"));
@@ -51,8 +52,8 @@ it("une copie qui ne s'installe pas elle-même n'a pas de bouton Installer", asy
 });
 
 it("montre l'erreur et propose encore l'installation", async () => {
-  const { band, names } = await mount({ ...found, error: "La signature n'est pas valable." });
-  expect(band().querySelector("[role=status]").textContent).toBe("La signature n'est pas valable.");
+  const { said, names } = await mount({ ...found, error: "La signature n'est pas valable." });
+  expect(said()).toBe("La signature n'est pas valable.");
   expect(names()).toContain("Installer");
 });
 
@@ -63,7 +64,10 @@ it("réponses du menu et redémarrage", async () => {
 });
 
 it("pas de bandeau sans mise à jour, ni ailleurs que dans la barre d'état", async () => {
-  expect((await mount(null)).band()).toBeNull();
+  const { band, said } = await mount(null);
+  expect(band()).toBeNull();
+  // La zone lue par les lecteurs d'écran est déjà là, vide.
+  expect(said()).toBe("");
   cleanup();
   expect((await mount(found, "toolbar")).band()).toBeNull();
 });

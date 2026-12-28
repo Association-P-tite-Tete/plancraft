@@ -26,6 +26,12 @@ pub const PREFERENCE: &str = "updates.check";
 /// Pages des versions publiées.
 const RELEASES: &str = "https://github.com/Association-P-tite-Tete/plancraft/releases";
 
+/// Début de l'adresse des paquets de `version` : rien d'autre n'est téléchargé, même si le manifeste
+/// le demande.
+pub fn package_prefix(version: &str) -> String {
+    format!("{RELEASES}/download/v{version}/")
+}
+
 /// Manifeste de la dernière version publiée ; une version en brouillon n'y paraît pas.
 /// Même adresse que `plugins.updater.endpoints` d'`apps/desktop/tauri.conf.json`.
 pub const MANIFEST_URL: &str =
@@ -59,6 +65,8 @@ pub enum Reason {
     Disabled,
     /// La version se télécharge à la main : paquet DEB, dossier protégé.
     Manual,
+    /// Un export est en cours, que l'installation arrêterait.
+    Busy,
 }
 
 /// Erreur `not_applicable`, avec sa raison.
@@ -69,6 +77,7 @@ pub fn not_applicable(reason: Reason) -> CommandError {
             Reason::Host => "host",
             Reason::Disabled => "disabled",
             Reason::Manual => "manual",
+            Reason::Busy => "busy",
         },
     )
 }
@@ -103,6 +112,12 @@ pub trait Updater: Send + Sync {
 
     /// Cette copie sait s'installer elle-même ; sinon seules les notes sont proposées.
     fn can_install(&self) -> bool {
+        false
+    }
+
+    /// L'installation arrête l'application sans rendre la main (Windows) : rien ne doit changer
+    /// entre `ready` et cet arrêt.
+    fn stops_application(&self) -> bool {
         false
     }
 }
@@ -253,6 +268,16 @@ fn newer(bytes: &[u8], current: &str) -> Result<Option<String>, CommandError> {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn s25_8_adresse_des_paquets() {
+        let packages = package_prefix("0.2.0");
+        assert_eq!(
+            packages,
+            "https://github.com/Association-P-tite-Tete/plancraft/releases/download/v0.2.0/"
+        );
+        assert!(MANIFEST_URL.starts_with(RELEASES));
+    }
 
     #[test]
     fn s25_8_version_du_manifeste() {

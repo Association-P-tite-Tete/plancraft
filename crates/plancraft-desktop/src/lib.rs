@@ -763,7 +763,16 @@ impl Desktop {
     }
 
     /// Exécute une commande du registre avec l'origine `ui` et la note au journal.
+    /// Les commandes `update.*` n'y passent pas : elles joignent le réseau et tournent dans leur
+    /// fil, demandées par le menu et le bandeau ([`Self::update_check`], [`Self::update_install`]).
     pub fn execute(&mut self, name: &str, input: Value) -> Result<Value, UiError> {
+        if plancraft_commands::update::INTERFACE_ONLY.contains(&name) {
+            return Err(self.ui_error(
+                "command_not_found",
+                "error-command-not-found",
+                json!({ "name": name }),
+            ));
+        }
         if self.settles_sun(name) {
             // Un refus (projet fermé, lieu retiré) n'empêche pas la commande demandée.
             let _ = self.settle_sun();
@@ -924,6 +933,8 @@ impl Desktop {
     /// Fermeture normale de l'application : arrête la sauvegarde automatique, écriture en cours
     /// comprise, puis retire la marque de session.
     pub fn end_session(&mut self) {
+        // Remplacement de l'application en cours (S25.8) : il se termine, aucun autre ne commence.
+        self.update_close();
         #[cfg(not(target_arch = "wasm32"))]
         {
             self.autosave = None;

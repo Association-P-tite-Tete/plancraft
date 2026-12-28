@@ -1183,10 +1183,8 @@ fn main() {
             }
             // Nouvelle version cherchée une fois, sans attendre la réponse (S25.8/REQ-01). Pas
             // pendant l'essai de démarrage : ses clics visent une fenêtre sans bandeau.
-            if let Some(service) = updater::Service::new(app.handle(), |app| {
-                // Windows : l'installateur arrête l'application sans passer par sa fin normale.
-                app.state::<Arc<Shell>>().desktop().end_session();
-            }) {
+            let session = shell.desktop().session_mark();
+            if let Some(service) = updater::Service::new(app.handle(), session) {
                 let mut desktop = shell.desktop();
                 desktop.set_updater(Arc::new(service));
                 if shell.smoke.is_none() {
