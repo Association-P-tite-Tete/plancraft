@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Installe la version annoncée, après contrôle de sa signature ; refuse si un projet n'est pas enregistré.",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "not_applicable",
+    "unsaved_changes",
+    "update_signature_invalid",
+    "update_unreachable"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "version": {
+        "description": "Version annoncée par `update.check` ; une autre n'est pas installée.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "version"
+    ],
+    "title": "InstallInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "installed": {
+        "type": "boolean"
+      },
+      "restart_required": {
+        "description": "La nouvelle version ne sert qu'au prochain démarrage.",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "installed",
+      "restart_required"
+    ],
+    "title": "InstallOutput",
+    "type": "object"
+  },
+  "title": "update.install"
+}

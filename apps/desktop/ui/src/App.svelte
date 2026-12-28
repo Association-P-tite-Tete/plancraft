@@ -18,6 +18,7 @@
   import ExportDialog from "../../../shared/ui/export/ExportDialog.svelte";
   import Side from "./Side.svelte";
   import StatusBar from "./StatusBar.svelte";
+  import UpdateBand from "./UpdateBand.svelte";
   import Preferences from "../../../shared/ui/prefs/Preferences.svelte";
   import Home from "../../../shared/ui/home/Home.svelte";
   import "./app.css";
@@ -100,6 +101,9 @@
 </script>
 
 {#if state}
+  {#if panel === "status" && state.update}
+    <UpdateBand update={state.update} {t} act={(name) => run(api.action(name))} />
+  {/if}
   <div class="panel {panel}" onwheel={wheel} bind:this={root} data-panel={panel} lang={state.lang}>
     {#if panel === "export" || panel === "print"}
       <ExportDialog {exporter} {t} mode={panel} />

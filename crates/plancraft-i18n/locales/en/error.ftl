@@ -303,3 +303,13 @@ error-action-not-found = The action "{ $action }" does not exist.
 error-shortcut-conflict = The shortcut { $shortcut } is already used by "{ $name }".
 error-shortcut-reserved = The shortcut { $shortcut } is reserved by the system or by PlanCraft.
 error-shortcut-invalid = "{ $shortcut }" cannot be a shortcut here. A tool takes a single letter, Ctrl (Cmd on Mac) with a letter, or a function key. A menu takes Ctrl or Cmd with a letter, a digit or a sign, or a function key.
+
+# Updates (S25.8)
+error-not-applicable = { $reason ->
+    [disabled] The search for updates is turned off in Preferences.
+    [manual] PlanCraft cannot update itself here: download the new version from its notes.
+   *[host] This copy of PlanCraft does not update itself.
+}
+error-update-unreachable = The update service cannot be reached. Check the connection, then try again.
+error-update-signature-invalid = Update refused: its signature is not PlanCraft's. Nothing was installed.
+error-unsaved-changes = Save the project "{ $name }" first, then start the installation again.

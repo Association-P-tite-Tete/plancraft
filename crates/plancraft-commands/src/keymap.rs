@@ -62,10 +62,12 @@ pub const LANGUAGES: &[MenuItem] = &[
     ("language:en", "prefs-language-name-en", None),
 ];
 /// Menu Aide : guide embarqué (S25.4 ; F1 est lue par la vue et les panneaux, qui donnent le
-/// contexte), aide-mémoire des raccourcis (S25.3), rapports d'incident (S25.10).
+/// contexte), aide-mémoire des raccourcis (S25.3), mises à jour (S25.8), rapports d'incident
+/// (S25.10).
 pub const HELP: &[MenuItem] = &[
     ("help", "menu-help-guide", None),
     ("cheatsheet", "keymap-cheatsheet", None),
+    ("update_check", "update-menu", None),
     ("crash_reports", "crash-menu", None),
 ];
 

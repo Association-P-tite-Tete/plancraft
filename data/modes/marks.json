@@ -456,6 +456,8 @@
     "underlay.read_dimensions": "simple",
     "underlay.scale": "simple",
     "underlay.update": "simple",
+    "update.check": "simple",
+    "update.install": "simple",
     "variant.compare": "simple",
     "variant.create": "simple",
     "variant.delete": "simple",

@@ -697,3 +697,14 @@ test("S14.13 : proposition en attente, aperçu, retouche, validation et rejet", 
   await expect.poll(magenta).toBe(0);
   expect(await walls(page)).toBe(1);
 });
+
+test("S25.8/REQ-10 : pas de mise à jour dans le navigateur, update.check répond not_applicable", async ({ page }) => {
+  await start(page);
+  const requests = outgoing(page);
+  const code = await page.evaluate(() =>
+    window.plancraft.backend.call("ui_call", { command: "update.check", args: {} }).then(() => null, (e) => e.code),
+  );
+  expect(code).toBe("not_applicable");
+  expect(requests).toEqual([]);
+  await expect(page.locator("[data-update]")).toHaveCount(0);
+});

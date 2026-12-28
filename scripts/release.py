@@ -16,17 +16,24 @@ Sous-commandes :
   merge-sbom <sortie> <entrée>...  REQ-10 : un SBOM CycloneDX unique de l'application de bureau
                                    (composants Rust et npm), sans doublons.
   check-sbom <fichier>             REQ-10 : le SBOM contient des composants cargo et npm.
+  update-manifest <étiquette> --sigs D [--dist D] [--out F]
+                                   S25.8/REQ-08 : contrôle la signature de chaque paquet de mise à
+                                   jour (outil `minisign`), puis écrit latest.json, que lit
+                                   l'application installée.
 
-Aucune dépendance hors bibliothèque standard.
+Aucune dépendance hors bibliothèque standard, sauf `minisign` pour update-manifest.
 """
 from __future__ import annotations
 
 import argparse
+import base64
+import datetime
 import json
 import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 import uuid
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -229,6 +236,73 @@ def check_sbom(doc: dict) -> list[str]:
     return errors
 
 
+# --- Mises à jour de l'application (S25.8) ------------------------------------------------------
+
+# Clé du manifeste → (système du job, fin du nom du paquet). L'application cherche d'abord la clé de
+# son paquet (`windows-x86_64-msi`), puis celle du système. Le DEB prend la clé du système : il
+# annonce la version, sans l'installer.
+UPDATE_PACKAGES = {
+    "linux-x86_64": ("Linux", ".AppImage"),
+    "windows-x86_64": ("Windows", "-setup.exe"),
+    "windows-x86_64-nsis": ("Windows", "-setup.exe"),
+    "windows-x86_64-msi": ("Windows", ".msi"),
+    "darwin-aarch64": ("macOS", "_universal.app.tar.gz"),
+    "darwin-x86_64": ("macOS", "_universal.app.tar.gz"),
+}
+
+
+def _minisign(package: pathlib.Path, signature: bytes, pubkey: bytes) -> str:
+    """Contrôle une signature et rend son commentaire signé ; ValueError si elle est fausse."""
+    with tempfile.TemporaryDirectory() as tmp:
+        sig, pub = pathlib.Path(tmp, "sig"), pathlib.Path(tmp, "pub")
+        sig.write_bytes(signature)
+        pub.write_bytes(pubkey)
+        r = subprocess.run(["minisign", "-V", "-Q", "-p", pub, "-x", sig, "-m", package],
+                           capture_output=True, text=True)
+    if r.returncode != 0:
+        raise ValueError(f"{package.name} : signature de mise à jour refusée ({r.stderr.strip()})")
+    return r.stdout.strip()
+
+
+def update_manifest(tag: str, repo: str, dist: pathlib.Path, sigs: pathlib.Path,
+                    now: datetime.datetime | None = None, verify=_minisign) -> dict:
+    """Manifeste de `tag`. ValueError si un paquet ou une signature manque, est en double, ne
+    correspond pas à la clé publique de l'application ou a été signé pour une autre version."""
+    m = TAG_RE.match(tag)
+    if not m:
+        raise ValueError(f"étiquette « {tag} » : attendu vX.Y.Z")
+    version = m.group(1)
+    platforms, done = {}, {}
+    for key, (system, suffix) in UPDATE_PACKAGES.items():
+        found = sorted(dist.glob(f"*{suffix}"))
+        if len(found) != 1:
+            raise ValueError(f"{key} : un paquet « *{suffix} » attendu, {len(found)} trouvé(s)")
+        package = found[0]
+        if package not in done:
+            sig, pub = sigs / f"{package.name}.sig", sigs / f"updater-{system}.pub"
+            for f in (sig, pub):
+                if not f.is_file():
+                    raise ValueError(f"{key} : {f.name} manque")
+            text = sig.read_text(encoding="ascii").strip()
+            comment = verify(package, base64.b64decode(text), base64.b64decode(pub.read_text(encoding="ascii")))
+            # Version signée avec le paquet : l'application refuse un ancien paquet annoncé sous un
+            # numéro plus récent.
+            if f"version:{version}" not in comment.split():
+                raise ValueError(f"{package.name} : signé pour une autre version ({comment})")
+            done[package] = text
+        platforms[key] = {
+            "signature": done[package],
+            "url": f"https://github.com/{repo}/releases/download/{tag}/{package.name}",
+        }
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    return {
+        "version": version,
+        "notes": f"https://github.com/{repo}/releases/tag/{tag}",
+        "pub_date": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "platforms": platforms,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -249,6 +323,12 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--version", default="0.0.0")
     a = sub.add_parser("check-sbom")
     a.add_argument("file")
+    a = sub.add_parser("update-manifest")
+    a.add_argument("tag")
+    a.add_argument("--repo", default="Association-P-tite-Tete/plancraft")
+    a.add_argument("--dist", default="dist", help="dossier des paquets publiés")
+    a.add_argument("--sigs", required=True, help="dossier des .sig et des updater-<système>.pub")
+    a.add_argument("--out", default="latest.json")
     args = ap.parse_args(argv)
 
     if args.cmd == "check-version":
@@ -289,6 +369,15 @@ def main(argv: list[str] | None = None) -> int:
         for e in errors:
             print(f"::error::{args.file} : {e}")
         return 1 if errors else 0
+    if args.cmd == "update-manifest":
+        try:
+            manifest = update_manifest(args.tag, args.repo, pathlib.Path(args.dist), pathlib.Path(args.sigs))
+        except ValueError as e:
+            print(f"::error::{e}")
+            return 1
+        pathlib.Path(args.out).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        print(f"{args.out} : version {manifest['version']}, {', '.join(manifest['platforms'])}")
+        return 0
     return 2
 
 

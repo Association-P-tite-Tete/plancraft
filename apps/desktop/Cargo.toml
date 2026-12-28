@@ -32,6 +32,8 @@ tauri-runtime-wry = "=2.13.0"
 tauri-plugin-dialog = "=2.9.0"
 # Instance unique : un second lancement passe ses fichiers au premier (S25.9).
 tauri-plugin-single-instance = "=2.5.5"
+# Mises à jour signées (S25.8). `zip` : seulement pour les paquets au format de Tauri 1.
+tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["rustls-tls", "system-proxy"] }
 wgpu = "30.0.2"
 pollster = "1.0.3"
 serde = { version = "1.0.230", features = ["derive"] }
@@ -41,6 +43,11 @@ raw-window-handle = "0.6"
 jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-always"] }
 sys-locale = "0.3.2"
 tokio = { version = "1.54.1", features = ["rt-multi-thread"] }
+
+[dev-dependencies]
+# Essais des mises à jour : application simulée et clé d'essai fabriquée pendant l'essai.
+tauri = { version = "=2.13.0", features = ["test"] }
+minisign = "0.11.0"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.19"

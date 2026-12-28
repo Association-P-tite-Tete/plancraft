@@ -41,6 +41,7 @@ qualifiée d'**intendant de logiciel libre** à partir du 11 décembre 2027.
 - Politique de signalement et de traitement des vulnérabilités : `SECURITY.md`, signalement privé
   GitHub.
 - SBOM CycloneDX, signatures sigstore et attestation de provenance à chaque version (`release.yml`).
+- Mises à jour signées de l'application de bureau, installées avec l'accord de l'utilisateur (S25.8).
 - Contrôle des vulnérabilités et des licences des dépendances en CI (`deny.toml`, `securite.yml`).
 
 ## Points à faire vérifier

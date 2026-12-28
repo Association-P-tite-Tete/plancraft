@@ -37,4 +37,19 @@ signed and checked by Apple.
 Save the project in a file, then open this file on the other side with **{{t:menu-file-open}}** or by
 dropping it in the window.
 
+## Install a new version
+
+- **Browser**: nothing to do, the site always opens the latest version.
+- **Desktop**: at startup, a banner at the bottom of the window announces the new version.
+  **{{t:update-action-install}}** downloads it and puts it in place, **{{t:update-action-notes}}** shows what
+  changes, **{{t:update-action-later}}** closes the banner until the next start. Nothing is installed
+  without your click, nor while a project is not saved.
+
+The Help menu, **{{t:update-menu}}**, starts the search whenever you want. An update whose signature is
+not PlanCraft's is refused. On Linux, only the AppImage package replaces itself this way; with the DEB
+package, download the new version from its notes.
+
+The search sends GitHub the version of PlanCraft, the system and the processor type, nothing else about
+you or your projects. To stop it, untick it in the preferences, **{{t:prefs-group-updates}}**.
+
 See also: [getting started](demarrer.md), [solving a problem](depannage.md).

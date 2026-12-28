@@ -13,6 +13,11 @@
 #   macOS   : APPLE_CERTIFICATE (P12 en base64), APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
 #             notarisation par clé d'API : APPLE_API_KEY (identifiant), APPLE_API_ISSUER,
 #             APPLE_API_KEY_P8 (contenu du fichier .p8).
+# Mises à jour de l'application (S25.8) : TAURI_SIGNING_PRIVATE_KEY (et, si la clé en a un,
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD) signe les paquets que l'application télécharge, et latest.json
+#   les annonce. Sans ce secret ou sans clé publique dans tauri.conf.json : ni signature ni
+#   manifeste. Sur une PR : clé d'essai fabriquée pendant l'exécution, jamais le secret. L'application
+#   lit releases/latest/download/latest.json : un brouillon n'y est pas, la publication le met en ligne.
 # Vérification : voir SECURITY.md.
 name: Version
 on:
@@ -108,6 +113,7 @@ jobs:
       run:
         shell: bash
     env:
+      TAG: ${{ needs.version.outputs.tag }}
       HAS_WINDOWS_CERT: ${{ secrets.WINDOWS_CERTIFICATE != '' && secrets.WINDOWS_CERTIFICATE_PASSWORD != '' }}
       HAS_APPLE_CERT: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_CERTIFICATE_PASSWORD != '' && secrets.APPLE_SIGNING_IDENTITY != '' }}
       HAS_APPLE_NOTARY: ${{ secrets.APPLE_API_KEY != '' && secrets.APPLE_API_ISSUER != '' && secrets.APPLE_API_KEY_P8 != '' }}
@@ -168,9 +174,35 @@ jobs:
           printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/notary.p8"
           echo "APPLE_API_KEY_PATH=$RUNNER_TEMP/notary.p8" >> "$GITHUB_ENV"
 
+      # S25.8/REQ-08 : clé qui signe les paquets de mise à jour. PR : clé d'essai, propre à cette
+      # machine et perdue avec elle. sigs/updater-<système>.pub dit au job de publication quelle clé
+      # publique est dans l'application.
+      - name: Clé des mises à jour
+        working-directory: apps/desktop
+        env:
+          HAS_UPDATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          mkdir -p ../../sigs
+          pub=$(python3 -c 'import json; print(json.load(open("tauri.conf.json", encoding="utf-8"))["plugins"]["updater"]["pubkey"])' | tr -d '\r')
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            ./ui/node_modules/.bin/tauri signer generate --ci -p "" -w "$RUNNER_TEMP/updater.key" >/dev/null
+            pub=$(cat "$RUNNER_TEMP/updater.key.pub")
+            echo "UPDATE_TRIAL_KEY=$RUNNER_TEMP/updater.key" >> "$GITHUB_ENV"
+          elif [ "$HAS_UPDATE_KEY" != true ] || [ -z "$pub" ]; then
+            if [ "$HAS_UPDATE_KEY" = true ] || [ -n "$pub" ]; then
+              echo "::warning title=Mises à jour non signées::il faut le secret TAURI_SIGNING_PRIVATE_KEY et sa clé publique dans apps/desktop/tauri.conf.json. Cette version ne sera pas annoncée aux applications installées."
+            fi
+            exit 0
+          fi
+          printf '%s' "$pub" > "../../sigs/updater-${{ matrix.name }}.pub"
+          printf '{"bundle":{"createUpdaterArtifacts":true},"plugins":{"updater":{"pubkey":"%s"}}}' "$pub" > "$RUNNER_TEMP/updater.json"
+          echo "UPDATE_CONFIG=$RUNNER_TEMP/updater.json" >> "$GITHUB_ENV"
+
       - name: Paquets
         working-directory: apps/desktop
         env:
+          UPDATE_KEY: ${{ github.event_name != 'pull_request' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          UPDATE_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
           APPLE_CERTIFICATE: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE || '' }}
           APPLE_CERTIFICATE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
           APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && secrets.APPLE_SIGNING_IDENTITY || '' }}
@@ -192,6 +224,12 @@ jobs:
           args=(--bundles "${{ matrix.bundles }}")
           if [ -n "${{ matrix.target }}" ]; then args+=(--target "${{ matrix.target }}"); fi
           if [ -n "${TAURI_EXTRA_CONFIG:-}" ]; then args+=(--config "$TAURI_EXTRA_CONFIG"); fi
+          if [ -n "${UPDATE_CONFIG:-}" ]; then
+            args+=(--config "$UPDATE_CONFIG")
+            # Un retour à la ligne collé avec le secret ferait refuser la clé.
+            UPDATE_KEY=$(printf '%s' "$UPDATE_KEY" | tr -d '[:space:]')
+            export TAURI_SIGNING_PRIVATE_KEY="${UPDATE_KEY:-$UPDATE_TRIAL_KEY}" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$UPDATE_KEY_PASSWORD"
+          fi
           ./ui/node_modules/.bin/tauri build "${args[@]}"
 
       # Installateurs rangés dans dist/, contrôlés, et marqueur « non signé » (REQ-09).
@@ -203,9 +241,11 @@ jobs:
             Linux)
               cp $b/deb/*.deb $b/appimage/*.AppImage dist/
               dpkg-deb --info dist/*.deb
-              file dist/*.AppImage | grep -q ELF ;;
+              file dist/*.AppImage | grep -q ELF
+              if [ -n "${UPDATE_CONFIG:-}" ]; then cp $b/appimage/*.AppImage.sig sigs/; fi ;;
             Windows)
               cp $b/msi/*.msi $b/nsis/*-setup.exe dist/
+              if [ -n "${UPDATE_CONFIG:-}" ]; then cp $b/msi/*.msi.sig $b/nsis/*-setup.exe.sig sigs/; fi
               if [ "$HAS_WINDOWS_CERT" = true ]; then
                 powershell -NoProfile -Command "Get-ChildItem dist | ForEach-Object { \$s = Get-AuthenticodeSignature \$_.FullName; if (\$s.Status -ne 'Valid') { throw \"\$(\$_.Name) : \$(\$s.Status)\" } }"
               else
@@ -214,6 +254,11 @@ jobs:
             macOS)
               b=apps/desktop/target/universal-apple-darwin/release/bundle
               cp $b/dmg/*.dmg dist/
+              if [ -n "${UPDATE_CONFIG:-}" ]; then
+                nom="PlanCraft_${TAG#v}_universal.app.tar.gz"
+                cp $b/macos/PlanCraft.app.tar.gz "dist/$nom"
+                cp $b/macos/PlanCraft.app.tar.gz.sig "sigs/$nom.sig"
+              fi
               lipo -info $b/macos/PlanCraft.app/Contents/MacOS/plancraft | tee /dev/stderr | grep -q "x86_64 arm64\|arm64 x86_64"
               if [ "$HAS_APPLE_CERT" = true ] && [ "$HAS_APPLE_NOTARY" = true ]; then
                 spctl --assess --type execute --verbose $b/macos/PlanCraft.app
@@ -246,6 +291,12 @@ jobs:
         with:
           name: marks-${{ matrix.name }}
           path: marks/
+          if-no-files-found: ignore
+      # Signatures des mises à jour, à part : elles sont dans latest.json, pas dans la version.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sigs-${{ matrix.name }}
+          path: sigs/
           if-no-files-found: ignore
 
   # REQ-05 : application navigateur, archive de fichiers statiques.
@@ -323,6 +374,11 @@ jobs:
           pattern: marks-*
           path: marks
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sigs-*
+          path: sigs
+          merge-multiple: true
 
       # S00.6/REQ-03 : SBOM CycloneDX de chaque crate du workspace (dépendances transitives comprises)
       - uses: taiki-e/install-action@v2
@@ -349,6 +405,18 @@ jobs:
               d = json.load(open(f))
               print(f, d["bomFormat"], d["specVersion"], len(d.get("components", [])), "composants")
           PY
+
+      # S25.8/REQ-08 : manifeste des mises à jour, après contrôle de chaque signature avec la clé
+      # publique que contient l'application, par un outil indépendant de Tauri.
+      - name: Manifeste des mises à jour
+        run: |
+          if ! ls sigs/*.sig >/dev/null 2>&1; then
+            echo "Mises à jour non signées : pas de latest.json." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          sudo apt-get update -q && sudo apt-get install -y -q minisign
+          python3 scripts/release.py update-manifest "$TAG" --repo "$GITHUB_REPOSITORY" --dist dist --sigs sigs --out dist/latest.json
+          cat dist/latest.json
 
       # REQ-06 : sommes de tous les fichiers (installateurs, archives, SBOM)
       - name: Sommes de contrôle

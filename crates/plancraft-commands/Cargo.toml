@@ -40,6 +40,7 @@ plancraft-model = { path = "../plancraft-model" }
 keyring-core = "1.1.1"
 rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-native-certs = "0.8.5"
+semver = "1.0.27"
 ureq = { version = "3.6.0", default-features = false, features = ["gzip", "rustls-no-provider"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]

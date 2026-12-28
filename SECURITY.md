@@ -77,6 +77,39 @@ Gatekeeper avertissent alors à l'ouverture, et l'intégrité se vérifie par si
 Sur macOS, après un premier essai d'ouverture, l'application s'autorise dans Réglages Système,
 Confidentialité et sécurité, bouton « Ouvrir quand même », affiché pendant environ une heure.
 
+## Mises à jour de l'application
+
+L'application de bureau lit au démarrage `latest.json`, publié avec chaque version, et n'installe un
+paquet qu'après un clic et si sa signature correspond à la clé publique qu'elle contient
+(`plugins.updater.pubkey` de `apps/desktop/tauri.conf.json`). La signature porte aussi le numéro de
+version : un ancien paquet ne peut pas être présenté comme une nouveauté. `latest.json` lui-même a une
+signature sigstore, comme les autres fichiers. Qui contrôle les versions publiées sans avoir la clé peut
+cacher une mise à jour, pas en faire installer une fausse.
+
+La requête ne contient que la version, le système et l'architecture ; GitHub voit l'adresse IP, comme
+pour tout téléchargement. La préférence `updates.check` coupe toute requête.
+
+### Clé de signature (mainteneur)
+
+La clé privée n'est jamais dans le dépôt. À faire une seule fois, sur un ordinateur de confiance :
+
+1. Fabriquer la paire : `npx @tauri-apps/cli@2 signer generate -w plancraft-maj.key`.
+   `plancraft-maj.key` est la clé privée, `plancraft-maj.key.pub` la clé publique.
+2. Garder deux copies de la clé privée, et de son mot de passe si elle en a un, hors de GitHub :
+   gestionnaire de mots de passe de l'association et support hors ligne.
+3. Mettre la clé privée dans le secret GitHub `TAURI_SIGNING_PRIVATE_KEY` (et le mot de passe dans
+   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`).
+4. Mettre la clé publique dans `plugins.updater.pubkey`, par une PR.
+
+**Clé perdue** : plus aucune mise à jour ne peut atteindre les applications installées, et un secret
+GitHub ne se relit pas. Il faut une nouvelle paire, et chaque utilisateur réinstalle une version à la
+main. **Clé divulguée** : retirer le secret, publier une version avec une nouvelle clé publique et
+demander la réinstallation à la main.
+
+Sans le secret ou sans la clé publique, `release.yml` publie sans `latest.json`, avec un avertissement,
+et l'application n'annonce rien. Sur une PR, il signe avec une clé d'essai fabriquée pendant
+l'exécution, jamais avec le secret.
+
 ## Dépendances
 
 La CI refuse une dépendance à vulnérabilité connue (base RustSec) ou de licence incompatible avec

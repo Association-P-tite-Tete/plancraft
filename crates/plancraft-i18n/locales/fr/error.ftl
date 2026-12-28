@@ -303,3 +303,13 @@ error-action-not-found = L'action « { $action } » n'existe pas.
 error-shortcut-conflict = Le raccourci { $shortcut } sert déjà à « { $name } ».
 error-shortcut-reserved = Le raccourci { $shortcut } est réservé par le système ou par PlanCraft.
 error-shortcut-invalid = « { $shortcut } » ne peut pas servir de raccourci ici. Un outil prend une lettre seule, Ctrl (Cmd sur Mac) avec une lettre, ou une touche de fonction. Un menu prend Ctrl ou Cmd avec une lettre, un chiffre ou un signe, ou une touche de fonction.
+
+# Mises à jour (S25.8)
+error-not-applicable = { $reason ->
+    [disabled] La recherche de mises à jour est désactivée dans les Préférences.
+    [manual] PlanCraft ne peut pas se mettre à jour seul ici : téléchargez la nouvelle version depuis ses notes.
+   *[host] Cette copie de PlanCraft ne se met pas à jour seule.
+}
+error-update-unreachable = Impossible de joindre le service des mises à jour. Vérifiez la connexion, puis réessayez.
+error-update-signature-invalid = Mise à jour refusée : sa signature n'est pas celle de PlanCraft. Rien n'a été installé.
+error-unsaved-changes = Enregistrez d'abord le projet « { $name } », puis relancez l'installation.

@@ -101,6 +101,25 @@ impl Conversation for ExampleAssistant {
     }
 }
 
+/// Mise à jour des exemples : la version 0.2.0 est publiée et s'installe.
+struct ExampleUpdater;
+impl crate::update::Updater for ExampleUpdater {
+    fn check(&self) -> Result<Option<String>, CommandError> {
+        Ok(Some("0.2.0".to_owned()))
+    }
+
+    fn install(
+        &self,
+        _: &str,
+        ready: &dyn Fn() -> Result<(), CommandError>,
+    ) -> Result<crate::update::Installed, CommandError> {
+        ready()?;
+        Ok(crate::update::Installed {
+            restart_required: true,
+        })
+    }
+}
+
 /// Espace de travail neuf des exemples ; une entrée qui vise le document `doc-1` le trouve
 /// ouvert : projet « Maison » créé par `project.new`, avec une image, un calque, un mur, un radiateur, une
 /// toiture ou une fenêtre de toit si l'exemple en vise un.
@@ -111,6 +130,7 @@ pub fn example_workspace(
     let mut ws = Workspace::new(Arc::new(ExampleEnv::default()));
     ws.autosave.enabled = false;
     ws.set_assistant(Some(Arc::new(ExampleAssistant)));
+    ws.set_updater(Some(Arc::new(ExampleUpdater)));
     if input.get("doc").is_some() {
         reg.execute_from(
             "project.new",

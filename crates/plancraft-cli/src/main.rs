@@ -251,6 +251,8 @@ fn run(
     let mut ws = Workspace::new(Arc::new(SystemEnv::new()));
     // Pas de sauvegarde de récupération pour une exécution en ligne de commande.
     ws.autosave.enabled = false;
+    // `update.check` : vérification seulement (S25.8).
+    ws.set_updater(Some(Arc::new(plancraft_commands::update::ManifestUpdater)));
     if progress {
         ws.set_progress(Some(Arc::new(StderrProgress {
             lang: lang.to_owned(),

@@ -452,6 +452,8 @@
     "underlay.read_dimensions",
     "underlay.scale",
     "underlay.update",
+    "update.check",
+    "update.install",
     "variant.compare",
     "variant.create",
     "variant.delete",
