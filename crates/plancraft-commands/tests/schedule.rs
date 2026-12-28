@@ -151,7 +151,7 @@ fn req01_req07_une_ligne_par_porte_et_mise_a_jour() {
 }
 
 #[test]
-fn req02_six_categories() {
+fn req02_categories() {
     let mut t = T::new();
     let out = t.ok("schedule.categories", json!({}));
     let cats: Vec<&str> = out["categories"]
@@ -168,7 +168,9 @@ fn req02_six_categories() {
             "windows",
             "electrical",
             "plumbing",
-            "furniture"
+            "furniture",
+            "appliances",
+            "hvac"
         ]
     );
     let doors = &out["categories"][1];
@@ -178,7 +180,7 @@ fn req02_six_categories() {
         .unwrap()
         .iter()
         .any(|p| p["prop"] == "width" && p["kind"] == "length" && p["label"] == "Largeur (mm)"));
-    // Sanitaires et meubles : catégories proposées, vides pour l'instant.
+    // Sans meuble posé, la nomenclature des meubles est vide.
     let s = t.schedule(json!({"category": "furniture"}));
     assert!(rows(&t.table(&s)).is_empty());
     let e = t

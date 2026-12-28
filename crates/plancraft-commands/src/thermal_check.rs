@@ -80,6 +80,11 @@ pub struct CheckInput {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Reason {
+    /// Mur dit enterré : la règle vise les murs vers l'extérieur ou un local non chauffé.
+    BuriedWall,
+    /// Faux plafond isolé sous un plancher existant, sous le minimum : rien ne dit s'il fait
+    /// partie des travaux.
+    InsulatedCeiling,
     /// Petite fenêtre : la règle vise le vitrage (Ug), que le modèle ne connaît pas.
     SmallWindow,
     /// Fenêtre pile à la surface qui sépare les deux exigences.
@@ -221,7 +226,7 @@ pub struct CheckOutput {
     /// (exigences de basse altitude appliquées) ;
     /// `thermal_existing_insulation` (parois existantes isolées sous le minimum, non contrôlées) ; `rule_missing_for_country` (parois ou menuiseries non contrôlées,
     /// faute de règle) ; `thermal_room_open` et `thermal_room_unclosed` (pièces ouvertes) et
-    /// `thermal_resistance_thickness`, comme dans `thermal.report`.
+    /// `thermal_resistance_thickness`, `thermal_ceilings_overlap`, comme dans `thermal.report`.
     pub warnings: Vec<Warning>,
     /// Éléments travaillés qu'on n'a pas pu contrôler faute de λ, R ou Uw (S19.3).
     pub data_missing: Vec<ProjectId>,
@@ -357,9 +362,17 @@ pub fn check(
         let walls = thermal
             .walls
             .iter()
-            .map(|w| Line::new(w.wall_id, w.room_id, o));
+            // Un mur mitoyen d'un bâtiment chauffé n'est pas une paroi déperditive.
+            .map(|w| {
+                let o = o.filter(|_| w.boundary != Boundary::HeatedBuilding);
+                Line::new(w.wall_id, w.room_id, o)
+            });
         let floors = thermal.floors.iter().map(|f| {
-            let id = f.slab_id.or(f.roof_id).unwrap_or(f.room_id);
+            let id = f
+                .slab_id
+                .or(f.roof_id)
+                .or(f.ceiling_id)
+                .unwrap_or(f.room_id);
             Line::new(id, f.room_id, o)
         });
         let windows = thermal
@@ -449,6 +462,7 @@ pub fn check(
             }
             push_once(&mut plain, (id, found.is_some()));
         };
+        let mut left = Vec::new();
         for (i, w) in thermal.walls.iter().enumerate() {
             // La règle vise une paroi qu'on isole : une plaque, une cloison ou un muret sans isolant
             // n'en font pas partie. Sur le mur vu de la pièce, un doublage compte là où il est.
@@ -461,8 +475,9 @@ pub fn check(
                 })
             };
             let element = match w.boundary {
-                Boundary::Exterior => "wall_ext",
+                Boundary::HeatedBuilding => continue,
                 Boundary::Unheated => "wall_unheated",
+                Boundary::Exterior | Boundary::Ground => "wall_ext",
             };
             let found = exact(w.r_layers_m2k_w, &w.layers);
             let has_insulation = |x: &Wall| {
@@ -481,9 +496,17 @@ pub fn check(
             let worked = parts
                 .iter()
                 .any(|x| is_new(p, x.id) && has_insulation(x) || new_lining(x));
-            if worked {
+            let all_new = parts.iter().all(|x| is_new(p, x.id));
+            if w.boundary == Boundary::Ground {
+                if worked || all_new {
+                    review(i, Reason::BuriedWall);
+                    left.push((w.wall_id, Reason::BuriedWall));
+                } else {
+                    mark(i, &|l| l.existing = true);
+                }
+            } else if worked {
                 compare(i, w.wall_id, element, "wall_r", found);
-            } else if parts.iter().all(|x| is_new(p, x.id)) {
+            } else if all_new {
                 bare(i, w.wall_id, found);
             } else {
                 mark(i, &|l| l.existing = true);
@@ -505,21 +528,23 @@ pub fn check(
                     .any(|(l, x)| x.id == id && in_attic(l, x))
             })
         };
-        let mut left = Vec::new();
         for (i, f) in thermal.floors.iter().enumerate() {
             let i = first_floor + i;
-            let Some(id) = f.slab_id.or(f.roof_id) else {
+            let Some(id) = f.slab_id.or(f.roof_id).or(f.ceiling_id) else {
                 mark(i, &|l| l.missing = true);
                 continue;
             };
-            let worked = is_new(p, id);
+            // Un faux plafond n'a pas de phase : seul le plancher dit si la paroi est neuve.
+            let worked = f.ceiling_id != Some(id) && is_new(p, id);
             mark(i, &|l| l.existing = !worked);
             let slab = p.levels.iter().flat_map(|l| &l.slabs).find(|s| s.id == id);
-            let has_insulation = slab.and_then(|s| s.floortype_id).is_some_and(|ty| {
-                p.floor_types
-                    .iter()
-                    .any(|t| t.id == ty && insulating(&t.layers))
-            });
+            let ceiling = f.ceiling_id.is_some();
+            let has_insulation = ceiling
+                || slab.and_then(|s| s.floortype_id).is_some_and(|ty| {
+                    p.floor_types
+                        .iter()
+                        .any(|t| t.id == ty && insulating(&t.layers))
+                });
             if !worked && !has_insulation {
                 continue;
             }
@@ -546,6 +571,19 @@ pub fn check(
                 bare(i, id, found);
             } else if worked {
                 compare(i, id, element, key, found);
+            } else if ceiling && f.kind == FloorKind::Roof {
+                // Le reste de la toiture n'est pas décrit : rien à comparer.
+                mark(i, &|l| l.missing = true);
+            } else if ceiling {
+                let min = r.number(&format!("{element}_{column}"));
+                if min.is_some_and(|m| found.is_some_and(|x| x + R_SLACK >= m)) {
+                    mark(i, &|l| l.compared = true);
+                } else if found.is_none() {
+                    mark(i, &|l| l.missing = true);
+                } else {
+                    review(i, Reason::InsulatedCeiling);
+                    left.push((id, Reason::InsulatedCeiling));
+                }
             } else {
                 keep(id, element, found);
             }
@@ -715,6 +753,7 @@ pub fn check(
         "thermal_room_open",
         "thermal_room_unclosed",
         "thermal_resistance_thickness",
+        "thermal_ceilings_overlap",
     ];
     let of_report = thermal.warnings.into_iter();
     warnings.extend(of_report.filter(|w| kept.contains(&w.code.as_str())));

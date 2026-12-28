@@ -718,6 +718,7 @@ impl Mutation<Workspace> for WallJoin {
             || (a.height - b.height).abs() > 1e-6
             || a.category != b.category
             || a.reference != b.reference
+            || a.contact != b.contact
             // Même épaisseur ; murs d'épaisseur variable (S03.7) : contrôlés au raccord plus bas.
             || (a.shape.is_none() && b.shape.is_none() && (a.thickness - b.thickness).abs() > 1e-6)
         {

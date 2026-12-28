@@ -26,7 +26,15 @@ In **{{t:panel-inspector-name}}**:
   an insulation depends on its thickness: also enter the thickness it is given for;
 - a slab without known layers first needs its floor type, in the same panel;
 - a window, in a wall or a roof, shows Uw and Sw, a door Ud, its undercut and transfer grille;
+- a wall says what it touches where no room is drawn behind it: the outside, a neighbouring building,
+  heated or not, or the ground. PlanCraft does not guess it. A party wall with a heated building counts
+  no heat loss and is not checked. If only part of the wall is shared, split the wall first
+  (`wall.split`);
 - a room has the **{{t:inspector-field-heated}}** box.
+
+Insulation laid on a suspended ceiling is entered when drawing the ceiling
+([structure](structure.md)): it counts in the floor or attic above. To correct its thickness or give the λ of
+the wool, select the room, or the floor above.
 
 The insulation of a pitched roof cannot be described yet: its row says so, and its U is not calculated.
 

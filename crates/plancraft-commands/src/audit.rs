@@ -219,6 +219,18 @@ pub fn example_workspace(
                 Origin::Cli,
             )?;
         }
+        // Un appareil de cuisine visé avec sa puissance : un four posé au sol, sous l'identifiant
+        // demandé.
+        if let (Some(id), true) = (input.get("appliance_id"), input.get("power_w").is_some()) {
+            let level_id = ws.docs[EXAMPLE_DOC].project.levels[0].id;
+            reg.execute_from(
+                "kitchen.appliance.place",
+                json!({ "doc": EXAMPLE_DOC, "kind": "oven", "appliance_id": id,
+                    "level_id": level_id, "point": [2000, 1000] }),
+                &mut ws,
+                Origin::Cli,
+            )?;
+        }
         // Un équipement de chauffage visé : un radiateur au sol, sous l'identifiant demandé.
         if let Some(id) = input.get("equipment_id") {
             let level_id = ws.docs[EXAMPLE_DOC].project.levels[0].id;

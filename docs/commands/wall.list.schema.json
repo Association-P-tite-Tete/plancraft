@@ -91,6 +91,17 @@
             "$ref": "#/$defs/WallCategory",
             "description": "`partition` pour une cloison (S03.3) ; absent pour un mur."
           },
+          "contact": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/WallContact"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ce qui touche le mur du côté sans pièce (#696) ; absent pour l'air extérieur."
+          },
           "end": {
             "items": {
               "format": "double",
@@ -217,6 +228,31 @@
           {
             "const": "partition",
             "description": "Cloison de distribution (plaques sur ossature).",
+            "type": "string"
+          }
+        ]
+      },
+      "WallContact": {
+        "description": "Ce qui touche un mur du côté où aucune pièce n'est dessinée (#696) : donné par l'utilisateur,\njamais déduit du dessin. Pour une partie d'un mur, couper le mur d'abord (`wall.split`).",
+        "oneOf": [
+          {
+            "const": "open_air",
+            "description": "L'air extérieur (défaut) : le mur est déperditif.",
+            "type": "string"
+          },
+          {
+            "const": "heated_building",
+            "description": "Un bâtiment voisin chauffé (mur mitoyen) : ni perte comptée, ni exigence contrôlée.",
+            "type": "string"
+          },
+          {
+            "const": "unheated_building",
+            "description": "Un bâtiment voisin non chauffé (garage, grange) : contrôlé comme sur un local non chauffé.",
+            "type": "string"
+          },
+          {
+            "const": "ground",
+            "description": "La terre (mur enterré) : résistance donnée sans U, laissé à l'examen du contrôle.",
             "type": "string"
           }
         ]

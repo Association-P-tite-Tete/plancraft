@@ -353,6 +353,7 @@ pub fn solid_walls(walls: &[Wall]) -> Vec<Wall> {
         .map(|w| Wall {
             openings: Vec::new(),
             niches: Vec::new(),
+            contact: Default::default(),
             ..w.clone()
         })
         .collect()

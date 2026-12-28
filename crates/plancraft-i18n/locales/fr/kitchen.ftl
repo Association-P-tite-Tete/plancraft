@@ -34,6 +34,7 @@ kitchen-worktop-material-glass = Verre
 
 # Électroménager et ergonomie (S10.3)
 kitchen-appliance-place-summary = Pose un appareil électroménager dans un meuble, sur le plan de travail (avec sa découpe) ou librement.
+kitchen-appliance-update-summary = Modifie un appareil électroménager posé : puissance électrique.
 kitchen-appliance-delete-summary = Supprime un appareil électroménager et sa découpe.
 kitchen-appliance-restore-summary = Rétablit l'électroménager d'un niveau (annulation).
 kitchen-check-summary = Contrôle l'ergonomie de la cuisine : passages devant les meubles, triangle évier, plaque, réfrigérateur et portes qui se heurtent. Recommandations, pas des règles.

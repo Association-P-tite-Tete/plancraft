@@ -29,6 +29,7 @@ fn wall(n: u128, a: [f64; 2], b: [f64; 2]) -> Wall {
         openings: Vec::new(),
         shape: None,
         niches: Vec::new(),
+        contact: Default::default(),
     }
 }
 

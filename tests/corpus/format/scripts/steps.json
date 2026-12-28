@@ -1942,6 +1942,45 @@
     "room_id": "$ref:r.updated.0",
     "name": "Mur du séjour"
    }
+  },
+  {
+   "since": 82,
+   "id": "wct",
+   "command": "wall.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "$ref:w.wall_ids.0",
+    "contact": "heated_building"
+   }
+  },
+  {
+   "since": 82,
+   "id": "dci",
+   "command": "dropceiling.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "ceiling_id": "$ref:dc.ceiling_id",
+    "insulation": 120
+   }
+  },
+  {
+   "since": 83,
+   "id": "apw",
+   "command": "kitchen.appliance.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "appliance_id": "$ref:appl.appliance_id",
+    "power_w": 3000
+   }
+  },
+  {
+   "since": 83,
+   "id": "sch-hvac",
+   "command": "schedule.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "category": "hvac"
+   }
   }
  ]
 }

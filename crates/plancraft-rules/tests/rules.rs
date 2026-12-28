@@ -180,6 +180,7 @@ fn project_with(openings: Vec<Opening>) -> Project {
         openings,
         shape: None,
         niches: Vec::new(),
+        contact: Default::default(),
     });
     p
 }

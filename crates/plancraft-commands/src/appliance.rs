@@ -390,6 +390,10 @@ pub struct PlaceInput {
     /// Hauteur du dessous en pose libre ; par défaut celle du type (hotte : 1650).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub elevation: Option<f64>,
+    /// Puissance électrique en W, reprise par la nomenclature de l'électroménager (S17.9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 100_000.0))]
+    pub power_w: Option<f64>,
     /// Identifiants imposés (rejeu de l'historique).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub appliance_id: Option<ProjectId>,
@@ -429,6 +433,22 @@ impl CommandInfo for AppliancePlace {
         "cutout_overlap",
         "invalid_input",
     ];
+}
+
+fn appliance_not_found(id: ProjectId) -> CommandError {
+    CommandError::new("appliance_not_found")
+        .param("appliance_id", id.to_string())
+        .at("/appliance_id")
+}
+
+/// Puissance électrique au plus d'un appareil, en W.
+const MAX_POWER: f64 = 100_000.0;
+
+fn check_power(command: &str, w: Option<f64>) -> Result<(), CommandError> {
+    match w {
+        Some(w) if !(0.0..=MAX_POWER).contains(&w) => Err(invalid(command, "/power_w")),
+        _ => Ok(()),
+    }
 }
 
 fn positive(command: &str, v: Option<f64>, at: &str) -> Result<(), CommandError> {
@@ -628,6 +648,7 @@ impl Mutation<Workspace> for AppliancePlace {
         if hosts.iter().filter(|h| **h).count() != 1 {
             return Err(invalid(Self::NAME, "/host_cabinet_id"));
         }
+        check_power(Self::NAME, input.power_w)?;
         let e = entry(input.kind);
         let fresh = ws.new_id();
         let fresh_cut = ws.new_id();
@@ -652,6 +673,7 @@ impl Mutation<Workspace> for AppliancePlace {
             host_cabinet_id: None,
             worktop_id: None,
             cutout_id: None,
+            power_w: input.power_w,
         };
         let mut warnings = Vec::new();
         let li;
@@ -779,6 +801,64 @@ impl Mutation<Workspace> for AppliancePlace {
     }
 }
 
+// --- kitchen.appliance.update ----------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UpdateInput {
+    pub doc: String,
+    pub appliance_id: ProjectId,
+    /// Puissance électrique en W, reprise par la nomenclature de l'électroménager ; `null`
+    /// l'efface.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::template::present"
+    )]
+    #[schemars(range(min = 0.0, max = 100_000.0))]
+    pub power_w: Option<Option<f64>>,
+}
+
+pub struct ApplianceUpdate;
+impl CommandInfo for ApplianceUpdate {
+    type Input = UpdateInput;
+    type Output = Nothing;
+    const NAME: &'static str = "kitchen.appliance.update";
+    const SUMMARY_KEY: &'static str = "kitchen-appliance-update-summary";
+    const EXAMPLES: &'static [crate::Example] = &[crate::Example {
+        input: r#"{"doc": "doc-1", "appliance_id": "01a24f84-4c00-7000-8000-000000000010", "power_w": 3000}"#,
+        output: "{}",
+    }];
+    const ERRORS: &'static [&'static str] =
+        &["doc_not_found", "appliance_not_found", "invalid_input"];
+}
+
+impl Mutation<Workspace> for ApplianceUpdate {
+    fn run(&self, input: UpdateInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
+        check_power(Self::NAME, input.power_w.flatten())?;
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let (level, i) = p
+            .levels
+            .iter_mut()
+            .find_map(|l| {
+                let i = l
+                    .appliances
+                    .iter()
+                    .position(|a| a.id == input.appliance_id)?;
+                Some((l, i))
+            })
+            .ok_or_else(|| appliance_not_found(input.appliance_id))?;
+        let before = level.appliances.clone();
+        if let Some(w) = input.power_w {
+            level.appliances[i].power_w = w;
+        }
+        Ok(Done {
+            output: Nothing {},
+            inverse: restore(input.doc, level.id, before, None),
+        })
+    }
+}
+
 // --- kitchen.appliance.delete ----------------------------------------------------------------
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -810,11 +890,7 @@ impl Mutation<Workspace> for ApplianceDelete {
                     .position(|a| a.id == input.appliance_id)
                     .map(|ai| (li, ai))
             })
-            .ok_or_else(|| {
-                CommandError::new("appliance_not_found")
-                    .param("appliance_id", input.appliance_id.to_string())
-                    .at("/appliance_id")
-            })?;
+            .ok_or_else(|| appliance_not_found(input.appliance_id))?;
         let level = &mut p.levels[li];
         let before = level.appliances.clone();
         let worktops_before = level.worktops.clone();
@@ -1228,6 +1304,7 @@ pub fn listed(lang: &str, level: &Level) -> Vec<ListedAppliance> {
 
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(AppliancePlace)?;
+    reg.register_mutation(ApplianceUpdate)?;
     reg.register_mutation(ApplianceDelete)?;
     reg.register_mutation(ApplianceRestore)?;
     reg.register_query(KitchenCheck)?;

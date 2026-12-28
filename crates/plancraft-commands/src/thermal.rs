@@ -24,7 +24,7 @@ use plancraft_geom::slabs::{area, difference, union};
 use plancraft_geom::WallFrame;
 use plancraft_model::{
     Level, LevelKind, MaterialThermal, OpeningKind, OpeningThermal, Project, ProjectId, Room,
-    RoomState, RoomUsage, Thermal, ViewPhase, Wall, WallSide, WallType,
+    RoomState, RoomUsage, Thermal, ViewPhase, Wall, WallContact, WallSide, WallType,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -272,8 +272,32 @@ pub(crate) fn room_at(level: &Level, q: [f64; 2]) -> Option<&Room> {
 pub enum Boundary {
     /// Aucune pièce : extérieur.
     Exterior,
-    /// Pièce non chauffée.
+    /// Pièce non chauffée, ou bâtiment voisin que `wall.update` dit non chauffé.
     Unheated,
+    /// Bâtiment voisin que `wall.update` dit chauffé (mur mitoyen) : aucune perte, U absent.
+    HeatedBuilding,
+    /// Terre, dite par `wall.update` (mur enterré) : R des couches seul, U absent.
+    Ground,
+}
+
+impl Boundary {
+    /// La résistance superficielle du côté froid et U ont un sens.
+    fn has_u(self) -> bool {
+        matches!(self, Self::Exterior | Self::Unheated)
+    }
+}
+
+/// Ce que l'utilisateur dit d'une face sans pièce : le mur le plus froid qui en dit quelque chose.
+fn told(w: &Wall, crossed: &[Crossed<'_>]) -> Option<Boundary> {
+    let behind = crossed.iter().rev().map(|c| c.wall.contact);
+    behind
+        .chain(std::iter::once(w.contact))
+        .find_map(|c| match c {
+            WallContact::OpenAir => None,
+            WallContact::HeatedBuilding => Some(Boundary::HeatedBuilding),
+            WallContact::UnheatedBuilding => Some(Boundary::Unheated),
+            WallContact::Ground => Some(Boundary::Ground),
+        })
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -480,10 +504,11 @@ fn classify<'a>(
                 (None, Some(r)) => (WallSide::Right, r, nearest(&left, i)),
                 _ => return None,
             };
+            let given = told(w, &cold.crossed);
             let (boundary, other) = match cold.end {
                 Beyond::Room(r) if is_heated(x.p, x.level, r) => return None,
                 Beyond::Room(r) => (Boundary::Unheated, Some(r.id)),
-                Beyond::Outside | Beyond::Hidden => (Boundary::Exterior, None),
+                Beyond::Outside | Beyond::Hidden => (given.unwrap_or(Boundary::Exterior), None),
             };
             let key = Key {
                 side,
@@ -492,7 +517,7 @@ fn classify<'a>(
                 other,
                 layers: stack(x.p, w, at[i], side, &cold.crossed),
                 behind: cold.crossed.iter().map(|c| c.wall.id).collect(),
-                unknown: matches!(cold.end, Beyond::Hidden),
+                unknown: matches!(cold.end, Beyond::Hidden) && given.is_none(),
             };
             Some((key, cold.crossed.clone()))
         })
@@ -689,7 +714,8 @@ pub struct ReportWall {
     /// Somme des résistances des couches, m²·K/W (absente si une donnée manque).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub r_layers_m2k_w: Option<f64>,
-    /// Résistance totale, résistances superficielles comprises.
+    /// Résistance totale, résistances superficielles comprises ; absente, comme U, contre un
+    /// bâtiment chauffé ou la terre.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub r_m2k_w: Option<f64>,
     /// Coefficient de transmission U = 1 / R, W/(m²·K).
@@ -742,7 +768,8 @@ pub struct ReportOutput {
     /// ou menuiserie sans donnée), `thermal_resistance_thickness` (une résistance donnée sans
     /// épaisseur sert à plusieurs épaisseurs du même matériau), `thermal_room_open` (pièce que des
     /// démolitions ouvrent, ou dont presque tous les murs ont disparu : comptée comme l'extérieur), `thermal_room_unclosed` (pièce
-    /// déjà ouverte dans le dessin : comptée avec son dernier contour).
+    /// déjà ouverte dans le dessin : comptée avec son dernier contour), `thermal_ceilings_overlap` (deux faux plafonds isolés d'un
+    /// niveau se recouvrent : un seul isolant y est compté).
     pub warnings: Vec<Warning>,
 }
 
@@ -881,6 +908,10 @@ pub fn report(p: &Project, level_id: Option<ProjectId>) -> ReportOutput {
             level_id: level.id,
             heated: is_heated(p, level, r),
         }));
+        if crate::thermal_floor::ceilings_overlap(level) {
+            let params = [("level", level.name.clone())];
+            warnings.push(warning("thermal_ceilings_overlap", &params));
+        }
         let found = crate::thermal_floor::floors(p, level, &lights);
         for (light, room, a) in found.lights {
             pierced.push((light.rank, room, a));
@@ -891,10 +922,11 @@ pub fn report(p: &Project, level_id: Option<ProjectId>) -> ReportOutput {
         }
         for f in found.floors {
             if f.thermal_data_missing {
-                let w = match (f.slab_id, f.roof_id) {
-                    (Some(id), _) => missing("slab_id", id),
-                    (None, Some(id)) => missing("roof_id", id),
-                    (None, None) => missing("room_id", f.room_id),
+                let w = match (f.slab_id, f.roof_id, f.ceiling_id) {
+                    (Some(id), ..) => missing("slab_id", id),
+                    (None, Some(id), _) => missing("roof_id", id),
+                    (None, None, Some(id)) => missing("ceiling_id", id),
+                    (None, None, None) => missing("room_id", f.room_id),
                 };
                 if !warnings.iter().any(|x: &Warning| x.params == w.params) {
                     warnings.push(w);
@@ -948,8 +980,14 @@ pub fn report(p: &Project, level_id: Option<ProjectId>) -> ReportOutput {
                 };
                 let orientation = azimuth(p, out);
                 let rse = match k.boundary {
-                    Boundary::Exterior => sp.rse,
                     Boundary::Unheated => sp.rsi,
+                    _ => sp.rse,
+                };
+                // Sans pièce derrière, une menuiserie donne sur l'air, même dans un mur dit
+                // mitoyen ou enterré.
+                let beside = match k.other {
+                    Some(_) => k.boundary,
+                    None => Boundary::Exterior,
                 };
                 let line = |id: ProjectId,
                             side,
@@ -958,7 +996,9 @@ pub fn report(p: &Project, level_id: Option<ProjectId>) -> ReportOutput {
                             layers: Vec<Layer>,
                             area| {
                     let r_layers = layers_r(&layers).filter(|_| !k.unknown);
-                    let r_total = r_layers.map(|r| r + sp.rsi + rse);
+                    let r_total = r_layers
+                        .filter(|_| k.boundary.has_u())
+                        .map(|r| r + sp.rsi + rse);
                     ReportWall {
                         wall_id: id,
                         level_id: level.id,
@@ -975,7 +1015,8 @@ pub fn report(p: &Project, level_id: Option<ProjectId>) -> ReportOutput {
                         r_m2k_w: r_total.map(round2),
                         u_w_m2k: r_total.map(|r| round2(1.0 / r)),
                         orientation_deg: orientation,
-                        thermal_data_missing: r_layers.is_none(),
+                        thermal_data_missing: r_layers.is_none()
+                            && k.boundary != Boundary::HeatedBuilding,
                     }
                 };
                 let mut panes = Vec::new();
@@ -1056,7 +1097,7 @@ pub fn report(p: &Project, level_id: Option<ProjectId>) -> ReportOutput {
                         level_id: level.id,
                         room_id: k.room,
                         area_mm2: around.hole_mm2(pane.wall, o) - pane.hidden_mm2,
-                        boundary: k.boundary,
+                        boundary: beside,
                         orientation_deg: orientation,
                         uw: t.uw,
                         sw: t.sw,
@@ -1080,7 +1121,7 @@ pub fn report(p: &Project, level_id: Option<ProjectId>) -> ReportOutput {
         }
         for w in walls
             .iter()
-            .filter(|w| w.level_id == level.id && w.r_m2k_w.is_none())
+            .filter(|w| w.level_id == level.id && w.thermal_data_missing)
         {
             warnings.push(missing("wall_id", w.wall_id));
         }

@@ -179,6 +179,7 @@
     "kitchen.appliance.delete": "simple",
     "kitchen.appliance.place": "simple",
     "kitchen.appliance.restore": "simple",
+    "kitchen.appliance.update": "simple",
     "kitchen.backsplash.create": "simple",
     "kitchen.backsplash.delete": "simple",
     "kitchen.cabinet.delete": "simple",

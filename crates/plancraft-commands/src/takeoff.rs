@@ -1137,18 +1137,16 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
                         .type_id
                         .clone()
                         .or_else(|| Some(crate::dropceiling::DEFAULT_CEILING_MATERIAL.to_owned()));
-                    c.line(
-                        level,
-                        "drop_ceiling",
-                        "",
-                        None,
-                        material,
-                        area,
-                        d.room_id,
-                        d.id,
-                    )
-                    .into_iter()
-                    .collect()
+                    let wool = (d.insulation > 0.0).then(|| "mineral_wool".to_owned());
+                    let line = |key: &str, m: Option<String>| {
+                        c.line(level, "drop_ceiling", key, None, m, area, d.room_id, d.id)
+                    };
+                    // Son isolant (#696) à part, comme la couche d'un doublage.
+                    let mut insulation = wool.and_then(|m| line(":insulation", Some(m)));
+                    if let Some(l) = &mut insulation {
+                        l.label = Some(format!("{} mm", fmt_mm(d.insulation)));
+                    }
+                    line("", material).into_iter().chain(insulation).collect()
                 },
                 &mut out,
             );

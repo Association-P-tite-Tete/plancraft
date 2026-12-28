@@ -51,6 +51,11 @@
             "format": "double",
             "type": "number"
           },
+          "insulation": {
+            "description": "Isolant posé dessus, en mm.",
+            "format": "double",
+            "type": "number"
+          },
           "level_id": {
             "format": "uuid",
             "type": "string"
@@ -99,6 +104,7 @@
           "height",
           "thickness",
           "type_id",
+          "insulation",
           "area_m2",
           "structural_height"
         ],

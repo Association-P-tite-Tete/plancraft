@@ -33,6 +33,7 @@ pub fn room_boundaries(walls: &[Wall], types: &[WallType]) -> Vec<Vec<Point>> {
         .map(|w| Wall {
             openings: Vec::new(),
             niches: Vec::new(),
+            contact: Default::default(),
             ..w.clone()
         })
         .collect();

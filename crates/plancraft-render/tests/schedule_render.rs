@@ -154,6 +154,40 @@ fn req06_reperes_en_plan() {
     assert!(schedule::plan_items(p, 50, &[text], &[]).is_empty());
 }
 
+/// S17.9/REQ-07 : une nomenclature de meubles numérotée affiche le repère de chaque meuble en
+/// plan.
+#[test]
+fn s17_9_reperes_des_meubles_en_plan() {
+    let (mut t, _) = setup();
+    let level = t.ws.docs[&t.doc].project.levels[0].id.to_string();
+    let mut ids = Vec::new();
+    for x in [1000, 2000, 3000] {
+        ids.push(
+            t.ok(
+                "library.place",
+                json!({"item_id": "chair", "level_id": level, "point": [x, 2000]}),
+            )["object_id"]
+                .as_str()
+                .unwrap()
+                .to_owned(),
+        );
+    }
+    t.ok(
+        "schedule.create",
+        json!({"category": "furniture", "numbering": {"pattern": "M{n:03}"}}),
+    );
+    let p = &t.ws.docs[&t.doc].project;
+    let items = schedule::plan_items(p, 50, &[], &[]);
+    for (id, m) in ids.iter().zip(["M001", "M002", "M003"]) {
+        assert!(
+            items
+                .iter()
+                .any(|it| it.text.as_deref() == Some(m) && it.object_id.to_string() == *id),
+            "{m} absent"
+        );
+    }
+}
+
 #[test]
 fn req08_rendu_de_la_feuille() {
     let (t, _) = setup();
@@ -173,4 +207,34 @@ fn req08_rendu_de_la_feuille() {
         })
         .any(|c| c[0] < 120 && c[1] < 120 && c[2] < 120);
     assert!(dark, "bord du tableau absent");
+}
+
+/// S17.9 : avec la fusion, la feuille montre une seule colonne Quantité.
+#[test]
+fn s17_9_une_seule_colonne_quantite() {
+    let (mut t, _) = setup();
+    let level = t.ws.docs[&t.doc].project.levels[0].id.to_string();
+    for x in [1000, 2000] {
+        t.ok(
+            "library.place",
+            json!({"item_id": "chair", "level_id": level, "point": [x, 2000]}),
+        );
+    }
+    for (columns, texts) in [(json!(["name", "quantity"]), 5), (json!(["name"]), 5)] {
+        let columns: Vec<Value> = (columns.as_array().unwrap().iter())
+            .map(|c| json!({ "prop": c }))
+            .collect();
+        let id = t.ok(
+            "schedule.create",
+            json!({"category": "furniture", "group": true, "columns": columns}),
+        )["schedule_id"]
+            .clone();
+        let p = &t.ws.docs[&t.doc].project;
+        let mut table = p.sheets[0].tables[0].clone();
+        table.schedule_id = serde_json::from_value(id).unwrap();
+        let items = schedule::table_items(p, &p.sheets[0], &table);
+        let shown: Vec<&str> = items.iter().filter_map(|i| i.text.as_deref()).collect();
+        assert_eq!(shown.len(), texts, "{shown:?}");
+        assert_eq!(shown.iter().filter(|t| **t == "Quantité").count(), 1);
+    }
 }

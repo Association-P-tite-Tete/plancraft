@@ -147,7 +147,7 @@ pub struct CheckOutput {
     /// contrôle n'a pas pu lire : `ventilation_usage_undefined` (pièces sans usage),
     /// `ventilation_no_main_room`, `ventilation_no_kitchen`, `ventilation_open_bedroom` (séjour sans
     /// chambre : ouvert sur une chambre, il compterait pour deux pièces),
-    /// `ventilation_no_shower` (salle d'eau sans baignoire ni douche posée, au débit plus bas),
+    /// `ventilation_no_shower` (salle d'eau avec un lavabo, sans baignoire ni douche : débit plus bas),
     /// `ventilation_rooms_without_lot`, `ventilation_no_dwelling` (toutes les pièces sont dans des
     /// lots d'un autre type), `ventilation_room_open` (pièce ouverte, non contrôlée) et
     /// `thermal_room_unclosed` (contrôlée avec son dernier contour).
@@ -326,19 +326,22 @@ fn open_rooms(p: &Project, lot: Option<ProjectId>, open: Vec<Warning>) -> Vec<Wa
     out
 }
 
+/// Avertissement qui porte sur un logement et ses pièces ; il nomme le lot quand il y en a un.
+fn dwelling_warning(d: &Dwelling<'_>, code: &str, rooms: String) -> Warning {
+    let lot = d.lot.map_or("none".to_owned(), |l| l.number.clone());
+    let mut w = warning(code, &[("lot", lot), ("rooms", rooms)]);
+    // Un texte par cas plutôt qu'une variante Fluent : l'interface reçoit les textes sans leurs
+    // valeurs et ne saurait pas choisir.
+    if d.lot.is_some() {
+        w.message_key.push_str("-lot");
+    }
+    w
+}
+
 /// Ce que le contrôle ne peut pas savoir du logement : usages absents, cuisine introuvable, aucune
 /// pièce principale, séjour qui sert peut-être aussi de chambre.
 fn doubts(p: &Project, d: &Dwelling<'_>, main_rooms: usize, warnings: &mut Vec<Warning>) {
-    let lot = d.lot.map_or("none".to_owned(), |l| l.number.clone());
-    let mut warn = |code: &str, rooms: String| {
-        let mut w = warning(code, &[("lot", lot.clone()), ("rooms", rooms)]);
-        // Un texte par cas plutôt qu'une variante Fluent : l'interface reçoit les textes sans leurs
-        // valeurs et ne saurait pas choisir.
-        if d.lot.is_some() {
-            w.message_key.push_str("-lot");
-        }
-        warnings.push(w);
-    };
+    let mut warn = |code: &str, rooms: String| warnings.push(dwelling_warning(d, code, rooms));
     let has = |u: RoomUsage| d.rooms.iter().any(|r| r.usage == Some(u));
     let unset = names(p, d.rooms.iter().filter(|r| r.usage.is_none()));
     if !unset.is_empty() {
@@ -373,19 +376,20 @@ fn fixtures(p: &Project) -> BTreeMap<ProjectId, Vec<FixtureKind>> {
     out
 }
 
-/// Pièces qui ont un WC : usage WC, ou cuvette posée ou suspendue dans une salle de bains ou d'eau
-/// (art. 3).
+/// Pièces qui ont un WC : usage WC, ou cuvette posée ou suspendue dans une autre pièce, salle de
+/// bains, buanderie ou pièce sans usage (art. 3).
 fn toilets(fixtures: &BTreeMap<ProjectId, Vec<FixtureKind>>, rooms: &[&Room]) -> usize {
     let bowl = |k: &FixtureKind| matches!(k, FixtureKind::Wc | FixtureKind::WallHungWc);
     let wc = |r: &&&Room| {
         let placed = || fixtures.get(&r.id).is_some_and(|f| f.iter().any(bowl));
-        r.usage == Some(RoomUsage::Wc) || (is_bath(r.usage) && placed())
+        r.usage == Some(RoomUsage::Wc) || placed()
     };
     rooms.iter().filter(wc).count()
 }
 
-/// Salles d'eau meublées sans baignoire ni douche : la colonne « autre salle d'eau » du tableau.
-/// Une salle d'eau sans appareil posé reste une salle de douche : on ne sait rien de plus.
+/// Salles d'eau avec un lavabo ou une vasque, sans baignoire ni douche : la colonne « autre salle
+/// d'eau » du tableau. Sans lavabo, la pièce n'est pas encore meublée et reste une salle de douche :
+/// un lave-linge ou un ballon posé en premier ne dit rien de la douche.
 fn without_shower(
     fixtures: &BTreeMap<ProjectId, Vec<FixtureKind>>,
     rooms: &[&Room],
@@ -396,10 +400,12 @@ fn without_shower(
             FixtureKind::Shower | FixtureKind::ShowerTray | FixtureKind::Bathtub
         )
     };
+    let basin = |k: &FixtureKind| matches!(k, FixtureKind::Washbasin | FixtureKind::Basin);
+    let plain = |f: &Vec<FixtureKind>| f.iter().any(basin) && !f.iter().any(washes);
     rooms
         .iter()
         .filter(|r| r.usage == Some(RoomUsage::ShowerRoom))
-        .filter(|r| fixtures.get(&r.id).is_some_and(|f| !f.iter().any(washes)))
+        .filter(|r| fixtures.get(&r.id).is_some_and(plain))
         .map(|r| r.id)
         .collect()
 }
@@ -497,8 +503,8 @@ pub fn check(p: &Project, refs: &Referential, lot: Option<ProjectId>) -> CheckOu
             let rooms = names(p, d.rooms.iter().filter(named));
             let lower = |n| r.number(&format!("{n}_{}", suffix(main_rooms)));
             if !rooms.is_empty() && lower("other_wet_room") != lower("bathroom") {
-                let params = [("rooms", rooms)];
-                out.warnings.push(warning("ventilation_no_shower", &params));
+                let w = dwelling_warning(d, "ventilation_no_shower", rooms);
+                out.warnings.push(w);
             }
         }
         for room in &d.rooms {

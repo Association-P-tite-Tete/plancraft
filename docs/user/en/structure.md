@@ -21,6 +21,10 @@ a terrace or a balcony.
 
 A floor opening is a hole in the floor, for a stair for instance (`slab_opening.create`).
 
+For an insulated suspended ceiling, enter the thickness of the insulation in
+**{{t:inspector-field-insulation}}**, below the view. It counts in the thermal check
+([heating](chauffage.md)), the quantities and the section.
+
 ## Stair
 
 A stair joins two levels: add the upper floor first ([levels](niveaux.md)).
