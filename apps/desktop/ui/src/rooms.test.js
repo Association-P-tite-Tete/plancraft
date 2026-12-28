@@ -213,6 +213,15 @@ describe("panneau Pièces", () => {
     await fireEvent.blur(input);
     const renames = b.commands().filter(([c, i]) => c === "room.update" && i.name);
     expect(renames).toEqual([["room.update", { room_id: "R3", name: "Bureau" }]]);
+    const name = () => container.querySelector("[data-room-select=R3]");
+    await waitFor(() => expect(document.activeElement).toBe(name()));
+    // Échap renonce, et rend aussi le focus au nom.
+    await fireEvent.dblClick(name());
+    const again = container.querySelector("[data-room-name-input]");
+    await fireEvent.input(again, { target: { value: "Autre" } });
+    await fireEvent.keyDown(again, { key: "Escape" });
+    await waitFor(() => expect(document.activeElement).toBe(name()));
+    expect(b.commands().filter(([c, i]) => c === "room.update" && i.name)).toHaveLength(1);
     expect(container.querySelector("[data-room-usage=R3] option[value=bedroom]").textContent).toBe("Chambre");
   });
 

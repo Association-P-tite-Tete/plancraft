@@ -24,7 +24,11 @@ window.addEventListener("keydown", (e) => {
 
 // Focus donné à cette webview par F6 : son premier élément, ou la vue de dessin (ViewKeys).
 api.onFocusRegion((e) => {
-  if (e.payload === panel) firstFocusable(document.getElementById("app"))?.focus();
+  if (e.payload.to !== panel) return;
+  const el = firstFocusable(document.getElementById("app"));
+  // Venu d'un clic de souris : ni cadre ni rappel des touches (`data-quiet`, ViewKeys).
+  el?.toggleAttribute("data-quiet", e.payload.quiet);
+  el?.focus();
 }).catch(() => {});
 
 // Texte agrandi dans le système (S14.14/REQ-06) : la fenêtre agrandit ses bandes d'autant.

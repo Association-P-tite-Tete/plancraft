@@ -32,6 +32,7 @@
   data-region-focus
   data-view-keys
   onkeydown={keydown}
+  onblur={(e) => e.currentTarget.removeAttribute("data-quiet")}
 >
   <span id="viewkeys-hint" class:read={hint}>{hint ?? t("a11y-view-hint")}</span>
 </div>
@@ -39,5 +40,6 @@
 <style>
   .viewkeys { position: absolute; inset: 0; pointer-events: none; display: flex; align-items: center; }
   .viewkeys span { visibility: hidden; margin-left: auto; padding: 2px 8px; background: var(--paper); color: var(--ink); white-space: nowrap; }
-  .viewkeys:focus span:not(.read) { visibility: visible; }
+  .viewkeys:focus:not(:global([data-quiet])) span:not(.read) { visibility: visible; }
+  .viewkeys:global([data-quiet]) { outline: none; }
 </style>
