@@ -176,6 +176,21 @@ fn look_up(t: &T, x: [f64; 2]) -> Vec<(P3, P3, Option<&'static str>)> {
 
 #[test]
 fn la_couverture_ne_se_voit_pas_depuis_la_piece() {
+    never_seen(&[]);
+}
+
+/// Avec des parois épaisses (#761), le plafond va jusqu'à leur nu intérieur et l'habillage passe sous le
+/// petit toit.
+#[test]
+fn l_habillage_passe_sous_les_parois_epaisses() {
+    never_seen(&[
+        ("cheek_thickness_mm", 100.0),
+        ("front_thickness_mm", 120.0),
+        ("roof_thickness_mm", 150.0),
+    ]);
+}
+
+fn never_seen(panels: &[(&str, f64)]) {
     let shapes = [
         json!({"kind": "gable"}),
         json!({"kind": "shed"}),
@@ -188,6 +203,12 @@ fn la_couverture_ne_se_voit_pas_depuis_la_piece() {
         json!({"kind": "oculus", "width_mm": 900, "height_mm": 900}),
         json!({"kind": "vent"}),
         json!({"kind": "gable", "placement": "hanging"}),
+        json!({"kind": "shed", "placement": "hanging"}),
+        json!({"kind": "reverse", "placement": "hanging"}),
+        json!({"kind": "hip", "placement": "hanging"}),
+        json!({"kind": "half_hip", "placement": "hanging"}),
+        json!({"kind": "pediment", "placement": "hanging"}),
+        json!({"kind": "arched", "placement": "hanging"}),
     ];
     let mut wrong = Vec::new();
     for (turn, max) in [(0.0, None), (0.0, Some(2500.0)), (33.0, Some(2500.0))] {
@@ -196,6 +217,17 @@ fn la_couverture_ne_se_voit_pas_depuis_la_piece() {
             let mut i = json!({"roof_id": t.roof, "plane_id": t.plane(), "position": t.at([5000.0, 900.0]), "width_mm": 1200, "height_mm": 1000});
             for (k, v) in shape.as_object().unwrap() {
                 i[k] = v.clone();
+            }
+            for (field, v) in panels {
+                let sides = *field == "cheek_thickness_mm" && shape["kind"] == "trapezoid";
+                let vent = *field != "roof_thickness_mm" && shape["kind"] == "vent";
+                if !sides && !vent {
+                    i[*field] = json!(v);
+                }
+            }
+            // Sans épaisseur, le mur reste coupé à plat sous la croupe d'une capucine.
+            if panels.is_empty() && shape["kind"] == "hip" && shape["placement"] == "hanging" {
+                continue;
             }
             t.run("dormer.create", i);
             let mut bad = look_up(&t, [3500.0, 6500.0]);
@@ -231,4 +263,105 @@ fn fenetre_de_toit_degagee() {
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// Maison de ville d'exemple : dans les pièces sous un toit, on ne voit la couverture nulle part.
+/// La véranda, au toit de verre et sous l'égout de la buanderie, est à part.
+#[test]
+fn exemple_sans_tuile_vue_du_dedans() {
+    let reg = plancraft_render::command::registry();
+    let mut ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
+    let out = reg.execute("sample.open", json!({"sample": "townhouse"}), &mut ws);
+    let doc = out.unwrap().output["doc"].as_str().unwrap().to_owned();
+    let p = &ws.docs[&doc].project;
+    let s = scene_3d(p, &View3d::default());
+    let mut wrong = Vec::new();
+    for level in &p.levels {
+        // Regards vers le haut : seuls comptent les triangles au-dessus de l'œil.
+        let eye = level.elevation + 1500.0;
+        let mut s = s.clone();
+        for part in &mut s.parts {
+            let z = |i: &u32| part.positions[*i as usize][2] < eye;
+            part.triangles.retain(|t| !t.iter().all(z));
+        }
+        for room in level
+            .rooms
+            .iter()
+            .filter(|r| r.ceiling.is_some() && r.name != "Véranda")
+        {
+            let ring = &room.polygon[0];
+            let of = |k: usize| ring.iter().map(move |q| q[k]);
+            let span = |k: usize| {
+                (
+                    of(k).fold(f64::MAX, f64::min),
+                    of(k).fold(f64::MIN, f64::max),
+                )
+            };
+            let ((x0, x1), (y0, y1)) = (span(0), span(1));
+            let mut seen = Vec::new();
+            for (i, j) in (0..4).flat_map(|i| (0..4).map(move |j| (i, j))) {
+                let at = |a: f64, b: f64, k: i32| a + (b - a) * (f64::from(k) + 0.47) / 4.0;
+                let q = [at(x0, x1, i), at(y0, y1, j)];
+                if !plancraft_geom::ceiling::contains(&room.polygon, q) {
+                    continue;
+                }
+                let o = [q[0], q[1], eye];
+                for k in 0..144 {
+                    let (az, el) = (
+                        f64::from(k % 36) * 10.0 + 3.1,
+                        8.0 + f64::from(k / 36) * 17.0,
+                    );
+                    let ((sa, ca), (se, ce)) =
+                        (az.to_radians().sin_cos(), el.to_radians().sin_cos());
+                    let d = [ce * ca, ce * sa, se];
+                    if let Some(("roof", r)) = hit(&s, o, d) {
+                        seen.push(
+                            [o[0] + r * d[0], o[1] + r * d[1], o[2] + r * d[2]].map(f64::round),
+                        );
+                    }
+                }
+            }
+            if !seen.is_empty() {
+                wrong.push(format!(
+                    "{} : {} {:?}",
+                    room.name,
+                    seen.len(),
+                    &seen[..seen.len().min(6)]
+                ));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// Une terrasse creusée sous la partie plate du plafond reste à ciel ouvert.
+#[test]
+fn terrasse_sans_plafond() {
+    let mut t = T::new(0.0, Some(2500.0));
+    let i = json!({"roof_id": t.roof, "plane_id": t.plane(), "position": [5000, 900], "kind": "gable", "placement": "recessed", "width_mm": 2000, "height_mm": 1000, "depth_mm": 2500, "floor_mm": 300});
+    t.run("dormer.create", i);
+    let s = t.scene();
+    let up = |z: f64| hit(&s, [5000.0, 2600.0, z], [0.003, 0.002, 1.0]);
+    let floor = up(300.0).unwrap();
+    assert_eq!(up(300.0 + floor.1 + 200.0), None, "{floor:?}");
+}
+
+/// Le plafond est dessiné juste sous la dalle, dont la face se confondrait avec lui.
+#[test]
+fn plafond_sous_la_dalle() {
+    let reg = plancraft_render::command::registry();
+    let mut ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
+    let out = reg.execute("sample.open", json!({"sample": "townhouse"}), &mut ws);
+    let doc = out.unwrap().output["doc"].as_str().unwrap().to_owned();
+    let p = &ws.docs[&doc].project;
+    let living = p.levels[0].rooms[0].id;
+    let s = scene_3d(p, &View3d::default());
+    let ceiling = s
+        .parts
+        .iter()
+        .find(|x| x.object_id == living && x.category == "ceiling");
+    let top = p.levels[0].elevation + plancraft_model::clear_height(&p.levels[0], &p.levels);
+    for q in &ceiling.unwrap().positions {
+        assert!((q[2] - (top - 2.0)).abs() < 0.01, "{q:?} {top}");
+    }
 }

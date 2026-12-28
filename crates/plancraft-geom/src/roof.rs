@@ -37,6 +37,9 @@ use crate::roof_skeleton::{self as sk, ArcKind, SkelEdge};
 use crate::rooms::Region;
 use crate::{signed_area, Point, WallFrame};
 
+mod shell;
+pub use shell::{clear_half, thicknesses, DormerPanel, DormerSoffit, DormerSolid};
+
 /// Écart relatif d'aire sous lequel le contour est tenu pour le rectangle qui l'englobe.
 pub const RECT_TOLERANCE: f64 = 0.005;
 /// Angle sous lequel un mur est tenu pour perpendiculaire au faîtage (mur pignon), en degrés.
@@ -219,8 +222,10 @@ pub struct OutlineEdge {
     pub verge_overhang: f64,
     /// Avancée réelle du contour de la toiture au-delà de ce côté, en mm.
     pub offset: f64,
-    /// Contre le reste du niveau (toit d'annexe) : sans débord, rive ni gouttière.
+    /// Contre la maison (toit d'annexe) : sans débord, rive ni gouttière.
     pub against: bool,
+    /// Contre une annexe voisine, sous un autre toit : à l'axe du mur commun, sans débord.
+    pub party: bool,
 }
 
 impl OutlineEdge {
@@ -342,9 +347,20 @@ pub struct Gable {
     /// Onglets avec le mur voisin, lui aussi prolongé : au départ puis à l'arrivée, décalages
     /// `[t, z]` du bout sur les faces `lo` et `hi`.
     pub miters: [[[f64; 2]; 2]; 2],
+    /// Décalage `[t, z]` de chaque sommet du contour par mm le long de la normale du mur : son
+    /// dessus suit alors un petit toit en pente dans l'épaisseur du mur. Vide sans cette pente.
+    pub lean: Vec<Point>,
 }
 
 impl Gable {
+    /// Contour à la distance `o` du tracé, le long de la normale du mur.
+    pub fn outline_at(&self, o: f64) -> Vec<Point> {
+        let lean = self.lean.iter().copied().chain(std::iter::repeat([0.0; 2]));
+        let ring = self.outline.iter().zip(lean);
+        ring.map(|(q, v)| [q[0] + v[0] * o, q[1] + v[1] * o])
+            .collect()
+    }
+
     /// Étendue du contour le long du tracé.
     fn span(&self) -> [f64; 2] {
         let ts = self.outline.iter().map(|q| q[0]);
@@ -369,6 +385,11 @@ impl Gable {
     /// Point du contour ramené sur la face `hi` (ou `lo`), `[t, z]`.
     fn on_face(&self, q: Point, hi: bool) -> Point {
         let o = if hi { self.frame.hi } else { self.frame.lo };
+        if !self.lean.is_empty() {
+            let k = self.outline.iter().position(|x| *x == q);
+            let [dt, dz] = k.map_or([0.0; 2], |k| self.lean[k]);
+            return [q[0] + dt * o, q[1] + dz * o];
+        }
         let end = self.span().iter().position(|t| (t - q[0]).abs() < 1e-6);
         let [dt, dz] = end.map_or([0.0; 2], |k| self.miters[k][usize::from(hi)]);
         if q[1] <= self.base + 1e-6 {
@@ -400,13 +421,28 @@ impl Gable {
 
     /// Bas et haut du contour à l'abscisse `t` ; `None` hors de son étendue.
     pub fn heights_at(&self, t: f64) -> Option<[f64; 2]> {
-        let n = self.outline.len();
+        Self::heights(&self.outline, t)
+    }
+
+    /// Bas et haut du contour à l'abscisse `t`, à la distance `o` du tracé.
+    pub fn heights_on(&self, t: f64, o: f64) -> Option<[f64; 2]> {
+        if self.lean.is_empty() {
+            return self.heights_at(t);
+        }
+        let ring = self.outline_at(o);
+        let ts = || ring.iter().map(|q| q[0]);
+        let (t0, t1) = (ts().fold(f64::MAX, f64::min), ts().fold(f64::MIN, f64::max));
+        Self::heights(&ring, t.clamp(t0, t1))
+    }
+
+    fn heights(outline: &[Point], t: f64) -> Option<[f64; 2]> {
+        let n = outline.len();
         let mut out: Option<[f64; 2]> = None;
         let mut add = |z: f64| {
             out = Some(out.map_or([z, z], |[a, b]| [a.min(z), b.max(z)]));
         };
         for k in 0..n {
-            let (p, q) = (self.outline[k], self.outline[(k + 1) % n]);
+            let (p, q) = (outline[k], outline[(k + 1) % n]);
             if t < p[0].min(q[0]) - 1e-9 || t > p[0].max(q[0]) + 1e-9 {
                 continue;
             }
@@ -484,7 +520,7 @@ impl WallRise {
                 let q = x.frame.at(*t, o);
                 [q[0], q[1], *z]
             };
-            let mut ring: Vec<P3> = x.outline.iter().map(on).collect();
+            let mut ring: Vec<P3> = x.outline_at(o).iter().map(on).collect();
             let (n, w) = (newell(&ring), x.frame.n);
             let out = if self.side == WallSide::Left {
                 1.0
@@ -568,20 +604,73 @@ pub struct DormerGeometry {
     /// Faces extérieures des murs prolongés jusqu'à la lucarne (convexes) : en volume, sa façade ne
     /// les double pas.
     pub masonry: Vec<Vec<P3>>,
+    /// Parois dont l'épaisseur est réglée (#761), baies percées, en morceaux convexes qui se
+    /// touchent sans se recouvrir ; vide si aucune ne l'est.
+    pub solids: Vec<DormerSolid>,
+    /// Avec des parois épaisses, ce qui reste de `faces` : les parois sans épaisseur et le vitrage.
+    skin: Option<Vec<(DormerPart, Vec<P3>)>>,
+    /// Dessous d'un petit toit épais ; `None` s'il est une surface.
+    pub under: Option<DormerSoffit>,
+    /// Les parois épaisses remplissent la lucarne : façade aussi épaisse que la lucarne est profonde,
+    /// ou baie d'office réduite à moins de la moitié de sa taille.
+    pub cramped: bool,
+    /// La baie d'office a perdu plus de la moitié de sa surface entre les parois épaisses.
+    pub dimmed: bool,
+    /// La façade est un solide : la menuiserie est posée dans son percement.
+    pierced: bool,
 }
 
 impl DormerGeometry {
+    /// Profondeur de la lucarne `d` le long de ses joues, depuis sa façade, sur le pan du côté `e`.
+    fn side_depth(&self, d: &plancraft_model::Dormer, e: &OutlineEdge) -> f64 {
+        let (dir, inward) = e.frame();
+        let along =
+            |q: &Point, v: Point| (q[0] - d.position[0]) * v[0] + (q[1] - d.position[1]) * v[1];
+        let ring: Vec<Point> = self
+            .footprint
+            .iter()
+            .map(|q| [along(q, dir), along(q, inward)])
+            .collect();
+        // Fond de l'emprise au droit de chaque joue.
+        let deep = |s: f64| {
+            (0..ring.len())
+                .filter_map(|k| {
+                    let (p, q) = (ring[k], ring[(k + 1) % ring.len()]);
+                    let t = (s - p[0]) / (q[0] - p[0]);
+                    (0.0..=1.0).contains(&t).then(|| p[1] + (q[1] - p[1]) * t)
+                })
+                .fold(0.0, f64::max)
+        };
+        let half = d.width / 2.0 - 0.01;
+        deep(half).min(deep(-half))
+    }
+
     /// Faces de la lucarne en volume : le vitrage, posé à plat devant la façade dans `faces`,
     /// devient une baie percée avec ses tableaux, un cadre et une vitre épaisse. Aucune face n'en
     /// recouvre une autre.
     pub fn volumes(&self) -> Vec<(DormerPart, Vec<P3>)> {
+        let mut faces = self.surfaces();
+        for x in &self.solids {
+            let part = match x.panel {
+                DormerPanel::Roof => DormerPart::Roof,
+                DormerPanel::Front | DormerPanel::Cheek => DormerPart::Wall,
+            };
+            faces.extend(x.faces.iter().map(|f| (part, f.clone())));
+        }
+        faces
+    }
+
+    /// Faces de [`Self::volumes`] sans celles des parois épaisses.
+    pub fn surfaces(&self) -> Vec<(DormerPart, Vec<P3>)> {
         let (panes, mut faces): (Vec<_>, Vec<_>) = self
-            .faces
+            .skin
+            .as_ref()
+            .unwrap_or(&self.faces)
             .iter()
             .cloned()
             .partition(|(k, _)| *k == DormerPart::Glass);
         for (_, pane) in panes {
-            glaze(&mut faces, &pane, self.blind);
+            glaze(&mut faces, &pane, self.blind, self.pierced);
         }
         for face in &self.masonry {
             uncover(&mut faces, face);
@@ -589,6 +678,9 @@ impl DormerGeometry {
         faces
     }
 }
+
+/// Écart, en mm, entre la façade d'une lucarne et son vitrage dessiné devant elle.
+const PANE_GAP: f64 = 2.0;
 
 /// Vrai si un mur du niveau passe derrière le vitrage de la lucarne : assez haut par lui-même, ou
 /// prolongé jusqu'à elle (`hung`). Un mur attaché à la toiture s'arrête sous le pan.
@@ -666,7 +758,8 @@ fn uncover(faces: &mut Vec<(DormerPart, Vec<P3>)>, wall: &[P3]) {
 
 /// Ajoute à `faces` la menuiserie du vitrage vertical `pane`, vu de l'extérieur, et perce la façade
 /// qu'il touche. Devant un mur plein (`blind`), rien n'est percé et la menuiserie est en saillie.
-fn glaze(faces: &mut Vec<(DormerPart, Vec<P3>)>, pane: &[P3], blind: bool) {
+/// Une façade épaisse est déjà percée (`pierced`), tableaux compris.
+fn glaze(faces: &mut Vec<(DormerPart, Vec<P3>)>, pane: &[P3], blind: bool, pierced: bool) {
     let n = newell(pane);
     let l = n[0].hypot(n[1]);
     if l < 1.0 {
@@ -729,6 +822,7 @@ fn glaze(faces: &mut Vec<(DormerPart, Vec<P3>)>, pane: &[P3], blind: bool) {
     let u0 = match front {
         Some(u) => u + DORMER_REVEAL,
         None if blind => -DORMER_FRAME_DEPTH,
+        None if pierced => PANE_GAP + DORMER_REVEAL,
         None => 0.0,
     };
     let u1 = u0 + DORMER_FRAME_DEPTH;
@@ -1388,6 +1482,7 @@ fn closures(
                 base: bottom(t0).min(bottom(t1)),
                 across: 0.0,
                 miters: Default::default(),
+                lean: Vec::new(),
             };
             if piece.outline.len() > 2 {
                 flanks.push(Flank {
@@ -1687,18 +1782,21 @@ fn default_kind(shape: RoofShape, rect: &OrientedRect, a: Point, b: Point) -> Ro
 /// vers le bas de la pente. Celle-ci descend de la maison (`Outward`) ou vers elle (`Inward`) ; sans
 /// maison, elle descend du plus long côté.
 fn low_side(edges: &[OutlineEdge], fall: RoofFall) -> usize {
-    let house = edges.iter().any(|e| e.against);
-    let main = (edges.iter()).filter(|e| e.against == house).fold(
-        None,
-        |best: Option<&OutlineEdge>, e| {
-            let longer = best.is_none_or(|b| e.length() > b.length() + 1.0);
-            if longer {
-                Some(e)
-            } else {
-                best
-            }
-        },
-    );
+    // Une annexe derrière une autre ne touche pas la maison : elle s'appuie sur sa voisine.
+    let by_house = edges.iter().any(|e| e.against);
+    let on = |e: &OutlineEdge| if by_house { e.against } else { e.party };
+    let house = edges.iter().any(on);
+    let main =
+        (edges.iter())
+            .filter(|e| on(e) == house)
+            .fold(None, |best: Option<&OutlineEdge>, e| {
+                let longer = best.is_none_or(|b| e.length() > b.length() + 1.0);
+                if longer {
+                    Some(e)
+                } else {
+                    best
+                }
+            });
     let Some((_, inner)) = main.map(OutlineEdge::frame) else {
         return 0;
     };
@@ -1710,12 +1808,16 @@ fn low_side(edges: &[OutlineEdge], fall: RoofFall) -> usize {
     opposite(edges, down)
 }
 
-/// Côté du contour, sans mur au-delà de lui, dont l'extérieur regarde le plus vers `down`.
+/// Longueur, en mm, sous laquelle un côté n'est que le bout d'un mur.
+const STUB: f64 = 300.0;
+
+/// Côté du contour, sans mur au-delà de lui, dont l'extérieur regarde le plus vers `down`. Un bout plus
+/// court qu'un mur n'est épais ne porte pas le toit.
 fn opposite(edges: &[OutlineEdge], down: Point) -> usize {
     let score = |e: &OutlineEdge| {
         let (_, inner) = e.frame();
         let behind = |q: Point| crate::dot(crate::sub(q, e.a), inner) < -COLLINEAR;
-        let last = !edges.iter().any(|o| behind(o.a));
+        let last = e.length() >= STUB && !edges.iter().any(|o| behind(o.a));
         let facing = -crate::dot(inner, down);
         // À un demi-degré près, le plus long l'emporte.
         (last, (facing * 1e4).round(), e.length().round())
@@ -1778,7 +1880,8 @@ fn resolve_edges(roof: &Roof, contour: &Contour) -> Vec<OutlineEdge> {
                     .and_then(|s| s.verge_overhang)
                     .unwrap_or(roof.verge_overhang),
                 offset: 0.0,
-                against: runs_along(&contour.rest, a, b),
+                against: runs_along(&contour.house, a, b),
+                party: !runs_along(&contour.house, a, b) && runs_along(&contour.annexes, a, b),
             }
         })
         .collect();
@@ -1797,14 +1900,14 @@ fn resolve_edges(roof: &Roof, contour: &Contour) -> Vec<OutlineEdge> {
                 .unwrap_or(roof.pitch_deg);
         }
     }
-    // Pas de croupe contre la maison.
+    // Pas de croupe contre la maison, ni contre une annexe voisine.
     for (i, e) in out.iter_mut().enumerate() {
-        if e.against && e.kind == RoofEdgeKind::Hip && spec(i).is_none() {
+        if (e.against || e.party) && e.kind == RoofEdgeKind::Hip && spec(i).is_none() {
             e.kind = RoofEdgeKind::Gable;
         }
     }
     for i in 0..n {
-        out[i].offset = if out[i].against {
+        out[i].offset = if out[i].against || out[i].party {
             0.0
         } else if out[i].inclined() {
             out[i].eave_overhang
@@ -1894,8 +1997,10 @@ struct Contour {
     open: bool,
     /// Hauteur de base, en mm depuis le dessus du plancher.
     base: f64,
-    /// Reste du niveau, contre lequel s'arrête un toit d'annexe.
-    rest: Region,
+    /// Maison, contre laquelle s'arrête un toit d'annexe.
+    house: Region,
+    /// Annexes voisines, sous un autre toit.
+    annexes: Region,
 }
 
 /// Vrai si la toiture suit le vrai contour des murs, et non son rectangle englobant.
@@ -1909,12 +2014,15 @@ fn contour_of(p: &Project, level: &Level, roof: &Roof, boxed: bool) -> Result<Co
     if walls.is_empty() {
         return Err(RoofError::NoExteriorWalls);
     }
-    let (building, rest) = match roof.rooms.is_empty() {
-        true => (crate::building::covered(p, level, roof), Vec::new()),
+    let (building, house, annexes) = match roof.rooms.is_empty() {
+        true => {
+            let own = crate::building::covered(p, level, roof);
+            (own, Vec::new(), Vec::new())
+        }
         false => {
             let annex = crate::building::annex(p, level, &roof.rooms);
             annex.map_or(Err(RoofError::NoExteriorWalls), |a| {
-                Ok((a.building, a.rest))
+                Ok((a.building, a.house, a.annexes))
             })?
         }
     };
@@ -1922,9 +2030,14 @@ fn contour_of(p: &Project, level: &Level, roof: &Roof, boxed: bool) -> Result<Co
     let points: Vec<Point> = outer.iter().flat_map(|r| r.iter().copied()).collect();
     let ridge = roof
         .ridge_direction_deg
-        .or_else(|| away_from(&rest, &outer));
+        .or_else(|| away_from(&house, &outer))
+        .or_else(|| away_from(&annexes, &outer));
     let mut rect = oriented_rect(&points, ridge).ok_or(RoofError::NoExteriorWalls)?;
-    if roof.shape == RoofShape::Hip && rest.is_empty() && rect.half_u + 1e-9 < rect.half_v {
+    if roof.shape == RoofShape::Hip
+        && house.is_empty()
+        && annexes.is_empty()
+        && rect.half_u + 1e-9 < rect.half_v
+    {
         rect = rect.turned();
     }
     let area: f64 = outer.iter().map(|r| signed_area(r).abs()).sum();
@@ -1952,7 +2065,8 @@ fn contour_of(p: &Project, level: &Level, roof: &Roof, boxed: bool) -> Result<Co
         rect,
         simplified,
         base,
-        rest,
+        house,
+        annexes,
     })
 }
 
@@ -2017,13 +2131,19 @@ pub fn compute(p: &Project, level: &Level, roof: &Roof) -> Result<RoofGeometry, 
     }
 }
 
-/// Toiture posée sur son contour ; `None` si ses lignes s'en échappent.
-fn compute_exact(
-    p: &Project,
-    level: &Level,
-    roof: &Roof,
-    boxed: bool,
-) -> Result<Option<RoofGeometry>, RoofError> {
+/// Dessus d'une toiture sur son contour, avant ses murs, ses raccords et ses ouvertures.
+struct Cover {
+    outline: Vec<OutlineEdge>,
+    surface: Vec<RoofFacet>,
+    skel: sk::Skeleton,
+    rect: OrientedRect,
+    simplified: bool,
+    open: bool,
+    eave_z: f64,
+}
+
+/// Dessus de la toiture ; `None` si ses lignes s'échappent du contour.
+fn cover(p: &Project, level: &Level, roof: &Roof, boxed: bool) -> Result<Option<Cover>, RoofError> {
     let contour = contour_of(p, level, roof, boxed)?;
     let outline = resolve_edges(roof, &contour);
     let Contour {
@@ -2033,7 +2153,6 @@ fn compute_exact(
         base,
         ..
     } = contour;
-    let follows_outline = on_outline(roof) && !boxed;
     let eave_z = level.elevation + base;
     let Some((kept, grown)) = offset_outline(&outline) else {
         return Ok(None);
@@ -2063,12 +2182,19 @@ fn compute_exact(
     }
     .ok_or(RoofError::NoExteriorWalls)?;
     if !bounded(&outline, &grown, &skel) {
-        return Ok(None);
+        // Toit d'annexe d'une maison tournée : des côtés parallèles à un arrondi près se croisent au
+        // loin. Une toiture de maison garde son résultat.
+        let again = (roof.shape != RoofShape::Shed && !roof.rooms.is_empty())
+            .then(|| squared(&skel_edges))
+            .flatten();
+        match again.filter(|x| bounded(&outline, &grown, x)) {
+            Some(x) => skel = x,
+            None => return Ok(None),
+        }
     }
     for f in &mut skel.facets {
         f.edge = kept[f.edge];
     }
-    join_house(&mut skel.arcs, &outline);
     let surface: Vec<RoofFacet> = skel
         .facets
         .iter()
@@ -2078,6 +2204,187 @@ fn compute_exact(
             vt: vt_of(outline[f.edge].slope_deg),
         })
         .collect();
+    Ok(Some(Cover {
+        outline,
+        surface,
+        skel,
+        rect,
+        simplified,
+        open,
+        eave_z,
+    }))
+}
+
+/// Toit d'une annexe voisine.
+struct Neighbour {
+    /// Il passe avant la toiture calculée : à hauteur égale, le mur et le chéneau communs sont à lui.
+    first: bool,
+    outline: Vec<OutlineEdge>,
+    surface: Vec<RoofFacet>,
+}
+
+/// Toits des annexes voisines du toit d'annexe `roof`, dont `outline` est le contour.
+fn neighbours(p: &Project, level: &Level, roof: &Roof, outline: &[OutlineEdge]) -> Vec<Neighbour> {
+    if !outline.iter().any(|e| e.party) {
+        return Vec::new();
+    }
+    let place = level.roofs.iter().position(|r| r.id == roof.id);
+    let others = level.roofs.iter().enumerate();
+    others
+        .filter(|(_, r)| r.id != roof.id && !r.rooms.is_empty())
+        .filter_map(|(k, r)| {
+            let c = cover(p, level, r, false).ok()??;
+            Some(Neighbour {
+                first: place.is_none_or(|own| k < own),
+                outline: c.outline,
+                surface: c.surface,
+            })
+        })
+        .collect()
+}
+
+/// Altitude du dessus au point `q`, ou à moins de 5 mm du bord.
+fn top_near(surface: &[RoofFacet], q: Point) -> Option<f64> {
+    let inside = |f: &RoofFacet| {
+        let plan = f.plan();
+        let n = plan.len();
+        let side = |k: usize| {
+            let (a, b) = (plan[k], plan[(k + 1) % n]);
+            crate::cross(crate::wall_edit::direction(a, b), crate::sub(q, a))
+        };
+        (0..n)
+            .filter(|k| crate::dist(plan[*k], plan[(*k + 1) % n]) > 1e-6)
+            .map(side)
+            .fold(f64::INFINITY, f64::min)
+    };
+    let best = surface.iter().map(|f| (inside(f), f));
+    let (depth, f) = best.max_by(|a, b| a.0.total_cmp(&b.0))?;
+    let pl = sk::plane_of(&f.pts);
+    (depth > -5.0).then(|| pl[0] * q[0] + pl[1] * q[1] + pl[2])
+}
+
+/// Écart, en mm, sous lequel deux toits voisins sont à la même hauteur.
+const LEVEL_WITH: f64 = 1.0;
+
+/// Place d'un toit d'annexe à côté de son voisin.
+#[derive(Clone, Copy, PartialEq)]
+enum Beside {
+    /// Plus haut que lui, ou sans voisin à cet endroit.
+    Above,
+    /// À la même hauteur ; `true` si le chéneau commun est à lui.
+    Level(bool),
+    /// Plus bas : il bute contre le mur commun.
+    Below,
+}
+
+/// Bords communs avec les annexes voisines : seul le toit le plus bas y a un solin, et un chéneau si son
+/// eau y arrive ; le plus haut garde sa rive ou son égout. À la même hauteur, un seul chéneau, et rien
+/// d'autre.
+fn join_annexes(lines: &mut Vec<sk::Arc>, outline: &[OutlineEdge], near: &[Neighbour]) {
+    const PARTS: usize = 64;
+    if near.is_empty() {
+        return;
+    }
+    let mut out = Vec::with_capacity(lines.len());
+    for l in lines.drain(..) {
+        let (a, b) = ([l.a[0], l.a[1]], [l.b[0], l.b[1]]);
+        let edge = outline.iter().find(|e| {
+            let (_, n) = e.frame();
+            let off = |q: Point| crate::dot(crate::sub(q, e.a), n).abs();
+            e.party && off(a) < COLLINEAR && off(b) < COLLINEAR
+        });
+        let kinds = [ArcKind::Eave, ArcKind::Rake, ArcKind::Ridge];
+        let Some(e) = edge.filter(|_| kinds.contains(&l.kind) && crate::dist(a, b) > 1.0) else {
+            out.push(l);
+            continue;
+        };
+        let drains = l.kind == ArcKind::Eave;
+        let (_, n) = e.frame();
+        let at = |t: f64| [0, 1, 2].map(|i| l.a[i] + (l.b[i] - l.a[i]) * t);
+        let state = |t: f64| {
+            let q = at(t);
+            let beyond = [q[0] - 2.0 * n[0], q[1] - 2.0 * n[1]];
+            let tops = near
+                .iter()
+                .filter_map(|x| Some((top_near(&x.surface, beyond)?, x)));
+            let Some((z, x)) = tops.max_by(|x, y| x.0.total_cmp(&y.0)) else {
+                return Beside::Above;
+            };
+            if (z - q[2]).abs() > LEVEL_WITH {
+                return if z > q[2] {
+                    Beside::Below
+                } else {
+                    Beside::Above
+                };
+            }
+            let its = x.outline.iter().any(|o| {
+                let (_, m) = o.frame();
+                o.inclined() && o.party && crate::dot(m, n) < -0.999
+            });
+            Beside::Level(!(its && x.first))
+        };
+        // Bouts de même nature ; chaque changement est cherché au dixième de millimètre.
+        let length = crate::dist(a, b);
+        let mut cuts = vec![(0.0, state(0.5 / PARTS as f64))];
+        let mut from = 0.5 / PARTS as f64;
+        for k in 1..PARTS {
+            let to = (k as f64 + 0.5) / PARTS as f64;
+            let (old, new) = (cuts[cuts.len() - 1].1, state(to));
+            if new != old {
+                let (mut lo, mut hi) = (from, to);
+                while (hi - lo) * length > 0.1 {
+                    let mid = (lo + hi) / 2.0;
+                    if state(mid) == old {
+                        lo = mid;
+                    } else {
+                        hi = mid;
+                    }
+                }
+                cuts.push((hi, new));
+            }
+            from = to;
+        }
+        for k in 0..cuts.len() {
+            let end = cuts.get(k + 1).map_or(1.0, |c| c.0);
+            let kinds: &[ArcKind] = match (cuts[k].1, drains) {
+                (Beside::Above, _) if drains => &[ArcKind::Eave],
+                (Beside::Above, _) => &[ArcKind::Rake],
+                (Beside::Level(true), true) => &[ArcKind::PartyEave],
+                (Beside::Level(_), _) => &[ArcKind::Party],
+                (Beside::Below, true) => &[ArcKind::Abutment, ArcKind::PartyEave],
+                (Beside::Below, false) => &[ArcKind::Abutment],
+            };
+            out.extend(kinds.iter().map(|kind| sk::Arc {
+                a: at(cuts[k].0),
+                b: at(end),
+                kind: *kind,
+            }));
+        }
+    }
+    *lines = out;
+}
+
+/// Toiture posée sur son contour ; `None` si ses lignes s'en échappent.
+fn compute_exact(
+    p: &Project,
+    level: &Level,
+    roof: &Roof,
+    boxed: bool,
+) -> Result<Option<RoofGeometry>, RoofError> {
+    let Some(Cover {
+        outline,
+        surface,
+        mut skel,
+        rect,
+        simplified,
+        open,
+        eave_z,
+    }) = cover(p, level, roof, boxed)?
+    else {
+        return Ok(None);
+    };
+    let follows_outline = on_outline(roof) && !boxed;
+    let vt_of = |deg: f64| roof.thickness / deg.to_radians().cos();
     let mut pans: Vec<Pan> = Vec::new();
     for (i, e) in outline.iter().enumerate() {
         let pieces: Vec<&RoofFacet> = surface.iter().filter(|f| f.edge == i).collect();
@@ -2096,7 +2403,10 @@ fn compute_exact(
         RoofShape::Shed => highest(&skel.arcs),
         _ => main_ridge(&skel.lines_or_apex(&surface)),
     };
-    let gables = gables(p, level, &outline, &surface);
+    join_house(&mut skel.arcs, &outline);
+    let near = neighbours(p, level, roof, &outline);
+    join_annexes(&mut skel.arcs, &outline, &near);
+    let gables = gables(p, level, &outline, &surface, &near);
     let (tucked, flanks) = if follows_outline {
         closures(p, level, roof.id, &outline, &surface)
     } else {
@@ -2113,7 +2423,9 @@ fn compute_exact(
                 let e = &outline[pan.edge];
                 if d.placement == DormerPlacement::Recessed {
                     let walls = outer_walls(p, level, &outline);
-                    return recess(d, level.elevation, pan, e, &walls);
+                    let mut g = recess(d, level.elevation, pan, e, &walls)?;
+                    shell::thicken_recess(&mut g, d, pan, e, &shell::occupied(p, level, &[]));
+                    return Some(g);
                 }
                 // Une lucarne pendante suit son mur, où qu'il soit.
                 let hung = (d.placement == DormerPlacement::Hanging)
@@ -2121,23 +2433,34 @@ fn compute_exact(
                     .flatten();
                 let d = hung.as_ref().map_or(d, |(x, _)| x);
                 let mut g = dormer(d, pan, e)?;
+                let shell = shell::Shell::new(d, &g, pan, e);
                 let bays = crowned_bays(p, level, d, pan, e);
                 if !bays.is_empty() {
                     pierce(&mut g, d, pan, e, &bays);
                 }
                 g.blind = wall_behind(p, level, &g, hung.is_some());
+                let mut own = Vec::new();
                 if let Some((_, w)) = hung {
                     for w in aligned_walls(p, level, d, e, w) {
                         cross_eave(p, d, pan, e, w, &mut g);
-                        let up = rise(p, level, d, pan, e, w);
-                        g.masonry.extend(up.iter().flat_map(WallRise::outside));
-                        rises.extend(up);
+                        let Some(mut up) = rise(p, level, d, pan, e, w) else {
+                            continue;
+                        };
+                        let rings = shell.as_ref().map(|s| s.lower(&mut up));
+                        g.masonry.extend(up.outside());
+                        own.push((up, rings.unwrap_or_default()));
                     }
                     // Le mur est d'un seul tenant : pas de trait au pied de la façade.
                     let foot = pan.top(d.position);
                     g.edges
                         .retain(|[a, b]| (a[2] - foot).abs() > 1e-6 || (b[2] - foot).abs() > 1e-6);
                 }
+                if let Some(s) = shell {
+                    let front = shell::thicknesses(d)[1];
+                    g.cramped = front.is_some_and(|t| t >= g.side_depth(d, e) - 0.1);
+                    s.apply(&mut g, &bays, &shell::occupied(p, level, &own));
+                }
+                rises.extend(own.into_iter().map(|(r, _)| r));
                 Some(g)
             })
         {
@@ -2209,6 +2532,37 @@ fn compute_exact(
     }))
 }
 
+/// Squelette calculé dans l'axe du plus long côté, sommets au dixième de millimètre : des côtés
+/// parallèles le sont alors exactement.
+fn squared(edges: &[SkelEdge]) -> Option<sk::Skeleton> {
+    let longest = (edges.iter()).max_by(|x, y| {
+        let len = |e: &SkelEdge| crate::dist(e.a, e.b).round();
+        len(x).total_cmp(&len(y))
+    })?;
+    let ([c, s], o) = (crate::wall_edit::direction(longest.a, longest.b), longest.a);
+    let enter = |q: Point| {
+        let v = crate::sub(q, o);
+        [v[0] * c + v[1] * s, v[1] * c - v[0] * s].map(|x| (x * 10.0).round() / 10.0)
+    };
+    let leave = |q: P3| [o[0] + q[0] * c - q[1] * s, o[1] + q[0] * s + q[1] * c, q[2]];
+    let straight: Vec<SkelEdge> = (edges.iter())
+        .map(|e| SkelEdge {
+            a: enter(e.a),
+            b: enter(e.b),
+            speed: e.speed,
+            start: e.start,
+        })
+        .collect();
+    let mut skel = sk::skeleton(&straight)?;
+    for q in skel.facets.iter_mut().flat_map(|f| &mut f.pts) {
+        *q = leave(*q);
+    }
+    for l in &mut skel.arcs {
+        (l.a, l.b) = (leave(l.a), leave(l.b));
+    }
+    Some(skel)
+}
+
 /// Dessus d'un toit à une pente (S15.15) : un seul plan sur tout le contour élargi `grown`, posé sur le
 /// côté bas, seul côté incliné de `edges`. Ses lignes sont les bords du contour.
 fn single(edges: &[SkelEdge], grown: &[Point]) -> Option<sk::Skeleton> {
@@ -2241,38 +2595,65 @@ fn single(edges: &[SkelEdge], grown: &[Point]) -> Option<sk::Skeleton> {
 fn convex_parts(ring: &[Point]) -> Vec<Vec<Point>> {
     let mut out = Vec::new();
     let mut left = vec![dedup_ring(ring.to_vec())];
+    // Chaque coupe retire un angle rentrant : au-delà, le découpage n'avance plus.
+    let mut cuts = 8 * ring.len();
     while let Some(r) = left.pop() {
         let n = r.len();
         if n < 3 {
             continue;
         }
-        let reflex = (0..n).find(|&k| {
+        if cuts == 0 {
+            out.push(r);
+            continue;
+        }
+        // Creux de l'angle rentrant après chaque côté, en mm : sous un dixième, c'est un arrondi du
+        // découpage, qu'une nouvelle coupe ne retirerait pas. Le plus profond d'abord.
+        let depth = |k: usize| {
             let (a, b, c) = (r[k], r[(k + 1) % n], r[(k + 2) % n]);
             let (d, e) = (
                 crate::wall_edit::direction(a, b),
                 crate::wall_edit::direction(b, c),
             );
-            d[0] * e[1] - d[1] * e[0] < -1e-6
-        });
+            (d[1] * e[0] - d[0] * e[1]) * crate::dist(a, b).min(crate::dist(b, c))
+        };
+        let reflex = (0..n)
+            .max_by(|&i, &j| depth(i).total_cmp(&depth(j)))
+            .filter(|&k| depth(k) > 0.1);
         let Some(k) = reflex else {
             out.push(r);
             continue;
         };
-        let (a, b) = (r[k], r[(k + 1) % n]);
-        let d = crate::wall_edit::direction(a, b);
+        // Dans le prolongement de l'un ou l'autre côté de l'angle : celui qui partage le mieux. L'autre
+        // peut longer une coupe déjà faite, et ne retirer qu'un éclat, sans fin.
+        let (a, b, c) = (r[k], r[(k + 1) % n], r[(k + 2) % n]);
         let far = r.iter().map(|q| crate::dist(*q, b)).fold(1.0, f64::max) * 2.0;
-        let at = |t: f64, o: f64| [b[0] + d[0] * t - d[1] * o, b[1] + d[1] * t + d[0] * o];
-        let half = vec![vec![
-            at(-far, 0.0),
-            at(far, 0.0),
-            at(far, far),
-            at(-far, far),
-        ]];
         let whole = vec![r];
-        for part in [
-            crate::slabs::intersection(&whole, &half),
-            crate::slabs::difference(&whole, &half),
-        ] {
+        let split = |d: Point| {
+            let at = |t: f64, o: f64| [b[0] + d[0] * t - d[1] * o, b[1] + d[1] * t + d[0] * o];
+            let half = vec![vec![
+                at(-far, 0.0),
+                at(far, 0.0),
+                at(far, far),
+                at(-far, far),
+            ]];
+            let cut = [
+                crate::slabs::intersection(&whole, &half),
+                crate::slabs::difference(&whole, &half),
+            ];
+            let least = cut.iter().map(crate::slabs::area).fold(f64::MAX, f64::min);
+            (least, cut)
+        };
+        let (one, two) = (
+            split(crate::wall_edit::direction(a, b)),
+            split(crate::wall_edit::direction(b, c)),
+        );
+        let (least, cut) = if two.0 > one.0 { two } else { one };
+        if least < 1.0 {
+            out.extend(whole);
+            continue;
+        }
+        cuts -= 1;
+        for part in cut {
             left.extend(part.into_iter().map(|mut x| {
                 // Le découpage arrondit : les sommets d'origine sont repris.
                 for q in &mut x {
@@ -2280,29 +2661,83 @@ fn convex_parts(ring: &[Point]) -> Vec<Vec<Point>> {
                         *q = *o;
                     }
                 }
-                x
+                straight(x)
             }));
         }
     }
     out
 }
 
-/// Rives et égouts posés contre la maison : ce sont des raccords au mur.
-fn join_house(lines: &mut [sk::Arc], outline: &[OutlineEdge]) {
-    for l in lines {
+/// Contour sans ses sommets alignés ni ses pointes de moins d'un dixième de millimètre de large, que
+/// laisse une coupe le long d'un côté : elles feraient passer pour concave un morceau qui ne l'est pas.
+fn straight(mut r: Vec<Point>) -> Vec<Point> {
+    let flat = |r: &[Point], k: usize| {
+        let n = r.len();
+        let (p, q, s) = (r[(k + n - 1) % n], r[k], r[(k + 1) % n]);
+        let longest = crate::dist(p, q).max(crate::dist(q, s)).max(1e-6);
+        crate::cross(crate::sub(q, p), crate::sub(s, q)).abs() < 0.1 * longest
+    };
+    while let Some(k) = (0..r.len()).find(|k| r.len() > 3 && flat(&r, *k)) {
+        r.remove(k);
+    }
+    r
+}
+
+/// Rives et égouts posés contre la maison : ce sont des raccords au mur. Une ligne qui continue
+/// au-dessus de l'annexe, au bout d'un angle rentrant, y reste une rive ou un égout.
+fn join_house(lines: &mut Vec<sk::Arc>, outline: &[OutlineEdge]) {
+    let own: Vec<Point> = outline.iter().map(|e| e.a).collect();
+    let mut out = Vec::with_capacity(lines.len());
+    for l in lines.drain(..) {
         let kind = match l.kind {
             ArcKind::Eave => ArcKind::AbutmentEave,
-            ArcKind::Rake => ArcKind::Abutment,
-            _ => continue,
+            // Un pan qui monte juste jusqu'au mur s'y arrête : ce n'est pas un faîtage.
+            ArcKind::Rake | ArcKind::Ridge => ArcKind::Abutment,
+            _ => {
+                out.push(l);
+                continue;
+            }
         };
-        let on = |e: &OutlineEdge, q: P3| {
+        let (a, b) = ([l.a[0], l.a[1]], [l.b[0], l.b[1]]);
+        let on = |e: &&OutlineEdge| {
             let (_, n) = e.frame();
-            crate::dot(crate::sub([q[0], q[1]], e.a), n).abs() < COLLINEAR
+            let off = |q: Point| crate::dot(crate::sub(q, e.a), n).abs();
+            e.against && off(a) < COLLINEAR && off(b) < COLLINEAR
         };
-        if (outline.iter()).any(|e| e.against && on(e, l.a) && on(e, l.b)) {
-            l.kind = kind;
+        let sides: Vec<&OutlineEdge> = outline.iter().filter(on).collect();
+        let length = crate::dist(a, b);
+        if sides.is_empty() || length < 1e-6 {
+            out.push(l);
+            continue;
+        }
+        let along = crate::wall_edit::direction(a, b);
+        let mut cuts = vec![0.0, 1.0];
+        let ends = sides.iter().flat_map(|e| [e.a, e.b]);
+        cuts.extend(
+            ends.map(|q| crate::dot(crate::sub(q, a), along) / length)
+                .filter(|t| t * length > COLLINEAR && (1.0 - t) * length > COLLINEAR),
+        );
+        cuts.sort_by(f64::total_cmp);
+        let at = |t: f64| [0, 1, 2].map(|i| l.a[i] + (l.b[i] - l.a[i]) * t);
+        let first = out.len();
+        for c in cuts.windows(2).filter(|c| c[1] > c[0]) {
+            let mid = at((c[0] + c[1]) / 2.0);
+            let over = sides.iter().all(|e| {
+                let (_, n) = e.frame();
+                crate::elevation::contains(&own, [mid[0] - n[0] * 2.0, mid[1] - n[1] * 2.0])
+            });
+            let kind = if over { l.kind } else { kind };
+            match out[first..].last_mut() {
+                Some(x) if x.kind == kind => x.b = at(c[1]),
+                _ => out.push(sk::Arc {
+                    a: at(c[0]),
+                    b: at(c[1]),
+                    kind,
+                }),
+            }
         }
     }
+    *lines = out;
 }
 
 trait LinesOrApex {
@@ -2394,6 +2829,7 @@ fn gables(
     level: &Level,
     outline: &[OutlineEdge],
     surface: &[RoofFacet],
+    near: &[Neighbour],
 ) -> Vec<Gable> {
     let mut out: Vec<Gable> = Vec::new();
     let mut along: Vec<[f64; 2]> = Vec::new();
@@ -2407,21 +2843,32 @@ fn gables(
         if len < 1e-6 {
             continue;
         }
-        let on_gable = (outline.iter()).any(|e| !e.inclined() && !e.against && gable_wall(w0, e));
-        if !on_gable {
+        let gable = |o: &[OutlineEdge]| {
+            let mut own = o.iter().filter(|e| !e.inclined() && !e.against);
+            own.find(|e| gable_wall(w0, e)).cloned()
+        };
+        let Some(side) = gable(outline) else {
             continue;
-        }
+        };
         let wall_top = level.elevation + w0.height;
         // Sous-face le long du tracé : morceaux du dessus traversés.
-        let a = w0.start;
-        let b = w0.end;
         let frame = WallFrame::of(w0, &p.wall_types);
+        // Un mur commun à deux annexes porte leurs deux toits, chacun jusqu'à son axe.
+        let shared = near.iter().any(|x| {
+            let on = |e: &OutlineEdge| e.party && gable_wall(w0, e);
+            x.outline.iter().any(on) && outline.iter().any(on)
+        });
+        let axis = [0.0, len].map(|t| frame.at(t, (frame.lo + frame.hi) / 2.0));
+        let [a, b] = if shared { axis } else { [w0.start, w0.end] };
+        let (_, inner) = side.frame();
+        let step = |q: Point, by: f64| [q[0] + inner[0] * by, q[1] + inner[1] * by];
+        let nudge = if shared { 2.0 } else { 0.0 };
         let mut prof: Vec<Point> = Vec::new();
         // Pentes `[le long du mur, dans son épaisseur]` des morceaux traversés, d'un bout à l'autre.
         let mut slopes: Vec<(f64, [f64; 2])> = Vec::new();
         for f in surface {
             let plan = f.plan();
-            if let Some([t0, t1]) = clip_segment_convex(a, b, &plan) {
+            if let Some([t0, t1]) = clip_segment_convex(step(a, nudge), step(b, nudge), &plan) {
                 let pl = sk::plane_of(&f.pts);
                 let along = |d: Point| pl[0] * d[0] + pl[1] * d[1];
                 slopes.push((t0, [along(frame.d), along(frame.n)]));
@@ -2436,6 +2883,27 @@ fn gables(
         }
         prof.sort_by(|x, y| x[0].total_cmp(&y[0]).then(x[1].total_cmp(&y[1])));
         prof.dedup_by(|x, y| (x[0] - y[0]).abs() < 1e-6 && (x[1] - y[1]).abs() < 1e-6);
+        if shared {
+            let its = |x: &Neighbour| underside_along(&x.surface, step(a, -nudge), step(b, -nudge));
+            let others = || {
+                near.iter()
+                    .map(|x| (x, its(x)))
+                    .filter(|(_, y)| !y.is_empty())
+            };
+            let peak = |y: &[Point]| y.iter().map(|q| q[1]).fold(f64::MIN, f64::max);
+            // Le mur est prolongé une seule fois, avec le plus haut des toits.
+            let own = peak(&prof);
+            let theirs = others().any(|(x, y)| {
+                let gap = peak(&y) - own;
+                gable(&x.outline).is_some() && (gap > 1e-3 || (gap > -1e-3 && x.first))
+            });
+            if theirs {
+                continue;
+            }
+            for (_, y) in others() {
+                prof = highest_of(&prof, &y);
+            }
+        }
         let (t_lo, t_hi) = (prof[0][0], prof[prof.len() - 1][0]);
         let mut poly: Vec<Point> = vec![[t_lo, wall_top], [t_hi, wall_top]];
         poly.extend(prof.iter().rev().copied());
@@ -2458,23 +2926,88 @@ fn gables(
             frame,
             outline: poly,
             base: wall_top,
-            across: if same && across.abs() > 1e-6 {
+            across: if same && !shared && across.abs() > 1e-6 {
                 across
             } else {
                 0.0
             },
             miters: Default::default(),
+            lean: Vec::new(),
         });
         along.push([ends[0][0], ends[1][0]]);
         lengths.push(len);
     }
+    // Au bout d'un mur commun, la façade continue devant l'annexe voisine : pas d'onglet.
+    let runs_on = |k: usize, end: usize| {
+        let q = out[k].frame.at([0.0, lengths[k]][end], 0.0);
+        let on = |x: &Neighbour| top_near(&x.surface, q).is_some();
+        near.iter().any(on)
+    };
     let miters: Vec<_> = (0..out.len())
-        .map(|k| [0, 1].map(|end| miter(&out, &lengths, k, end).map(|dt| [dt, dt * along[k][end]])))
+        .map(|k| {
+            [0, 1].map(|end| match runs_on(k, end) {
+                true => Default::default(),
+                false => miter(&out, &lengths, k, end).map(|dt| [dt, dt * along[k][end]]),
+            })
+        })
         .collect();
     for (g, m) in out.iter_mut().zip(miters) {
         g.miters = m;
     }
     out
+}
+
+/// Sous-face du toit le long de `a → b` : points `[distance depuis a, altitude]`, dans l'ordre.
+fn underside_along(surface: &[RoofFacet], a: Point, b: Point) -> Vec<Point> {
+    let len = crate::dist(a, b);
+    let mut out: Vec<Point> = Vec::new();
+    for f in surface {
+        let Some(cut) = clip_segment_convex(a, b, &f.plan()) else {
+            continue;
+        };
+        let pl = sk::plane_of(&f.pts);
+        out.extend(cut.map(|t| {
+            let q = [0, 1].map(|i| a[i] + (b[i] - a[i]) * t);
+            [t * len, pl[0] * q[0] + pl[1] * q[1] + pl[2] - f.vt]
+        }));
+    }
+    out.sort_by(|x, y| x[0].total_cmp(&y[0]).then(x[1].total_cmp(&y[1])));
+    out
+}
+
+/// Plus haut de deux profils rangés par abscisse ; là où un seul existe, c'est lui.
+fn highest_of(a: &[Point], b: &[Point]) -> Vec<Point> {
+    let at = |r: &[Point], t: f64| {
+        // Les deux toits s'arrêtent au même endroit à un arrondi près.
+        let (first, last) = (r.first()?[0], r.last()?[0]);
+        let t = match (first - 1.0..=last + 1.0).contains(&t) {
+            true => t.clamp(first, last),
+            false => return None,
+        };
+        let k = r.windows(2).find(|w| w[0][0] <= t && t <= w[1][0])?;
+        let run = k[1][0] - k[0][0];
+        Some(match run > 1e-6 {
+            true => k[0][1] + (k[1][1] - k[0][1]) * (t - k[0][0]) / run,
+            false => k[0][1].max(k[1][1]),
+        })
+    };
+    let mut ts: Vec<f64> = a.iter().chain(b).map(|q| q[0]).collect();
+    ts.sort_by(f64::total_cmp);
+    ts.dedup_by(|x, y| (*x - *y).abs() < 1e-6);
+    let gap = |t: f64| Some(at(a, t)? - at(b, t)?);
+    let cross: Vec<f64> = (ts.windows(2))
+        .filter_map(|w| {
+            let (x, y) = (gap(w[0])?, gap(w[1])?);
+            (x * y < 0.0).then(|| w[0] + (w[1] - w[0]) * x / (x - y))
+        })
+        .collect();
+    ts.extend(cross);
+    ts.sort_by(f64::total_cmp);
+    let top = |t: f64| match (at(a, t), at(b, t)) {
+        (Some(x), Some(y)) => Some(x.max(y)),
+        (x, y) => x.or(y),
+    };
+    ts.into_iter().filter_map(|t| Some([t, top(t)?])).collect()
 }
 
 /// Décalages, le long du mur prolongé `k`, de son bout `end` sur ses faces `lo` et `hi`, pour
@@ -3434,6 +3967,7 @@ fn rise(
                 base,
                 across: 0.0,
                 miters: Default::default(),
+                lean: Vec::new(),
             })
             .collect(),
     })
@@ -3656,7 +4190,8 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
         DormerKind::Pediment => {
             let r = w * tb;
             let (de, dr) = (local[2][1], local[3][1]);
-            let back = PEDIMENT_DEPTH.min(de / 2.0);
+            // Une façade d'épaisseur réglée la garde au-dessus du toit.
+            let back = d.front_thickness.unwrap_or(PEDIMENT_DEPTH).min(de / 2.0);
             // Dessus du fronton, de droite à gauche, au-dessus de l'égout de la lucarne.
             let crest: Vec<Point> = match d.pediment.unwrap_or_default() {
                 PedimentShape::Triangular => vec![[w, 0.0], [0.0, r], [-w, 0.0]],
@@ -3847,7 +4382,7 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
     }
     // Vitrage de la façade, 2 mm devant.
     let g = |s: f64, z: f64| {
-        let q = at(s, -2.0);
+        let q = at(s, -PANE_GAP);
         [q[0], q[1], z]
     };
     let glass = match d.kind {
@@ -3922,6 +4457,12 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
         notches: Vec::new(),
         crossings: Vec::new(),
         masonry: Vec::new(),
+        solids: Vec::new(),
+        skin: None,
+        under: None,
+        cramped: false,
+        dimmed: false,
+        pierced: false,
     })
 }
 
@@ -4210,6 +4751,12 @@ pub fn recess(
         notches: Vec::new(),
         crossings: Vec::new(),
         masonry: Vec::new(),
+        solids: Vec::new(),
+        skin: None,
+        under: None,
+        cramped: false,
+        dimmed: false,
+        pierced: false,
     })
 }
 

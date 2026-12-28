@@ -106,6 +106,25 @@ describe("inspecteur", () => {
     await waitFor(() => expect(b.calls.some(([, x]) => x?.command === "ui.layout.set")).toBe(true));
   });
 
+  it("nomme la fenêtre que cache un toit d'annexe et la montre (S15.15)", async () => {
+    const s = appState({ inspector: null });
+    const hidden = { opening_id: "O1", wall_id: "W1", level_id: "L2", level_name: "Étage", width_mm: 1000, height_mm: 900 };
+    s.levels.roof = {
+      available: true,
+      shown: false,
+      notices: [{ roof_id: "R1", level_name: "RDC", selected: true, warnings: ["roof_hides_opening"], hidden_openings: [hidden] }],
+    };
+    const b = fakeBackend(s);
+    setBackend(b);
+    const { container } = render(App, { panel: "side" });
+    await waitFor(() => expect(container.querySelector("[data-hidden-opening]")).toBeTruthy());
+    const button = container.querySelector("[data-hidden-opening]");
+    expect(button.textContent).toBe("levels-notice-hidden-opening");
+    await fireEvent.click(button);
+    const args = { object_ids: ["O1"], mode: "replace" };
+    await waitFor(() => expect(b.calls).toContainEqual(["ui_call", { command: "selection.set", args }]));
+  });
+
   it("signale les éléments restés dans un doublage et mène au panneau Conformité", async () => {
     const s = appState();
     s.levels.off_face = 3;

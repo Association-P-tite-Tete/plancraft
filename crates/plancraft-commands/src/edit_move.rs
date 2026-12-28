@@ -325,6 +325,7 @@ fn slide_openings(
     let types = p.wall_types.clone();
     let rises = plancraft_geom::roof::level_rises(p, &p.levels[li]);
     let elevation = p.levels[li].elevation;
+    let roofs = p.levels[li].roofs.clone();
     for w in p.levels[li].walls.iter_mut() {
         let len = w.length();
         if len < 1e-6 {
@@ -355,6 +356,8 @@ fn slide_openings(
             if alone.contains(&o.id) {
                 let height = crate::wall_roof::height_over(elevation, w, &rises, o.span());
                 crate::opening::check(cmd, w, o, Some(k), height).map_err(|e| e.at("/vector"))?;
+                crate::opening::between_cheeks(&types, &roofs, w, o)
+                    .map_err(|e| e.at("/vector"))?;
             }
         }
         for n in &w.niches {
@@ -560,6 +563,7 @@ impl CommandInfo for EditMove {
         "object_not_found",
         "level_not_found",
         "layer_locked",
+        "bay_out_of_dormer",
         "opening_out_of_wall",
         "opening_overlap",
         "invalid_input",

@@ -445,9 +445,16 @@ fn req09_reglages_montres_acceptes() {
             if ["id", "roof_id"].contains(&field.as_str()) || !applies(update, field, &object) {
                 continue;
             }
-            assert!(!value.is_null(), "{params} : {field} sans valeur");
             let mut input = json!({"doc": t.doc});
             input[key] = out[key].clone();
+            // Épaisseur facultative (#761) : vide d'office, et acceptée dès qu'elle est montrée.
+            if field.ends_with("_thickness_mm") {
+                assert!(value.is_null(), "{params} : {field} inventée");
+                input[field] = json!(80);
+                t.run(update, input.clone());
+            } else {
+                assert!(!value.is_null(), "{params} : {field} sans valeur");
+            }
             input[field] = value.clone();
             t.run(update, input);
             shown += 1;

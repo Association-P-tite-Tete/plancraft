@@ -290,7 +290,11 @@ impl Mutation<Workspace> for ObjectReplaceAll {
                     }
                     let limit =
                         crate::wall_roof::height_over(level.elevation, wall, &rises, after.span());
-                    if crate::opening::check(Self::NAME, wall, &after, Some(k), limit).is_err() {
+                    let hidden =
+                        crate::wall_roof::cut_by_cheek(&p.wall_types, &level.roofs, wall, &after);
+                    if hidden.is_some()
+                        || crate::opening::check(Self::NAME, wall, &after, Some(k), limit).is_err()
+                    {
                         skipped.push(Skipped {
                             object_id: before.id,
                             reason: "does_not_fit".into(),

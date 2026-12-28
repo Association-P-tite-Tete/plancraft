@@ -73,6 +73,16 @@
             "const": "abutment_eave",
             "description": "Raccord contre un mur où l'eau du pan arrive : il lui faut un chéneau.",
             "type": "string"
+          },
+          {
+            "const": "party",
+            "description": "Bord commun avec le toit d'une annexe voisine, à la même hauteur : ni rive, ni solin.",
+            "type": "string"
+          },
+          {
+            "const": "party_eave",
+            "description": "Chéneau le long du toit d'une annexe voisine.",
+            "type": "string"
           }
         ]
       },
@@ -120,10 +130,30 @@
         "additionalProperties": false,
         "description": "Lucarne (S15.1) : façade verticale parallèle à l'égout du pan, posée sur le pan.",
         "properties": {
+          "cheek_thickness": {
+            "description": "Épaisseur des joues, en mm, prise vers l'intérieur de la lucarne (#761) ; absente : une\nsurface sans épaisseur.",
+            "format": "double",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "front_overhang": {
             "description": "Débord du toit d'une normande devant sa façade, en mm (S15.11) ; absent : 300.",
             "format": "double",
             "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "front_thickness": {
+            "description": "Épaisseur de la façade, en mm, prise vers l'intérieur (#761) ; absente : une surface.",
+            "format": "double",
+            "maximum": 1000.0,
+            "minimum": 1.0,
             "type": [
               "number",
               "null"
@@ -196,6 +226,16 @@
             "description": "Flèche du toit d'une lucarne bombée, en mm (S15.12) ; absente : un quart de la largeur.",
             "format": "double",
             "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "roof_thickness": {
+            "description": "Épaisseur du petit toit, en mm, perpendiculaire à ses pans (#761) ; absente : une surface.",
+            "format": "double",
+            "maximum": 1000.0,
+            "minimum": 1.0,
             "type": [
               "number",
               "null"
@@ -497,6 +537,10 @@
       "ListedEdge": {
         "description": "Côté du contour.",
         "properties": {
+          "against_annex": {
+            "description": "Contre une annexe voisine, sous un autre toit : à l'axe du mur commun, sans débord.",
+            "type": "boolean"
+          },
           "against_house": {
             "description": "Contre la maison (toit d'annexe) : sans débord, rive ni gouttière.",
             "type": "boolean"
@@ -539,7 +583,8 @@
           "slope_deg",
           "eave_overhang",
           "verge_overhang",
-          "against_house"
+          "against_house",
+          "against_annex"
         ],
         "type": "object"
       },

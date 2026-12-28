@@ -561,6 +561,31 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
             ));
         }
     }
+    // Parois de lucarne dont l'épaisseur est réglée (#761) : volume dessiné, baies et murs déduits,
+    // et surface moyenne qui lui correspond.
+    use plancraft_geom::roof::DormerPanel;
+    for d in &g.dormers {
+        for (panel, kind) in [
+            (DormerPanel::Cheek, "cheek"),
+            (DormerPanel::Front, "front"),
+            (DormerPanel::Roof, "roof"),
+        ] {
+            let solids = || d.solids.iter().filter(|s| s.panel == panel);
+            let Some(thickness) = solids().map(|s| s.thickness).next() else {
+                continue;
+            };
+            let mm3: f64 = solids().map(|s| s.volume()).sum();
+            for (quantity, unit) in [(mm3 / thickness / 1e6, "m2"), (mm3 / 1e9, "m3")] {
+                let part = format!("{kind}-{unit}");
+                let kind = kind.to_owned();
+                let line = roof_line(c, level, "dormer_panel", &part, kind, quantity, unit, d.id);
+                out.extend(line.map(|l| Line {
+                    label: Some(format!("{} mm", fmt_mm(thickness))),
+                    ..l
+                }));
+            }
+        }
+    }
     // Terrasses creusées dans le toit (S15.13/REQ-07) : sol, deux joues et garde-corps.
     for d in g.dormers.iter() {
         let Some(x) = r.dormers.iter().find(|x| x.id == d.id) else {
@@ -628,12 +653,13 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
         .flat_map(|runs| drained_runs(runs))
         .map(|l| l / 1000.0)
         .collect();
-    // Toit d'annexe (S15.15) : solin le long de la maison, et chéneau là où l'eau du pan y arrive.
+    // Toit d'annexe (S15.15) : solin le long de la maison ou du toit voisin plus haut, et chéneau là où
+    // l'eau du pan y arrive.
     let joints = |kinds: &[ArcKind]| -> Vec<f64> {
         let lines = g.lines.iter().filter(|l| kinds.contains(&l.kind));
         lines.map(|l| len3(&l.a, &l.b) / 1000.0).collect()
     };
-    let valleys = joints(&[ArcKind::AbutmentEave]);
+    let valleys = joints(&[ArcKind::AbutmentEave, ArcKind::PartyEave]);
     for (kind, ml) in [
         ("gutter", eaves.iter().sum::<f64>()),
         (

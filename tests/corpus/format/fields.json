@@ -305,6 +305,11 @@
   "v85": [
    "levels[].walls[].photos",
    "surveys"
+  ],
+  "v86": [
+   "levels[].roofs[].dormers[].cheek_thickness",
+   "levels[].roofs[].dormers[].front_thickness",
+   "levels[].roofs[].dormers[].roof_thickness"
   ]
  },
  "exempt": {

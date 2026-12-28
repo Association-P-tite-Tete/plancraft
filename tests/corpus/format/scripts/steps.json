@@ -2284,6 +2284,26 @@
     ],
     "photo_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAADklEQVR4nGOIAgMGCAUAHZYEObKWwgEAAAAASUVORK5CYII="
    }
+  },
+  {
+   "since": 86,
+   "id": "epl",
+   "command": "dormer.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:ro2.roof_id",
+    "plane_id": 2,
+    "kind": "shed",
+    "position": [
+     24000,
+     5400
+    ],
+    "width_mm": 1200,
+    "height_mm": 900,
+    "cheek_thickness_mm": 120,
+    "front_thickness_mm": 150,
+    "roof_thickness_mm": 100
+   }
   }
  ]
 }

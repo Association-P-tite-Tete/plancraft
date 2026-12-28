@@ -8,7 +8,10 @@
 
 use plancraft_geom::roof::{self as roof_geom, RoofGeometry, WallRise};
 use plancraft_geom::wall_roof;
-use plancraft_model::{Level, Project, ProjectId, RoofAttachment, Wall, WallSide};
+use plancraft_model::{
+    DormerPlacement, Level, Opening, Project, ProjectId, Roof, RoofAttachment, Wall, WallSide,
+    WallType,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -72,6 +75,37 @@ pub fn height_over(elevation: f64, w: &Wall, rises: &[WallRise], span: [f64; 2])
         .map(|z| z - elevation)
         .fold(w.height, f64::max)
 }
+
+/// Lucarne pendante dont une joue épaisse (#761) passerait devant la baie `o` du mur `w`, qui monte
+/// au-dessus de lui ; `roofs` : toitures de son niveau.
+pub fn cut_by_cheek(
+    types: &[WallType],
+    roofs: &[Roof],
+    w: &Wall,
+    o: &Opening,
+) -> Option<ProjectId> {
+    if o.top() <= w.height + 1e-6 {
+        return None;
+    }
+    let f = plancraft_geom::WallFrame::of(w, types);
+    let [a, b] = o.span();
+    let mut dormers = roofs.iter().flat_map(|r| &r.dormers);
+    let found = dormers.find(|d| {
+        let (o, q) = (f.at(0.0, 0.0), d.position);
+        let along = |v: [f64; 2]| (q[0] - o[0]) * v[0] + (q[1] - o[1]) * v[1];
+        let (at, away) = (along(f.d), along(f.n));
+        let clear = plancraft_geom::roof::clear_half(d);
+        d.placement == DormerPlacement::Hanging
+            && plancraft_geom::roof::thicknesses(d)[2].is_some()
+            && (f.lo - ON_WALL..=f.hi + ON_WALL).contains(&away)
+            && ((a + b) / 2.0 - at).abs() <= d.width / 2.0
+            && (a < at - clear - 1e-6 || b > at + clear + 1e-6)
+    });
+    found.map(|d| d.id)
+}
+
+/// Écart, en mm, entre la façade d'une lucarne pendante et son mur.
+const ON_WALL: f64 = 5.0;
 
 /// Hauteur dessinée du mur au droit d'une baie, depuis le plancher : celle de [`height_over`], ou
 /// plus haut le pignon qui le prolonge et la toiture qu'il suit, pris au plus bas des deux bouts de

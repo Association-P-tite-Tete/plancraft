@@ -187,6 +187,12 @@ fn warnings(p: &Project, level: &Level, g: &RoofGeometry, r: &Roof) -> Vec<Strin
     if g.dormers.len() < r.dormers.len() {
         w.push("dormer_out_of_plane".into());
     }
+    if g.dormers.iter().any(|d| d.cramped) {
+        w.push("dormer_panels_too_thick".into());
+    }
+    if g.dormers.iter().any(|d| d.dimmed && !d.cramped) {
+        w.push("dormer_window_reduced".into());
+    }
     let shown = |id| g.windows.iter().any(|x| x.id == id);
     if !r.windows.iter().all(|x| shown(x.id)) {
         w.push("opening_out_of_plane".into());
@@ -232,6 +238,16 @@ fn shares_plan(a: &RoofGeometry, b: &RoofGeometry) -> bool {
 /// plein, et non sous les combles, en mm (choix du projet, sans valeur réglementaire).
 const DEEP_TERRACE: f64 = 1800.0;
 
+/// Ouverture cachée, avec de quoi la reconnaître : son niveau et sa taille.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct HiddenBay {
+    #[serde(flatten)]
+    pub opening: HiddenOpening,
+    pub level_name: String,
+    pub width_mm: f64,
+    pub height_mm: f64,
+}
+
 /// Toiture dont le dessin s'écarte des réglages, à signaler dans l'interface.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct RoofNotice {
@@ -242,7 +258,7 @@ pub struct RoofNotice {
     pub warnings: Vec<String>,
     /// Ouvertures de la maison que cache ce toit d'annexe.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub hidden_openings: Vec<HiddenOpening>,
+    pub hidden_openings: Vec<HiddenBay>,
     /// Vrai si le toit est juste et que l'avis n'est qu'un conseil (chéneau à prévoir) : rien à
     /// corriger.
     pub advice: bool,
@@ -250,6 +266,17 @@ pub struct RoofNotice {
 
 /// Toitures du projet qui ont un avertissement, du premier niveau au dernier.
 pub fn notices(p: &Project) -> Vec<RoofNotice> {
+    let named = |x: HiddenOpening| {
+        let l = p.levels.iter().find(|l| l.id == x.level_id)?;
+        let w = l.walls.iter().find(|w| w.id == x.wall_id)?;
+        let o = w.openings.iter().find(|o| o.id == x.opening_id)?;
+        Some(HiddenBay {
+            opening: x,
+            level_name: l.name.clone(),
+            width_mm: o.width,
+            height_mm: o.height,
+        })
+    };
     let roofs = p
         .levels
         .iter()
@@ -268,7 +295,7 @@ pub fn notices(p: &Project) -> Vec<RoofNotice> {
                 roof_id: r.id,
                 level_name: l.name.clone(),
                 warnings,
-                hidden_openings,
+                hidden_openings: hidden_openings.into_iter().filter_map(named).collect(),
             })
         })
         .collect()
@@ -808,7 +835,9 @@ pub struct RoofOutput {
     /// referment pas ; `roof_small_part` : elle ne couvre qu'une petite pièce fermée d'un bâtiment
     /// resté ouvert ; `roof_walls_uncovered` : un bâtiment fermé du niveau n'a pas de toiture ;
     /// `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas
-    /// dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ;
+    /// dessinée ; `dormer_panels_too_thick` : les parois d'une lucarne ne laissent plus la place à sa
+    /// fenêtre ; `dormer_window_reduced` : elles lui prennent plus de la moitié de sa surface ;
+    /// `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ;
     /// `terrace_below_level` : terrasse rentrante au plancher d'un étage plein ;
     /// `roof_hides_opening` : ce toit d'annexe passe devant une fenêtre de la maison ;
     /// `roof_drains_to_house` : son eau arrive contre la maison, il lui faut un chéneau.
@@ -870,7 +899,7 @@ fn tilt(
     };
     if let Some(fall) = fall {
         // Sans maison à côté, il n'y a pas de sens à choisir.
-        if !g.outline.iter().any(|e| e.against) {
+        if !g.outline.iter().any(|e| e.against || e.party) {
             return Err(invalid(command, path));
         }
         r.fall = fall;
@@ -1406,6 +1435,9 @@ pub struct ListedEdge {
     /// Contre la maison (toit d'annexe) : sans débord, rive ni gouttière.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub against_house: bool,
+    /// Contre une annexe voisine, sous un autre toit : à l'axe du mur commun, sans débord.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub against_annex: bool,
 }
 
 /// Ligne de toiture sur le dessus.
@@ -1524,6 +1556,7 @@ impl RoofComputed {
                     eave_overhang: e.eave_overhang,
                     verge_overhang: e.verge_overhang,
                     against_house: e.against,
+                    against_annex: e.party,
                 })
                 .collect(),
             pans: g
@@ -1996,6 +2029,23 @@ pub struct DormerCreateInput {
     /// milieu de la lucarne.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bay: Option<BayInput>,
+    /// Épaisseur des joues, en mm, prise vers l'intérieur ; moins de la moitié de la largeur. Refusée
+    /// pour un trapèze et un outeau, qui n'ont pas de joue.
+    /// Absente : une surface sans épaisseur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1.0, max = 1000.0))]
+    pub cheek_thickness_mm: Option<f64>,
+    /// Épaisseur de la façade, en mm, prise vers l'intérieur. Refusée pour un outeau.
+    /// Absente : une surface sans épaisseur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1.0, max = 1000.0))]
+    pub front_thickness_mm: Option<f64>,
+    /// Épaisseur du petit toit, en mm, perpendiculaire à ses versants, sous sa face extérieure ; moins que
+    /// la hauteur de la lucarne. Refusée pour une lucarne `recessed`.
+    /// Absente : une surface sans épaisseur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1.0, max = 1000.0))]
+    pub roof_thickness_mm: Option<f64>,
     /// Identifiant imposé (rejeu) ; par défaut un nouveau.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dormer_id: Option<ProjectId>,
@@ -2122,6 +2172,35 @@ fn check_rise(command: &str, d: &Dormer) -> Result<(), CommandError> {
     }
 }
 
+/// Épaisseur la plus grande d'une paroi de lucarne, en mm.
+const MAX_PANEL: f64 = 1000.0;
+
+/// Contrôle les épaisseurs de la lucarne `d` (#761) : chacune concerne une paroi qu'elle a, et
+/// laisse un vide à l'intérieur.
+fn check_panels(command: &str, d: &Dormer) -> Result<(), CommandError> {
+    let [roof, front, cheek] = plancraft_geom::roof::thicknesses(d);
+    for (given, used, most, path) in [
+        (
+            d.cheek_thickness,
+            cheek,
+            d.width / 2.0,
+            "/cheek_thickness_mm",
+        ),
+        (
+            d.front_thickness,
+            front,
+            f64::INFINITY,
+            "/front_thickness_mm",
+        ),
+        (d.roof_thickness, roof, d.height, "/roof_thickness_mm"),
+    ] {
+        if given.is_some_and(|t| used.is_none() || !(1.0..=MAX_PANEL).contains(&t) || t >= most) {
+            return Err(invalid(command, path));
+        }
+    }
+    Ok(())
+}
+
 /// Position demandée pour une lucarne (S15.10/REQ-04).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -2201,6 +2280,7 @@ impl CommandInfo for DormerCreate {
         "doc_not_found",
         "roof_not_found",
         "dormer_out_of_plane",
+        "dormer_panels_too_thick",
         "roof_opening_overlap",
         "facade_wall_not_found",
         "bay_out_of_dormer",
@@ -2273,8 +2353,12 @@ fn with_dormer(
         None => r.dormers.push(d),
     }
     let g = geometry(p, &level, &level.roofs[ri])?;
-    if !g.dormers.iter().any(|x| x.id == id) {
+    let Some(x) = g.dormers.iter().find(|x| x.id == id) else {
         return Err(CommandError::new("dormer_out_of_plane").param("dormer_id", id.to_string()));
+    };
+    if x.cramped {
+        let e = CommandError::new("dormer_panels_too_thick");
+        return Err(e.param("dormer_id", id.to_string()));
     }
     check_overlap(p, (li, ri), &g, id, strict)?;
     Ok(level)
@@ -2326,7 +2410,12 @@ fn put_hanging(
     o: Opening,
 ) -> Result<Inverse, CommandError> {
     let (wall, half) = (facade.wall, d.width / 2.0);
-    let bay_path = |e: CommandError| e.at("/bay");
+    let clear = plancraft_geom::roof::clear_half(&d);
+    // Une modification ne donne pas la baie : le refus porte sur ce qu'elle change.
+    let bay_path = |e: CommandError| match command {
+        DormerCreate::NAME => e.at("/bay"),
+        _ => e,
+    };
     let mut touched = bay_walls(&p.levels[li], std::iter::once(&d));
     touched.push(p.levels[li].walls[wall].id);
     let inverse = restore_with_walls(doc, &p.levels[li], &touched);
@@ -2340,18 +2429,18 @@ fn put_hanging(
     let w = &mut level.walls[wall];
     crate::opening::out_of_wall(&o, w.length()).map_err(bay_path)?;
     let [a, b] = o.span();
-    let inside = a >= facade.at - half - 1e-6 && b <= facade.at + half + 1e-6;
+    let within = |half: f64| a >= facade.at - half - 1e-6 && b <= facade.at + half + 1e-6;
     // Un mur aussi haut que la lucarne n'est pas prolongé : la baie tient alors en lui.
-    let fits = (inside && o.top() <= w.height + 1e-6)
+    let fits = (within(half) && o.top() <= w.height + 1e-6)
         || g.rises
             .iter()
+            .filter(|_| within(clear))
             .find(|r| r.dormer_id == id && r.wall_id == w.id)
             .and_then(|r| r.top_over(o.span()))
             .is_some_and(|z| o.top() <= z - level.elevation + 1e-6);
     if !fits {
-        return Err(CommandError::new("bay_out_of_dormer")
-            .param("dormer_id", id.to_string())
-            .at("/bay"));
+        let e = CommandError::new("bay_out_of_dormer").param("dormer_id", id.to_string());
+        return Err(bay_path(e));
     }
     crate::opening::check(command, w, &o, None, f64::INFINITY).map_err(bay_path)?;
     w.openings.push(o);
@@ -2433,6 +2522,9 @@ impl DormerCreateInput {
             pediment: input.pediment,
             rise: input.rise_mm,
             recess: None,
+            cheek_thickness: input.cheek_thickness_mm,
+            front_thickness: input.front_thickness_mm,
+            roof_thickness: input.roof_thickness_mm,
         };
         let given = [input.depth_mm, input.floor_mm, input.guard_height_mm];
         if placement == DormerPlacement::Recessed {
@@ -2449,6 +2541,7 @@ impl DormerCreateInput {
             return Err(invalid(DormerCreate::NAME, "/rise_mm"));
         }
         check_rise(DormerCreate::NAME, &d)?;
+        check_panels(DormerCreate::NAME, &d)?;
         Ok(d)
     }
 }
@@ -2569,6 +2662,35 @@ pub struct DormerUpdateInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0))]
     pub guard_height_mm: Option<f64>,
+    /// Épaisseur des joues, en mm, prise vers l'intérieur ; moins de la moitié de la largeur. Refusée
+    /// pour un trapèze et un outeau, qui n'ont pas de joue.
+    /// Absente : gardée ; `null` ou vide : retirée, la paroi redevient une surface.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::template::present"
+    )]
+    #[schemars(with = "Option<f64>", range(min = 1.0, max = 1000.0))]
+    pub cheek_thickness_mm: Option<Option<f64>>,
+    /// Épaisseur de la façade, en mm, prise vers l'intérieur. Refusée pour un outeau.
+    /// Absente : gardée ; `null` ou vide : retirée, la paroi redevient une surface.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::template::present"
+    )]
+    #[schemars(with = "Option<f64>", range(min = 1.0, max = 1000.0))]
+    pub front_thickness_mm: Option<Option<f64>>,
+    /// Épaisseur du petit toit, en mm, perpendiculaire à ses versants, sous sa face extérieure ; moins que
+    /// la hauteur de la lucarne. Refusée pour une lucarne `recessed`.
+    /// Absente : gardée ; `null` ou vide : retirée, la paroi redevient une surface.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::template::present"
+    )]
+    #[schemars(with = "Option<f64>", range(min = 1.0, max = 1000.0))]
+    pub roof_thickness_mm: Option<Option<f64>>,
 }
 
 pub struct DormerUpdate;
@@ -2581,6 +2703,7 @@ impl CommandInfo for DormerUpdate {
         "doc_not_found",
         "dormer_not_found",
         "dormer_out_of_plane",
+        "dormer_panels_too_thick",
         "roof_opening_overlap",
         "facade_wall_not_found",
         "bay_out_of_dormer",
@@ -2642,6 +2765,12 @@ impl Mutation<Workspace> for DormerUpdate {
         d.rise = (input.rise_mm.or(d.rise)).filter(|_| d.kind == DormerKind::Arched && !recessed);
         check_rise(Self::NAME, &d)?;
         check_size(Self::NAME, d.width, d.height)?;
+        // Une épaisseur disparaît avec la paroi que la nouvelle forme n'a plus.
+        let [roof, front, cheek] = plancraft_geom::roof::thicknesses(&d);
+        d.cheek_thickness = input.cheek_thickness_mm.unwrap_or(cheek);
+        d.front_thickness = input.front_thickness_mm.unwrap_or(front);
+        d.roof_thickness = input.roof_thickness_mm.unwrap_or(roof);
+        check_panels(Self::NAME, &d)?;
         if input.placement == Some(PlacementChoice::Wall) {
             hang(p, li, ri, &mut d)?;
         }
