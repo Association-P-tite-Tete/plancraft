@@ -1,0 +1,177 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet en cours le relevé d'une pièce annulée.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "Survey": {
+        "additionalProperties": false,
+        "description": "Relevé en cours.",
+        "properties": {
+          "direction": {
+            "$ref": "#/$defs/SurveyDirection"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "level_id": {
+            "description": "Niveau qui recevra la pièce.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "room_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wall_thickness_mm": {
+            "description": "Épaisseur des murs à créer, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "walls": {
+            "items": {
+              "$ref": "#/$defs/SurveyWall"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "level_id",
+          "direction",
+          "wall_thickness_mm"
+        ],
+        "type": "object"
+      },
+      "SurveyDirection": {
+        "description": "Sens dans lequel on fait le tour de la pièce, vu de dessus.",
+        "oneOf": [
+          {
+            "const": "cw",
+            "description": "Sens des aiguilles d'une montre.",
+            "type": "string"
+          },
+          {
+            "const": "ccw",
+            "description": "Sens inverse.",
+            "type": "string"
+          }
+        ]
+      },
+      "SurveyOpening": {
+        "additionalProperties": false,
+        "description": "Ouverture relevée sur un mur.",
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/SurveyOpeningKind"
+          },
+          "offset_mm": {
+            "description": "Distance en mm entre l'angle de départ du mur et l'ouverture, dans le sens du parcours.",
+            "format": "double",
+            "type": "number"
+          },
+          "width_mm": {
+            "description": "Largeur en mm.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "offset_mm",
+          "width_mm"
+        ],
+        "type": "object"
+      },
+      "SurveyOpeningKind": {
+        "description": "Nature d'une ouverture relevée.",
+        "enum": [
+          "door",
+          "window"
+        ],
+        "type": "string"
+      },
+      "SurveyWall": {
+        "additionalProperties": false,
+        "description": "Mur mesuré, d'angle à angle, sur sa face intérieure.",
+        "properties": {
+          "angle_deg": {
+            "description": "Angle intérieur de la pièce, en degrés, entre le mur précédent et celui-ci.",
+            "format": "double",
+            "type": "number"
+          },
+          "length_mm": {
+            "format": "double",
+            "type": "number"
+          },
+          "openings": {
+            "items": {
+              "$ref": "#/$defs/SurveyOpening"
+            },
+            "type": "array"
+          },
+          "photos": {
+            "description": "Photos prises devant le mur (ressources du projet).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "length_mm",
+          "angle_deg"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "survey": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Survey"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Relevé à remettre en cours ; absent : à retirer.",
+        "x-plancraft-mode": "simple"
+      },
+      "survey_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "survey_id"
+    ],
+    "title": "RestoreInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "survey.restore"
+}

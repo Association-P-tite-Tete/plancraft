@@ -21,6 +21,7 @@ fn req06_corpus_reconnu_par_le_contenu() {
         ("project_json/appartement.json", "project_json"),
         ("pdf_underlay/imagemagick-plan.png", "pdf_underlay"),
         ("pdf_underlay/imagemagick-plan.jpg", "pdf_underlay"),
+        ("bcf/plancraft-deux-remarques.bcf", "bcf"),
         ("gltf/khronos-box.glb", "gltf"),
         ("gltf/Triangle.gltf", "gltf"),
         ("obj/cube-quadrangles.obj", "obj"),

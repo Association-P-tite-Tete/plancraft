@@ -1,7 +1,7 @@
 ---
 title: Partir d'un plan existant
 help_id: guide.import
-order: 19
+order: 20
 ---
 
 Un scan, une photo de plan, un PDF ou un fichier de dessin se pose sous votre dessin et sert de
@@ -20,6 +20,7 @@ modèle à suivre.
 | PDF | sa première page sous le plan (`underlay.import`) |
 | DXF | traits du dessin, aux dimensions du fichier (`import.dxf`) |
 | glTF (`.glb`, `.gltf`), OBJ | objet 3D dans la bibliothèque du projet (`import.model`) |
+| BCF (`.bcf`) | [remarques reçues](revue.md) (`bcf.import`) |
 | `.plancraft` | ouvre ce projet à la place de l'autre |
 
 Déposé sans projet ouvert, le fichier en crée un nouveau.

@@ -107,6 +107,7 @@ fn req09_req10_disposition_gardee() {
             "sheets",
             "diagnostics",
             "defects",
+            "issues",
             "dossier",
             "rooms",
             "takeoff",
@@ -160,4 +161,47 @@ fn s24_15_panneau_terrain() {
     let features = site["features"].as_array().unwrap();
     assert_eq!(features.len(), 1, "{site}");
     assert_eq!(features[0]["kind"], "tree");
+}
+
+/// Tout texte écrit en clair dans l'interface lui est bien envoyé : sinon elle affiche sa clé.
+#[test]
+fn textes_de_l_interface_envoyes() {
+    fn files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let path = e.path();
+            let name = e.file_name().to_string_lossy().into_owned();
+            if path.is_dir() {
+                files(&path, out);
+            } else if (name.ends_with(".svelte") || name.ends_with(".js"))
+                && !name.ends_with(".test.js")
+            {
+                out.push(path);
+            }
+        }
+    }
+    let apps = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps");
+    let mut sources = Vec::new();
+    for dir in ["shared/ui", "web/src", "desktop/ui/src"] {
+        files(&apps.join(dir), &mut sources);
+    }
+    let strings = plancraft_desktop::ui_strings("fr");
+    let mut missing = Vec::new();
+    let mut read = 0;
+    for path in &sources {
+        let text = std::fs::read_to_string(path).unwrap();
+        for (at, _) in text.match_indices("t(\"") {
+            // `t(` seul, pas la fin d'un autre nom de fonction.
+            let before = text[..at].chars().next_back();
+            if before.is_some_and(|c| c.is_alphanumeric() || "_.$".contains(c)) {
+                continue;
+            }
+            let key = text[at + 3..].split('"').next().unwrap_or_default();
+            read += 1;
+            if !strings.contains_key(key) {
+                missing.push(format!("{} : {key}", path.display()));
+            }
+        }
+    }
+    assert!(read > 300, "{read}");
+    assert!(missing.is_empty(), "{}", missing.join("\n"));
 }

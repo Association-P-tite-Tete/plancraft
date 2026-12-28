@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="{{language}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src '{{script-hash}}'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>{{title}}</title>
+<style>{{style}}</style>
+</head>
+<body>
+<header>
+  <div><h1>{{project}}</h1><p class="muted">{{review-subtitle}}</p></div>
+  <div class="group" id="levels" role="group" aria-label="{{review-levels}}"></div>
+  <span class="spacer"></span>
+  <button type="button" id="pdf" hidden>{{review-pdf}}</button>
+</header>
+<aside id="filters" aria-label="{{review-trades}}">
+  <h2>{{review-trades}}</h2>
+  <div id="trades">{{trades}}</div>
+</aside>
+<main>
+  <div id="stage" tabindex="0" role="group" aria-label="{{review-plan}}">{{plans}}<svg id="overlay" aria-hidden="true"></svg><div id="pins"></div><div id="distance" hidden></div></div>
+  <div id="tools">
+    <button type="button" data-tool="measure" aria-pressed="false">{{review-measure}}</button>
+    <button type="button" data-tool="remark" aria-pressed="false">{{review-remark}}</button>
+    <span id="hint" role="status"></span>
+    <span class="spacer"></span>
+    <button type="button" id="zoom-out" aria-label="{{review-zoom-out}}">−</button>
+    <button type="button" id="zoom-in" aria-label="{{review-zoom-in}}">+</button>
+    <button type="button" id="fit">{{review-fit}}</button>
+  </div>
+</main>
+<aside id="thread" aria-label="{{review-remarks}}">
+  <h2>{{review-remarks}}</h2>
+  <form id="form" hidden>
+    <label>{{review-text}}<textarea id="text" required maxlength="4000"></textarea></label>
+    <label>{{review-author}}<input type="text" id="author" required maxlength="120" autocomplete="name"></label>
+    <div class="group"><button type="submit" class="primary">{{review-add}}</button><button type="button" id="cancel">{{review-cancel}}</button></div>
+  </form>
+  <p class="muted" id="empty">{{review-empty}}</p>
+  <ol id="remarks"></ol>
+  <button type="button" id="send" class="primary" disabled>{{review-send}}</button>
+  <p id="sent" role="status" hidden>{{review-sent}}</p>
+  <p id="unsaved" role="alert" hidden>{{review-unsaved}}</p>
+</aside>
+<script type="application/json" id="review-data">{{data}}</script>
+<script type="text/plain" id="review-pdf">{{pdf}}</script>
+<script>{{script}}</script>
+</body>
+</html>

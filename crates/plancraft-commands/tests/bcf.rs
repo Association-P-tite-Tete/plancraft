@@ -221,6 +221,12 @@ fn req03_req05_import_fichier_tiers() {
         .unwrap();
     assert_eq!(linked["object_ids"], json!([t.walls[0]]));
     assert_eq!(linked["comments"], 1);
+    // S14.17 : texte à lire et niveau à montrer.
+    assert!(linked["text"].as_str().is_some_and(|t| !t.is_empty()));
+    assert_eq!(
+        linked["level_id"],
+        json!(t.ws.docs[&t.doc].project.levels[0].id)
+    );
     let other = issues
         .iter()
         .find(|i| i["title"] == "Objet hors projet")
@@ -357,6 +363,185 @@ fn versions_et_fichiers_refuses() {
         .unwrap_err();
     assert_eq!(e.code, "file_not_found");
     assert!(t.ws.docs[&t.doc].project.issues.is_empty());
+}
+
+/// Archive à une remarque, caméra et sélection données.
+fn archive(position: &str, fov: &str, selection: &str, extra: &[(&str, Vec<u8>)]) -> Vec<u8> {
+    let (topic, vp) = (
+        "7b1c5a52-0000-4000-8000-000000000001",
+        "7b1c5a52-0000-4000-8000-000000000002",
+    );
+    let markup = format!(
+        "<Markup><Topic Guid=\"{topic}\"><Title>Ici</Title>\
+         <CreationDate>2026-12-27T10:00:00Z</CreationDate><CreationAuthor>Camille</CreationAuthor>\
+         <Viewpoints><ViewPoint Guid=\"{vp}\"><Viewpoint>v.bcfv</Viewpoint></ViewPoint></Viewpoints>\
+         </Topic></Markup>"
+    );
+    let [x, y, z]: [&str; 3] = position.split(' ').collect::<Vec<_>>().try_into().unwrap();
+    let view = format!(
+        "<VisualizationInfo><Components><Selection>{selection}</Selection></Components><PerspectiveCamera>\
+         <CameraViewPoint><X>{x}</X><Y>{y}</Y><Z>{z}</Z></CameraViewPoint>\
+         <CameraDirection><X>0</X><Y>0</Y><Z>-1</Z></CameraDirection>\
+         <CameraUpVector><X>0</X><Y>1</Y><Z>0</Z></CameraUpVector>\
+         <FieldOfView>{fov}</FieldOfView><AspectRatio>1</AspectRatio></PerspectiveCamera></VisualizationInfo>"
+    );
+    let mut z = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let mut put = |name: &str, bytes: &[u8]| {
+        z.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        z.write_all(bytes).unwrap();
+    };
+    put("bcf.version", b"<Version VersionId=\"3.0\"/>");
+    put(&format!("{topic}/v.bcfv"), view.as_bytes());
+    put(&format!("{topic}/markup.bcf"), markup.as_bytes());
+    for (name, bytes) in extra {
+        put(name, bytes);
+    }
+    z.finish().unwrap().into_inner()
+}
+
+impl T {
+    fn import(&mut self, bytes: Vec<u8>) -> Result<Value, CommandError> {
+        self.files.0.lock().unwrap().insert("/x.bcf".into(), bytes);
+        self.run("bcf.import", json!({"path": "/x.bcf"}))
+    }
+}
+
+/// S14.17 : un nombre non fini rendrait le projet enregistré illisible.
+#[test]
+fn nombres_non_finis_refuses() {
+    let mut t = T::new();
+    for (position, fov) in [
+        ("NaN 1 2", "60"),
+        ("1 inf 2", "60"),
+        ("1 1 -infinity", "60"),
+        // Fini en mètres, plus en millimètres.
+        ("1e308 1 2", "60"),
+        ("1 1 2", "NaN"),
+    ] {
+        let e = t.import(archive(position, fov, "", &[])).unwrap_err();
+        assert_eq!(e.code, "invalid_bcf", "{position} {fov}");
+    }
+    assert!(t.ws.docs[&t.doc].project.issues.is_empty());
+    t.import(archive("1 1 2", "60", "", &[])).unwrap();
+    t.ok("project.save", json!({"path": "/x.plancraft"}));
+    t.ok("history.undo", json!({}));
+    t.ok("history.redo", json!({}));
+    let out = t
+        .reg
+        .execute("project.open", json!({"path": "/x.plancraft"}), &mut t.ws)
+        .unwrap()
+        .output;
+    let doc = out["doc"].as_str().unwrap();
+    assert_eq!(t.ws.docs[doc].project.issues.len(), 1);
+}
+
+/// S14.17 : une archive piégée est refusée sans remplir la mémoire ni la pile.
+#[test]
+fn archives_piegees_refusees() {
+    let mut t = T::new();
+    let deep = "<a>".repeat(400_000) + &"</a>".repeat(400_000);
+    let wide = format!("<Markup>{}</Markup>", "<a/>".repeat(300_000));
+    for (name, bytes) in [
+        ("p/markup.bcf", deep.into_bytes()),
+        ("l/markup.bcf", wide.into_bytes()),
+        ("gros/markup.bcf", vec![b' '; 17 << 20]),
+        ("photo.png", vec![0; 257 << 20]),
+    ] {
+        let e = t
+            .import(archive("1 1 2", "60", "", &[(name, bytes)]))
+            .unwrap_err();
+        assert_eq!(e.code, "bcf_too_large", "{name}");
+    }
+    // Bornes de toute l'archive : fichiers permis un par un, mais trop nombreux.
+    let markup = |n: usize| {
+        let title = "<Title>A</Title><CreationDate>2026-12-01T10:00:00Z</CreationDate>\
+             <CreationAuthor>b</CreationAuthor>";
+        format!(
+            "<Markup><Topic Guid=\"0190f5d0-0000-7000-8000-{n:012x}\">{title}{}</Topic></Markup>",
+            "<a/>".repeat(100_000)
+        )
+        .into_bytes()
+    };
+    let e = t
+        .import(archive(
+            "1 1 2",
+            "60",
+            "",
+            &[("a/markup.bcf", markup(1)), ("b/markup.bcf", markup(2))],
+        ))
+        .unwrap_err();
+    assert_eq!(e.code, "bcf_too_large");
+    let wall = ifc_guid(t.walls[0].parse().unwrap());
+    let selection = |n: usize| format!("<Component IfcGuid=\"{wall}\"/>").repeat(n);
+    let e = t
+        .import(archive("1 1 2", "60", &selection(50_001), &[]))
+        .unwrap_err();
+    assert_eq!(e.code, "bcf_too_large");
+    assert!(t.ws.docs[&t.doc].project.issues.is_empty());
+}
+
+/// S14.17 : un objet cité des milliers de fois n'est lié qu'une fois, sans figer la page.
+#[test]
+fn objet_cite_des_milliers_de_fois() {
+    let mut t = T::new();
+    let wall = ifc_guid(t.walls[0].parse().unwrap());
+    let mut selection = format!("<Component IfcGuid=\"{wall}\"/>").repeat(20_000);
+    for n in 0..20_000_u64 {
+        let id: plancraft_model::ProjectId =
+            format!("0190f5d0-0000-7000-8000-{n:012x}").parse().unwrap();
+        selection.push_str(&format!("<Component IfcGuid=\"{}\"/>", ifc_guid(id)));
+    }
+    let start = std::time::Instant::now();
+    let out = t.import(archive("1 1 2", "60", &selection, &[])).unwrap();
+    assert_eq!(out["linked"], 1);
+    assert_eq!(out["warnings"].as_array().unwrap().len(), 20_000);
+    let i = t.ok("issue.list", json!({}))["issues"][0].clone();
+    assert_eq!(i["object_ids"], json!([t.walls[0]]));
+    let opened = t.ok("issue.open", json!({ "issue_id": i["issue_id"] }));
+    assert_eq!(opened["object_ids"], json!([t.walls[0]]));
+    assert_eq!(
+        t.ok("selection.get", json!({}))["object_ids"],
+        json!([t.walls[0]])
+    );
+    // Borne large, pour une machine chargée : une recherche par GlobalId la dépasserait de loin.
+    assert!(start.elapsed().as_secs() < 60, "{:?}", start.elapsed());
+}
+
+/// S14.17 : remarque sans objet, rattachée au niveau qu'elle désigne même si un autre niveau est
+/// à la même altitude, avec l'endroit visé.
+#[test]
+fn remarque_sans_objet() {
+    let mut t = T::new();
+    let base = t.ws.docs[&t.doc].project.levels[0].clone();
+    let mut twin = base.clone();
+    twin.id = "0190f5d0-0000-7000-8000-0000000000aa".parse().unwrap();
+    twin.walls.clear();
+    let p = &mut t.ws.docs.get_mut(&t.doc).unwrap().project;
+    p.levels.insert(0, twin.clone());
+    for id in [base.id, twin.id] {
+        let guid = plancraft_commands::issue::ifc_guid(id);
+        let selection = format!("<Component IfcGuid=\"{guid}\"/>");
+        let out = t
+            .import(archive("1.5 -2 2.4", "90", &selection, &[]))
+            .unwrap();
+        assert_eq!(out["warnings"], json!([]), "{out}");
+        let i = t.ok("issue.list", json!({}))["issues"][0].clone();
+        assert_eq!(i["level_id"], json!(id));
+        assert_eq!(
+            (&i["object_ids"], &i["missing_guids"]),
+            (&json!([]), &json!([]))
+        );
+        assert_eq!(i["point"], json!([1500.0, -2000.0]));
+        let open = t.ok("issue.open", json!({"issue_id": i["issue_id"]}));
+        assert_eq!(open["missing_guids"], json!([]));
+        t.ok("history.undo", json!({}));
+    }
+    let fit = t.ok(
+        "view.fit",
+        json!({"view_id": "plan", "point": [1500.0, -2000.0]}),
+    );
+    assert_eq!(fit["bbox"], json!([-1500.0, -5000.0, 4500.0, 1000.0]));
 }
 
 /// GlobalId du premier mur du projet de test (sert à produire le fichier tiers).

@@ -826,6 +826,11 @@ impl Mutation<Workspace> for WallJoin {
         joined
             .openings
             .sort_by(|x, y| x.offset.total_cmp(&y.offset));
+        for id in &b.photos {
+            if !joined.photos.contains(id) {
+                joined.photos.push(id.clone());
+            }
+        }
         joined.niches.sort_by(|x, y| x.offset.total_cmp(&y.offset));
         let mut linings: Vec<(Lining, [f64; 2])> = a
             .linings

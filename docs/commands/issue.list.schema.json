@@ -20,7 +20,7 @@
     ],
     "title": "DocInput",
     "type": "object",
-    "x-plancraft-mode": "advanced"
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {
@@ -42,6 +42,14 @@
             "format": "uuid",
             "type": "string"
           },
+          "level_id": {
+            "description": "Niveau de la remarque : celui du premier objet lié, sinon celui qu'elle désigne ou celui où\nest la caméra.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "missing_guids": {
             "description": "GlobalId sans objet dans le projet.",
             "items": {
@@ -57,8 +65,28 @@
             },
             "type": "array"
           },
+          "point": {
+            "description": "Endroit montré sur ce niveau, en mm, quand la caméra regarde vers le bas.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "status": {
             "type": "string"
+          },
+          "text": {
+            "description": "Premier commentaire écrit, sinon la description.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "title": {
             "type": "string"

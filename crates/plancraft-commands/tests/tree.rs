@@ -354,3 +354,36 @@ fn niveau_ou_vue_inconnus() {
     );
     assert_eq!(e.unwrap_err().0, "view_not_found");
 }
+
+/// S14.17 : chercher tous les objets d'un coup rend ce que rend la recherche un par un.
+#[test]
+fn objets_situes_comme_un_par_un() {
+    use plancraft_commands::describe::{find_object, locate};
+    let (mut ws, doc) = sample();
+    let level = ws.docs[&doc].project.levels[0].id;
+    let cote = json!({"doc": doc, "view_id": "plan", "kind": "linear",
+        "anchors": [{"point": [0, 0]}, {"point": [3000, 0]}]});
+    ok(&mut ws, "dimension.create", cote);
+    let p = &ws.docs[&doc].project;
+    let mut ids: Vec<_> = p
+        .levels
+        .iter()
+        .flat_map(|l| plancraft_commands::describe::level_objects(p, l))
+        .map(|o| o.id)
+        .collect();
+    let roofs = || p.levels.iter().flat_map(|l| &l.roofs);
+    ids.extend(roofs().flat_map(|r| r.dormers.iter().map(|d| d.id)));
+    ids.extend(roofs().flat_map(|r| r.windows.iter().map(|w| w.id)));
+    ids.extend(p.defects.iter().map(|d| d.id));
+    for vd in p.dimensions.values() {
+        ids.extend(vd.manual.iter().map(|d| d.id));
+        ids.extend(vd.level_marks.iter().map(|m| m.id));
+    }
+    // Niveau : pas un objet.
+    ids.push(level);
+    let found = locate(p, &ids);
+    for id in ids {
+        let one = find_object(p, id).map(|o| (o.category, o.level_id));
+        assert_eq!(found.get(&id).copied(), one, "{id}");
+    }
+}

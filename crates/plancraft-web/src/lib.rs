@@ -65,8 +65,9 @@ pub struct App {
 }
 
 /// Entrées du stockage de l'application que la page garde d'une visite à l'autre : projets
-/// récents, onglets de vues et filtres du plan de chaque projet.
-const KEPT_DATA: [&str; 2] = ["preferences/recent", "ui/tabs/"];
+/// récents, onglets de vues et filtres du plan de chaque projet, disposition des panneaux et coin
+/// de l'éventail (S14.15).
+const KEPT_DATA: [&str; 3] = ["preferences/recent", "ui/tabs/", "ui/layout"];
 const BAD_ARGUMENT: &str = "web-error-argument";
 
 fn arg<'a>(args: &'a Value, name: &str) -> Result<&'a Value, WebError> {
@@ -485,6 +486,21 @@ impl App {
             "web_probe" => d.probe(text(args, "path")?)?,
             "web_open_any" => d.open_any(text(args, "path")?)?,
             "web_save" => d.save(opt_text(args, "path"))?,
+            // Copie de secours : le projet n'est pas compté comme enregistré (S14.19).
+            "web_copy" => {
+                let bytes = d.backup_copy()?;
+                self.put_file(text(args, "path")?, bytes);
+                Value::Null
+            }
+            // Reprise d'une copie de secours : son contenu reste à enregistrer.
+            "web_resume" => {
+                let out = d.open_any(text(args, "path")?)?;
+                if let Some(doc) = d.doc().map(str::to_owned) {
+                    let ws = d.shared_workspace();
+                    ws.lock().unwrap_or_else(|e| e.into_inner()).touch(&doc);
+                }
+                out
+            }
             "web_save_copy" => self.save_copy(text(args, "path")?)?,
             "web_saved" => {
                 let revision = arg(args, "revision")?
@@ -504,6 +520,29 @@ impl App {
                 );
                 Value::Null
             }
+            // Stylet et doigts (S14.15), arbitrés par le cœur.
+            "web_contact" => {
+                let c = serde_json::from_value(args.clone())
+                    .map_err(|_| invalid("web-error-argument", "contact"))?;
+                d.contact(c)?;
+                Value::Null
+            }
+            "web_hold" => {
+                let id = args.get("id").and_then(Value::as_u64);
+                let id = id.ok_or_else(|| invalid("web-error-argument", "id"))?;
+                json!(d.hold(id, [number(args, "x")?, number(args, "y")?])?)
+            }
+            "web_screen" => {
+                let coarse = args.get("coarse").and_then(Value::as_bool) == Some(true);
+                let form = plancraft_commands::ui_layout::Form::of(
+                    number(args, "width")?,
+                    number(args, "height")?,
+                    coarse,
+                );
+                d.set_screen(form, number(args, "scale")?);
+                json!(form)
+            }
+            "web_fan" => json!(d.fan()),
             "web_pointer" => {
                 let p = [number(args, "x")?, number(args, "y")?];
                 let shift = args.get("shift").and_then(Value::as_bool).unwrap_or(false);
@@ -531,7 +570,14 @@ impl App {
                 Value::Null
             }
             // Double-clic et champ de texte en place (S24.10/REQ-09, REQ-12).
-            "web_double_click" => json!(d.double_click([number(args, "x")?, number(args, "y")?])?),
+            "web_double_click" => {
+                let p = [number(args, "x")?, number(args, "y")?];
+                // Deux touchers de suite sur l'éventail (S14.15) ne visent pas le plan dessous.
+                if d.fan_target(p).is_some() {
+                    return Ok(json!(false));
+                }
+                json!(d.double_click(p)?)
+            }
             "ui_annotation_text" => {
                 d.annotation_text(text(args, "text")?)?;
                 Value::Null
@@ -558,7 +604,8 @@ impl App {
                 d.set_snap_suspended(args.get("on").and_then(Value::as_bool).unwrap_or(false));
                 Value::Null
             }
-            "web_key" => {
+            // `ui_key` : boutons Refaire et Aimant de la barre de commande (S14.16).
+            "web_key" | "ui_key" => {
                 d.key(text(args, "key")?)?;
                 Value::Null
             }

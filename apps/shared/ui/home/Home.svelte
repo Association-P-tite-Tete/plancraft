@@ -101,4 +101,9 @@
   .gone { color: var(--warn); font-size: 0.8rem; }
   .start { display: grid; align-content: start; gap: 8px; }
   .templates button { display: flex; justify-content: space-between; width: 100%; }
+  /* Téléphone et fenêtre étroite (S14.18) : créer ou ouvrir d'abord, les projets récents dessous. */
+  @media (max-width: 700px) {
+    .home { grid-template-columns: minmax(0, 1fr); align-content: start; }
+    .start { order: -1; }
+  }
 </style>

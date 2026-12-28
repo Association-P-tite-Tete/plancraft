@@ -30,6 +30,21 @@
         ],
         "x-plancraft-mode": "simple"
       },
+      "point": {
+        "default": null,
+        "description": "Point du niveau affiché à cadrer avec ses abords, en mm, à la place d'objets.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "view_id": {
         "description": "Vue visée.",
         "type": "string",

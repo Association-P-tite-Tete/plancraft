@@ -9,9 +9,10 @@
   import { loader } from "./registry.js";
   import { panelsOf, close, open, activate, showsInspector } from "./layout.js";
 
-  let { place, panels = [], layout = null, state: app, t, run, onLayout = () => {} } = $props();
+  /** `only` : un seul panneau, sans onglets ni disposition (volet du téléphone, S14.18). */
+  let { place, panels = [], layout = null, state: app, t, run, onLayout = () => {}, only = null } = $props();
 
-  let shown = $derived(panelsOf(place, panels, layout));
+  let shown = $derived(only ? (panels ?? []).filter((p) => p.id === only) : panelsOf(place, panels, layout));
   let closed = $derived(
     (panels ?? []).filter((p) => !Object.values(layout?.slots ?? {}).some((ids) => ids.includes(p.id))),
   );
@@ -63,6 +64,7 @@
 </script>
 
 <div class="host" data-slot={place}>
+  {#if !only}
   <div class="tabs">
     <!-- Les boutons « fermer » ne sont pas des onglets : la liste ne possède que les onglets. -->
     {#if shown.length}
@@ -110,9 +112,10 @@
       </span>
     {/if}
   </div>
+  {/if}
   {#each shown as p (p.id)}
     {@const load = loader(p.component)}
-    <div class="body {p.id}" role="tabpanel" id={bodyId(p.id)} aria-labelledby={tabId(p.id)} data-panel-id={p.id} data-active={p.id === active} hidden={p.id !== active}>
+    <div class="body {p.id}" role={only ? "region" : "tabpanel"} id={bodyId(p.id)} aria-labelledby={only ? undefined : tabId(p.id)} aria-label={only ? p.name : undefined} data-panel-id={p.id} data-active={p.id === active} hidden={p.id !== active}>
       {#if load}
         {#await load() then mod}
           <mod.default state={app} {t} {run} />

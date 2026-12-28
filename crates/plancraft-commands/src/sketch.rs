@@ -1,5 +1,6 @@
 //! Esquisse par blocs de pièces (S13.6) : `sketch.create`, `sketch.update`, `sketch.delete`,
-//! `sketch.restore`, `sketch.list` et `sketch.convert`.
+//! `sketch.restore`, `sketch.list` et `sketch.convert` ; trait à main levée reconnu en mur ou en
+//! cloison (S14.16) : `sketch.recognize`.
 //!
 //! Un bloc est le contour intérieur d'une future pièce, avec un nom et un usage. Les blocs se
 //! posent et se déplacent en s'accrochant aux côtés des blocs voisins (REQ-03), puis
@@ -18,8 +19,10 @@ use serde_json::Value;
 use crate::file::Nothing;
 use crate::project::Workspace;
 use crate::room::{CommandSequence, SequenceInput};
+use crate::view::DEFAULT_VIEW;
+use crate::visibility::Trade;
 use crate::wall::{level_not_found, CreateInput, WallCreate};
-use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry};
+use crate::{CommandError, CommandInfo, Done, Example, Inverse, Mutation, Query, Registry};
 
 /// Tolérance d'accrochage par défaut des côtés des blocs, en mm (REQ-03).
 pub const DEFAULT_SNAP: f64 = 100.0;
@@ -671,11 +674,239 @@ impl Mutation<Workspace> for SketchConvert {
     }
 }
 
+// --- sketch.recognize (S14.16) ---------------------------------------------------------------
+
+/// Accroche d'une extrémité du trait à celle d'un mur, en mm (S14.16/REQ-03).
+pub const RECOGNIZE_SNAP: f64 = 150.0;
+/// Pas de la longueur proposée, en mm (S14.16/REQ-04).
+const LENGTH_STEP: f64 = 10.0;
+/// Un segment proposé qui longe d'au moins autant un mur, à moins de la moitié de son axe, le double.
+const OVERLAP: f64 = 100.0;
+
+/// Élément que le trait représente.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StrokeKind {
+    /// Mur
+    #[default]
+    Wall,
+    /// Cloison
+    Partition,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RecognizeInput {
+    /// Document visé.
+    pub doc: String,
+    /// Niveau sur lequel le trait est tracé.
+    pub level_id: ProjectId,
+    /// Points du trait `[x, y]` en mm, du départ à l'arrivée.
+    #[schemars(length(max = 100000))]
+    pub points: Vec<[f64; 2]>,
+    /// Élément représenté : `wall` (défaut) ou `partition`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<StrokeKind>,
+    /// Distance en mm sous laquelle une extrémité rejoint celle d'un mur (150 par défaut, et au
+    /// plus) ; 0 : ni accroche ni angle redressé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 150.0))]
+    pub snap: Option<f64>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct Snapped {
+    pub start: bool,
+    pub end: bool,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct RecognizeOutput {
+    /// Commande qui crée l'élément : `wall.create` ou `partition.create`.
+    pub command: String,
+    /// Entrée à lui passer, telle quelle.
+    pub input: Value,
+    /// Longueur du segment en mm, au centimètre ; entre deux murs accrochés, leur distance exacte.
+    pub length_mm: f64,
+    /// Extrémités posées sur celle d'un mur.
+    pub snapped: Snapped,
+}
+
+pub struct SketchRecognize;
+impl CommandInfo for SketchRecognize {
+    type Input = RecognizeInput;
+    type Output = RecognizeOutput;
+    const NAME: &'static str = "sketch.recognize";
+    const SUMMARY_KEY: &'static str = "sketch-recognize-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "level_not_found",
+        "not_recognized",
+        "invalid_input",
+    ];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "level_id": "01a24f84-4c00-7000-8000-000000000002", "points": [[0, 0], [1200, 15], [2504, 60]]}"#,
+        output: r#"{"command": "wall.create", "input": {"doc": "doc-1", "level_id": "01a24f84-4c00-7000-8000-000000000002", "points": [[-0.196, 23.234], [2499.804, 23.234]]}, "length_mm": 2500.0, "snapped": {"end": false, "start": false}}"#,
+    }];
+}
+
+/// Extrémités des murs que la vue plan montre au niveau `level_id` : un trait ne s'accroche pas à
+/// ce que l'utilisateur ne voit pas (calque, métier, objet ou phase masqués).
+pub fn wall_ends(ws: &Workspace, doc: &str, level_id: ProjectId) -> Vec<[f64; 2]> {
+    let Ok(d) = ws.doc(doc) else {
+        return Vec::new();
+    };
+    let hidden = crate::visibility::hidden(ws, doc, DEFAULT_VIEW);
+    if hidden.trades.contains(&Trade::Structure) {
+        return Vec::new();
+    }
+    let view = crate::view::view(ws, doc, DEFAULT_VIEW).ok();
+    let phase = view.as_ref().and_then(|v| v.phase);
+    let layers = view.map(|v| v.hidden_layers.clone()).unwrap_or_default();
+    let shown = crate::phase::visible_project(&d.project, phase);
+    let shown = crate::layer::visible_project(&shown, &layers);
+    let shown = hidden.visible_project(&shown);
+    let level = shown.levels.iter().find(|l| l.id == level_id);
+    let walls = level.into_iter().flat_map(|l| &l.walls);
+    walls.flat_map(|w| [w.start, w.end]).collect()
+}
+
+/// Un mur du niveau `level_id`, montré ou non, occupe déjà la place du segment `points`.
+pub fn already_built(p: &Project, level_id: ProjectId, points: [[f64; 2]; 2]) -> bool {
+    let level = p.levels.iter().find(|l| l.id == level_id);
+    level.into_iter().flat_map(|l| &l.walls).any(|w| {
+        let length = gap(w.start, w.end);
+        if length < OVERLAP {
+            return false;
+        }
+        let u = [0, 1].map(|i| (w.end[i] - w.start[i]) / length);
+        let place = points.map(|q| {
+            let v = [q[0] - w.start[0], q[1] - w.start[1]];
+            (v[0] * u[0] + v[1] * u[1], (v[0] * u[1] - v[1] * u[0]).abs())
+        });
+        let (from, to) = (place[0].0.min(place[1].0), place[0].0.max(place[1].0));
+        place.iter().all(|(_, off)| *off < OVERLAP / 2.0)
+            && to.min(length) - from.max(0.0) > OVERLAP
+    })
+}
+
+fn gap(p: [f64; 2], q: [f64; 2]) -> f64 {
+    (q[0] - p[0]).hypot(q[1] - p[1])
+}
+
+/// Segment aligné sur le multiple de `step` degrés le plus proche (REQ-02 ; sans `step`, il garde
+/// l'angle tracé), accroché aux extrémités de mur `ends` (REQ-03),
+/// puis de longueur arrondie au centimètre (REQ-04). L'accroche se cherche d'abord aux bouts du
+/// trait tel qu'il est tracé, puis l'alignement tourne autour du bout accroché : tourner un long
+/// trait autour de son milieu éloignerait son départ du coin visé.
+fn settle(
+    [a, b]: [[f64; 2]; 2],
+    step: Option<f64>,
+    ends: &[[f64; 2]],
+    snap: f64,
+) -> ([[f64; 2]; 2], f64, Snapped) {
+    let length = gap(a, b);
+    let angle = (b[1] - a[1]).atan2(b[0] - a[0]).to_degrees();
+    let angle = step.map_or(angle, |step| (angle / step).round() * step);
+    // Sinus et cosinus exacts sur les axes : un mur droit garde des coordonnées justes.
+    let u = match angle {
+        0.0 => [1.0, 0.0],
+        90.0 => [0.0, 1.0],
+        -90.0 => [0.0, -1.0],
+        180.0 | -180.0 => [-1.0, 0.0],
+        _ => [angle.to_radians().cos(), angle.to_radians().sin()],
+    };
+    let from = |p: [f64; 2], d: f64| [p[0] + d * u[0], p[1] + d * u[1]];
+    let nearest = |p: [f64; 2]| {
+        ends.iter()
+            .map(|q| (gap(p, *q), *q))
+            .filter(|(d, _)| *d < snap)
+            .min_by(|x, y| x.0.total_cmp(&y.0))
+    };
+    // Une même extrémité de mur ne reçoit qu'un bout du segment, le plus proche.
+    let both = |a: [f64; 2], b: [f64; 2]| match (nearest(a), nearest(b)) {
+        (Some(s), Some(e)) if gap(s.1, e.1) < LENGTH_STEP && s.0 <= e.0 => (Some(s.1), None),
+        (Some(s), Some(e)) if gap(s.1, e.1) < LENGTH_STEP => (None, Some(e.1)),
+        (s, e) => (s.map(|s| s.1), e.map(|e| e.1)),
+    };
+    let mid = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+    let turned = |start: Option<[f64; 2]>, end: Option<[f64; 2]>| match (start, end) {
+        (Some(s), _) => (s, from(s, length)),
+        (None, Some(e)) => (from(e, -length), e),
+        (None, None) => (from(mid, -length / 2.0), from(mid, length / 2.0)),
+    };
+    let (start, end) = both(a, b);
+    let (a, b) = match (start, end) {
+        (Some(s), Some(e)) => (s, e),
+        _ => turned(start, end),
+    };
+    // Le segment aligné peut amener l'autre bout contre un mur.
+    let (start, end) = both(a, b);
+    let rounded = ((length / LENGTH_STEP).round() * LENGTH_STEP).max(LENGTH_STEP);
+    let clean = |p: [f64; 2]| p.map(|v| (v * 1000.0).round() / 1000.0);
+    let (points, length) = match (start, end) {
+        (Some(s), Some(e)) => ([s, e], gap(s, e)),
+        (Some(s), None) => ([s, clean(from(s, rounded))], rounded),
+        (None, Some(e)) => ([clean(from(e, -rounded)), e], rounded),
+        (None, None) => {
+            let a = clean(a);
+            ([a, clean(from(a, rounded))], rounded)
+        }
+    };
+    let snapped = Snapped {
+        start: start.is_some(),
+        end: end.is_some(),
+    };
+    (points, length, snapped)
+}
+
+impl Query<Workspace> for SketchRecognize {
+    fn run(&self, input: RecognizeInput, ws: &Workspace) -> Result<RecognizeOutput, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        if !p.levels.iter().any(|l| l.id == input.level_id) {
+            return Err(level_not_found(input.level_id));
+        }
+        let segment = plancraft_geom::stroke::straighten(&input.points)
+            .ok_or_else(|| CommandError::new("not_recognized").at("/points"))?;
+        let snap = input.snap.unwrap_or(RECOGNIZE_SNAP).min(RECOGNIZE_SNAP);
+        // Réglages d'accrochage du projet (S24.18), les mêmes que pour l'outil Mur.
+        let modes = p.snap.modes;
+        // Aimant coupé (`angle`) : le trait garde son angle et ses bouts, rien ne l'attire.
+        let ends = if modes.angle && modes.endpoint {
+            wall_ends(ws, &input.doc, input.level_id)
+        } else {
+            Vec::new()
+        };
+        let step = (modes.angle && snap > 0.0).then_some(p.snap.angle_deg);
+        let (points, length_mm, snapped) = settle(segment, step, &ends, snap);
+        let mut create = serde_json::json!({
+            "doc": input.doc,
+            "level_id": input.level_id,
+            "points": points,
+        });
+        let command = match input.kind.unwrap_or_default() {
+            StrokeKind::Wall => WallCreate::NAME,
+            StrokeKind::Partition => {
+                // Le segment proposé est déjà accroché : la cloison le suit tel quel.
+                create["snap"] = 0.0.into();
+                crate::partition::PartitionCreate::NAME
+            }
+        };
+        Ok(RecognizeOutput {
+            command: command.to_owned(),
+            input: create,
+            length_mm,
+            snapped,
+        })
+    }
+}
+
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(SketchCreate)?;
     reg.register_mutation(SketchUpdate)?;
     reg.register_mutation(SketchDelete)?;
     reg.register_mutation(SketchRestore)?;
     reg.register_query(SketchList)?;
+    reg.register_query(SketchRecognize)?;
     reg.register_mutation(SketchConvert)
 }

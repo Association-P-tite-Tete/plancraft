@@ -16,10 +16,11 @@
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+use plancraft_desktop::touch::{Contact, ContactKind, ContactPhase};
 use plancraft_desktop::Pointer;
 use tauri::{AppHandle, DragDropEvent, Emitter, Manager};
 use tauri_runtime_wry::tao::event::{
-    ElementState, Event, MouseButton, MouseScrollDelta, WindowEvent as TaoEvent,
+    ElementState, Event, MouseButton, MouseScrollDelta, Touch, TouchPhase, WindowEvent as TaoEvent,
 };
 use tauri_runtime_wry::tao::keyboard::Key;
 use tauri_runtime_wry::tao::window::WindowId;
@@ -291,6 +292,22 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                     self.shell.refresh();
                 }
             }
+            // Doigts (S14.15) : Windows seulement, les autres systèmes les donnent en souris.
+            TaoEvent::Touch(t) => {
+                drop(st);
+                // Un geste commencé sur un panneau lui appartient.
+                let Some(at) = layout.pointer_in_view([t.location.x, t.location.y]) else {
+                    if matches!(t.phase, TouchPhase::Ended | TouchPhase::Cancelled) {
+                        let r = self.shell.desktop().contact(finger(t, [0.0, 0.0], true));
+                        self.report(r);
+                        self.shell.refresh();
+                    }
+                    return false;
+                };
+                let r = self.shell.desktop().contact(finger(t, at, false));
+                self.report(r);
+                self.shell.refresh();
+            }
             // Alt maintenu : accrochages suspendus (S24.18/REQ-07).
             TaoEvent::KeyboardInput { event: k, .. } if k.logical_key == Key::Alt => {
                 drop(st);
@@ -394,6 +411,43 @@ fn combo_key(key: &Key, ctrl: bool, alt: bool, shift: bool) -> Option<String> {
         }
         _ => None,
     }
+}
+
+/// Contact d'un doigt pour le cœur ; `lost` : levé hors de la vue, le geste est abandonné.
+fn finger(t: &Touch, at: [f64; 2], lost: bool) -> Contact {
+    Contact {
+        id: t.id,
+        kind: ContactKind::Finger,
+        phase: match t.phase {
+            _ if lost => ContactPhase::Cancel,
+            TouchPhase::Started => ContactPhase::Down,
+            TouchPhase::Ended => ContactPhase::Up,
+            TouchPhase::Cancelled => ContactPhase::Cancel,
+            _ => ContactPhase::Move,
+        },
+        at,
+        width_mm: None,
+        primary: t.phase == TouchPhase::Started && is_primary(t.id),
+    }
+}
+
+/// Premier doigt posé, aucun autre ne touchant l'écran : comme `isPrimary` dans le navigateur, il
+/// dit au cœur que les fins de contact encore attendues sont perdues.
+#[cfg(target_os = "windows")]
+fn is_primary(pointer: u64) -> bool {
+    use windows::Win32::UI::Input::Pointer::{GetPointerInfo, POINTER_FLAG_PRIMARY, POINTER_INFO};
+    let Ok(id) = u32::try_from(pointer) else {
+        return false;
+    };
+    let mut info = POINTER_INFO::default();
+    // SAFETY: `info` est une structure valide de la taille attendue, écrite pendant l'appel.
+    let known = unsafe { GetPointerInfo(id, &mut info) }.is_ok();
+    known && info.pointerFlags.0 & POINTER_FLAG_PRIMARY.0 != 0
+}
+
+#[cfg(not(target_os = "windows"))]
+fn is_primary(_: u64) -> bool {
+    false
 }
 
 /// Touche à passer à la vue de dessin, comme `viewKey` dans le navigateur. `menu` : Ctrl, Cmd ou

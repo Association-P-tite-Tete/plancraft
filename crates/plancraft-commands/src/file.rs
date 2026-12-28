@@ -194,6 +194,23 @@ pub struct SaveOutput {
     pub warnings: Vec<Warning>,
 }
 
+/// Fichier du document `doc` tel que `project.save` l'écrirait, avec sa vignette.
+fn packed(ws: &Workspace, doc: &str) -> Result<(Vec<u8>, Vec<u8>), CommandError> {
+    let d = ws.doc(doc)?;
+    let mut extra = d.history.to_files(&d.project, &d.assets, ws.env())?;
+    // S25.1/REQ-06 : vignette du plan, montrée par l'écran d'accueil.
+    let thumbnail = crate::preview::thumbnail(&d.project);
+    extra.insert(crate::preview::THUMBNAIL_FILE.to_owned(), thumbnail.clone());
+    let archive = write_archive(&d.project, &d.assets, &extra, APPLICATION, ws.now());
+    Ok((archive, thumbnail))
+}
+
+/// Copie de secours du document `doc`, à ranger par l'application : le projet n'est pas compté comme
+/// enregistré, et son fichier ne change pas.
+pub fn backup_copy(ws: &Workspace, doc: &str) -> Result<Vec<u8>, CommandError> {
+    packed(ws, doc).map(|(archive, _)| archive)
+}
+
 pub struct ProjectSave;
 impl CommandInfo for ProjectSave {
     type Input = SaveInput;
@@ -209,7 +226,6 @@ impl CommandInfo for ProjectSave {
 }
 impl Session<Workspace> for ProjectSave {
     fn run(&self, input: SaveInput, ws: &mut Workspace) -> Result<SaveOutput, CommandError> {
-        let now = ws.now();
         let d = ws.doc(&input.doc)?;
         let path = input
             .path
@@ -220,13 +236,9 @@ impl Session<Workspace> for ProjectSave {
                 .param("path", path)
                 .at("/path"));
         }
-        let mut extra = d.history.to_files(&d.project, &d.assets, ws.env())?;
-        // S25.1/REQ-06 : vignette du plan, montrée par l'écran d'accueil.
-        let thumbnail = crate::preview::thumbnail(&d.project);
-        extra.insert(crate::preview::THUMBNAIL_FILE.to_owned(), thumbnail.clone());
         let name = d.project.name.clone();
-        let archive = write_archive(&d.project, &d.assets, &extra, APPLICATION, now);
         let project_id = d.project.id;
+        let (archive, thumbnail) = packed(ws, &input.doc)?;
         // S01.7/REQ-05 : la version précédente du fichier devient une archive datée.
         let warnings = crate::autosave::archive_previous(ws, project_id, &path)
             .err()

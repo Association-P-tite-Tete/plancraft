@@ -118,7 +118,7 @@
         </nav>
       {/if}
       <div class="body">
-        {#if mode === "export" && format}
+        {#if mode === "export" && format?.options.length}
           <fieldset class="options" data-options={format.id} disabled={running}>
             <legend>{t("export-dialog-options")}</legend>
             {#each format.options as o (o.name)}
@@ -153,6 +153,7 @@
             {/each}
           </fieldset>
         {/if}
+        {#if mode === "export" && format?.folder}<p data-export-hint>{format.folder.hint}</p>{/if}
         {#if showSheets}
           <fieldset class="sheets" data-sheets disabled={running}>
             <legend>{t("export-dialog-sheets")}</legend>

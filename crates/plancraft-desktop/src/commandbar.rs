@@ -46,6 +46,16 @@ pub struct CommandBar {
     pub drawing: bool,
     /// Longueur en cours de saisie.
     pub typed: String,
+    /// Tracé point à point commencé (S14.15) : bouton Terminer, sans attendre la touche Entrée.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub finish: bool,
+    /// Longueur proposée par l'outil Croquis (S14.16), dans l'unité du projet : à garder ou à
+    /// remplacer, puis Valider ou Refaire.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub length: Option<String>,
+    /// Outil Croquis : le trait se cale sur les angles du projet (`snap.set`, touche F10).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub angles: Option<bool>,
     /// Outil qui s'exécute d'un geste : `true`, bouton Appliquer (Entrée) ; `false`, un clic
     /// dans la vue pose ; absent pour les autres outils.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -189,6 +199,7 @@ pub fn settled(tool: &str) -> &'static [&'static str] {
         // Côté haut : par son numéro, pour l'assistant ; sens : seulement contre une maison.
         "roof" => &["fall", "high_side"],
         "roof-annex" => &["high_side", "ridge_direction_deg"],
+        "sketch" => &["snap"],
         _ => &[],
     }
 }

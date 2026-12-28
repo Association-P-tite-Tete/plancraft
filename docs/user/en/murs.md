@@ -16,6 +16,17 @@ Walls and partitions are drawn point by point, then split, joined, extended or o
 
 ![Walls drawn](/guide/captures/en/murs.png)
 
+## Draw freehand
+
+1. Choose the **{{t:tool-sketch}}** tool, then wall or partition in the bottom bar.
+2. Drag a stroke with the pen or the mouse. PlanCraft proposes a straight dashed segment with its
+   length, rounded to the centimetre. With **{{t:sketch-angles}}** on in the bar, it snaps to the
+   nearest angle, every 15°, and joins the end of a nearby wall; off, it stays where you drew it, at
+   the angle you gave it. It is the same setting as F10 for the Wall tool.
+3. Correct the length in the bar if needed, then choose **{{t:sketch-accept}}** (Enter).
+   **{{t:sketch-redo}}** (Escape) clears the stroke and creates nothing. A new stroke replaces the
+   proposal; a simple tap or a two-finger zoom leaves it.
+
 ## Thickness and build-up
 
 Select a wall: the right panel shows its thickness, height and type. A wall type describes the

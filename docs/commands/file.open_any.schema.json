@@ -79,7 +79,7 @@
         "x-plancraft-mode": "simple"
       },
       "path": {
-        "description": "Chemin du fichier : projet `.plancraft` ou fichier à importer (DXF, DWG, PDF, image,\nglTF, OBJ).",
+        "description": "Chemin du fichier : projet `.plancraft` ou fichier à importer (DXF, DWG, PDF, image,\nglTF, OBJ, remarques BCF).",
         "minLength": 1,
         "type": "string",
         "x-plancraft-mode": "simple"
@@ -121,7 +121,7 @@
         "type": "boolean"
       },
       "command": {
-        "description": "Commande appelée (`project.open`, `import.dxf`, `underlay.import`, `import.model`).",
+        "description": "Commande appelée (`project.open`, `import.dxf`, `underlay.import`, `import.model`,\n`bcf.import`).",
         "type": "string"
       },
       "created": {

@@ -46,6 +46,7 @@ pub mod phase;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod print3d;
 pub mod proposal;
+pub mod review;
 pub mod roof_plan;
 pub mod room_label;
 pub mod scene;
@@ -543,8 +544,20 @@ impl PlanRenderer {
         level: Option<ProjectId>,
         px: [f64; 2],
     ) -> Option<usize> {
+        self.pick_within(scene, view, level, px, interactive::PICK_PX)
+    }
+
+    /// Comme [`Self::pick`], à `reach_px` pixels près.
+    pub fn pick_within(
+        &mut self,
+        scene: &Scene,
+        view: &PlanView,
+        level: Option<ProjectId>,
+        px: [f64; 2],
+        reach_px: f64,
+    ) -> Option<usize> {
         let p = view.to_world(px);
-        let tol = 4.0 / view.px_per_mm();
+        let tol = reach_px / view.px_per_mm();
         let c = self.prepare(scene, view, level);
         c.index.pick(scene, p, tol)
     }

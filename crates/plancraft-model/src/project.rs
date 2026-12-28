@@ -251,6 +251,9 @@ pub struct Project {
     /// Désordres constatés en visite (S21.3), repérés sur le plan des niveaux.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub defects: Vec<crate::Defect>,
+    /// Relevés de chantier en cours (S14.19) ; un relevé terminé devient une pièce.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub surveys: Vec<crate::Survey>,
     /// Descriptif des travaux (S11.5) ; absent : jamais généré.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<crate::Description>,
@@ -388,6 +391,9 @@ pub struct Wall {
     /// Ce que l'utilisateur dit de l'autre côté du mur, là où aucune pièce n'est dessinée (#696).
     #[serde(default, skip_serializing_if = "is_default")]
     pub contact: WallContact,
+    /// Photos prises devant le mur pendant un relevé (S14.19), ressources du projet.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub photos: Vec<String>,
 }
 
 /// Ce qui touche un mur du côté où aucune pièce n'est dessinée (#696) : donné par l'utilisateur,
@@ -3226,6 +3232,7 @@ impl Project {
             issues: Vec::new(),
             variants: crate::variant::Variants::default(),
             defects: Vec::new(),
+            surveys: Vec::new(),
             description: None,
             snap: Default::default(),
             thermal: Thermal::default(),

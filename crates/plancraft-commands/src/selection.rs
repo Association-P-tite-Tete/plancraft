@@ -8,7 +8,7 @@ use plancraft_model::{Project, ProjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::describe::find_object;
+use crate::describe::locate;
 use crate::project::Workspace;
 use crate::{CommandError, CommandInfo, Query, Registry, Session};
 
@@ -56,9 +56,10 @@ pub fn update_command(category: &str) -> Option<&'static str> {
 
 /// Objets de la sélection encore présents dans le projet, dans l'ordre.
 pub fn current(p: &Project, ids: &[ProjectId]) -> Vec<ProjectId> {
+    let found = locate(p, ids);
     ids.iter()
         .copied()
-        .filter(|id| find_object(p, *id).is_some())
+        .filter(|id| found.contains_key(id))
         .collect()
 }
 
@@ -95,14 +96,19 @@ pub struct SelectionOutput {
 }
 
 fn output(p: &Project, ids: &[ProjectId]) -> SelectionOutput {
+    let found = locate(p, ids);
     let selection = ids
         .iter()
-        .filter_map(|id| find_object(p, *id))
-        .map(|o| Selected {
-            id: o.id,
-            category: o.category.to_owned(),
-            level_id: o.level_id,
-            update_command: update_command(o.category).map(str::to_owned),
+        .filter_map(|id| {
+            found
+                .get(id)
+                .map(|(category, level)| (*id, *category, *level))
+        })
+        .map(|(id, category, level_id)| Selected {
+            id,
+            category: category.to_owned(),
+            level_id,
+            update_command: update_command(category).map(str::to_owned),
         })
         .collect::<Vec<_>>();
     SelectionOutput {
@@ -130,8 +136,9 @@ impl Session<Workspace> for SelectionSet {
         }
         let d = ws.doc_mut(&input.doc)?;
         // Tous les objets vérifiés avant tout changement.
+        let found = locate(&d.project, &input.object_ids);
         for (i, id) in input.object_ids.iter().enumerate() {
-            if find_object(&d.project, *id).is_none() {
+            if !found.contains_key(id) {
                 return Err(CommandError::new("object_not_found")
                     .param("object_id", id.to_string())
                     .at(format!("/object_ids/{i}")));

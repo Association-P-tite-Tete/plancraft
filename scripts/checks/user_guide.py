@@ -29,7 +29,7 @@ HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*$", re.M)
 COMMAND_ROW = re.compile(r"^\| `([a-z0-9_.]+)` \|", re.M)
 FTL_KEY = re.compile(r"^([a-z][a-z0-9_-]*)\s*=", re.M)
 # Noms entre accents graves qui ne sont pas des commandes : fichiers et formats.
-NOT_COMMANDS = re.compile(r"\.(plancraft|md|json|yaml|png|pdf|svg|dxf|ifc|gltf|glb|obj)$")
+NOT_COMMANDS = re.compile(r"\.(plancraft|md|json|yaml|png|pdf|svg|html|dxf|ifc|gltf|glb|obj)$")
 
 
 def slug(text):

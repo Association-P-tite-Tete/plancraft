@@ -1,18 +1,49 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Enregistre la disposition des panneaux ; préférence de l'utilisateur, hors du projet.",
+  "description": "Enregistre la disposition des panneaux ou le coin de l'éventail d'outils ; préférence de l'utilisateur, hors du projet.",
   "errors": [
     "command_not_found",
     "invalid_input"
   ],
   "input": {
+    "$defs": {
+      "Corner": {
+        "description": "Coin de la vue où se déploie l'éventail d'outils de la tablette (S14.15/REQ-02).",
+        "enum": [
+          "bottom_left",
+          "bottom_right",
+          "top_left",
+          "top_right"
+        ],
+        "type": "string"
+      },
+      "Form": {
+        "description": "Forme de l'interface, d'après la taille de l'écran et le pointeur (S14.15).",
+        "oneOf": [
+          {
+            "const": "desktop",
+            "description": "Souris et clavier.",
+            "type": "string"
+          },
+          {
+            "const": "tablet",
+            "description": "Stylet et doigts : rail replié en éventail.",
+            "type": "string"
+          },
+          {
+            "const": "phone",
+            "description": "Écran tactile étroit.",
+            "type": "string"
+          }
+        ]
+      }
+    },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
-    "description": "Disposition des panneaux : ouverts par emplacement, onglet actif, tailles en pixels.",
+    "description": "Disposition à enregistrer : ce qui est absent, emplacement compris, garde sa valeur.",
     "properties": {
       "active": {
         "additionalProperties": false,
-        "default": {},
         "description": "Onglet actif par emplacement.",
         "properties": {
           "bottom": {
@@ -25,12 +56,38 @@
             "type": "string"
           }
         },
-        "type": "object",
+        "type": [
+          "object",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "fan_corner": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Corner"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Coin de l'éventail d'outils de la tablette (S14.15).",
+        "x-plancraft-mode": "simple"
+      },
+      "form": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Form"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Forme rendue par `ui.layout.get`, acceptée pour renvoyer sa sortie telle quelle et sans\neffet : l'application la déduit de l'écran.",
         "x-plancraft-mode": "simple"
       },
       "sizes": {
         "additionalProperties": false,
-        "default": {},
         "description": "Taille de chaque emplacement, en pixels.",
         "properties": {
           "bottom": {
@@ -49,12 +106,15 @@
             "type": "integer"
           }
         },
-        "type": "object",
+        "type": [
+          "object",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       },
       "slots": {
         "additionalProperties": false,
-        "description": "Panneaux ouverts par emplacement, dans l'ordre des onglets.",
+        "description": "Panneaux ouverts par emplacement, dans l'ordre des onglets. Un panneau donné ici quitte\nl'emplacement où il était.",
         "properties": {
           "bottom": {
             "items": {
@@ -75,19 +135,31 @@
             "type": "array"
           }
         },
-        "type": "object",
+        "type": [
+          "object",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       }
     },
-    "required": [
-      "slots"
-    ],
-    "title": "Layout",
+    "title": "SetInput",
     "type": "object",
     "x-plancraft-mode": "simple"
   },
   "kind": "session",
   "output": {
+    "$defs": {
+      "Corner": {
+        "description": "Coin de la vue où se déploie l'éventail d'outils de la tablette (S14.15/REQ-02).",
+        "enum": [
+          "bottom_left",
+          "bottom_right",
+          "top_left",
+          "top_right"
+        ],
+        "type": "string"
+      }
+    },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Disposition des panneaux : ouverts par emplacement, onglet actif, tailles en pixels.",
@@ -108,6 +180,11 @@
           }
         },
         "type": "object"
+      },
+      "fan_corner": {
+        "$ref": "#/$defs/Corner",
+        "default": "bottom_left",
+        "description": "Coin de l'éventail d'outils de la tablette."
       },
       "sizes": {
         "additionalProperties": false,

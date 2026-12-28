@@ -35,9 +35,11 @@ pub mod replace;
 pub mod roof_ui;
 pub mod selection;
 pub mod sheet_editor;
+pub mod sketch_ui;
 pub mod structure;
 mod sun;
 pub mod task;
+pub mod touch;
 pub mod views;
 
 use std::collections::BTreeMap;
@@ -67,6 +69,8 @@ use crate::inspector::Form;
 use crate::journal::JournalRow;
 use crate::log::{CommandLog, LogEntry, LogOrigin};
 
+/// Panneau déclaré qui liste les remarques (`data/ui/panels.json`, S14.17).
+const ISSUES_PANEL: &str = "issues";
 /// Vue plan du document affichée au centre.
 pub const PLAN_VIEW: &str = "plan";
 
@@ -105,6 +109,10 @@ pub const UI_PREFIXES: &[&str] = &[
     "edit-hint-",
     "variant-",
     "structure-",
+    "sketch-hint-",
+    "sketch-accept",
+    "sketch-redo",
+    "sketch-angles",
     "dimension-hint-",
     "renovation-",
     "replace_all-",
@@ -114,6 +122,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "drop-",
     "model-import-",
     "diagnostic-type-",
+    "survey-",
     "diagnostic-status-",
     "diagnostic-usage-",
     "dossier-section-",
@@ -121,6 +130,12 @@ pub const UI_PREFIXES: &[&str] = &[
     "defect-panel-",
     "defect-photo-",
     "defect-severity-",
+    // Visite guidée (S25.6).
+    "tour-",
+    // Barre du bas du téléphone (S14.18).
+    "nav-",
+    // Panneau Remarques (S14.17).
+    "issue-panel-",
     // Panneau Tableau (S24.8) : types d'appareils, usages des circuits.
     "elec-kind-",
     "elec-circuit-usage-",
@@ -232,6 +247,8 @@ pub enum Tool {
     Gesture(Box<gesture::GestureTool>),
     /// Outil Liaison (S24.8/REQ-05) : une commande puis les points qu'elle pilote, Entrée.
     Link(elec_ui::LinkTool),
+    /// Croquis (S14.16) : un trait à main levée, puis le mur ou la cloison proposé.
+    Sketch(Box<sketch_ui::SketchTool>),
     /// Cote ou annotation posée à la souris (S24.10) : accroches visées, texte en place.
     Annotate(Box<annotate::AnnotateTool>),
 }
@@ -258,6 +275,7 @@ impl Tool {
             Tool::Apply(t) => t.id,
             Tool::Gesture(t) => t.id,
             Tool::Link(_) => elec_ui::LINK_TOOL,
+            Tool::Sketch(_) => sketch_ui::SKETCH_TOOL,
             Tool::Annotate(t) => t.id,
         }
     }
@@ -417,6 +435,8 @@ pub struct Desktop {
     drag: Option<handles::Drag>,
     /// Bouton gauche enfoncé (S24.17).
     press: Option<selection::Press>,
+    /// Stylet, doigts et éventail d'outils (S14.15).
+    touch: touch::Touch,
     /// Repère déplacé aux flèches, en mm (S14.14) ; absent quand la souris a la main.
     keyboard_cursor: Option<[f64; 2]>,
     /// Raccourcis en vigueur (S25.3), relus après chaque changement des préférences.
@@ -427,6 +447,8 @@ pub struct Desktop {
     ghost: Strokes,
     /// Élément visé par l'outil Démolir (S24.19).
     demolition: Option<selection::Overlaid>,
+    /// Endroit de la remarque ouverte (S14.17/REQ-06), sur son niveau.
+    issue_mark: Option<IssueMark>,
     /// Alt maintenu : accrochages suspendus (S24.18/REQ-07).
     snap_suspended: bool,
     /// Vue où se posent cotes et annotations (S24.10/REQ-13).
@@ -512,6 +534,8 @@ pub struct Overlay {
     /// Sélection en cours (S24.17) : aperçu d'un glissement, rectangle, poignées ;
     /// marque de l'accroche visée par un outil de cote (S24.10/REQ-02).
     pub marks: Vec<Mark>,
+    /// Éventail d'outils de la tablette (S14.15), dans l'ordre du dessin.
+    pub fan: Vec<touch::FanItem>,
 }
 
 /// Aperçu d'une proposition tracé par la page, en pixels du canevas.
@@ -526,6 +550,13 @@ pub struct ProposalOverlay {
     pub dash: [f64; 2],
     pub rgba: [u8; 4],
     pub conflict_rgba: [u8; 4],
+}
+
+/// Endroit d'une remarque ouverte, en mm sur le plan de son niveau.
+struct IssueMark {
+    doc: String,
+    level: ProjectId,
+    point: [f64; 2],
 }
 
 /// Ligne brisée tracée par-dessus la vue du navigateur, en pixels du canevas.
@@ -644,11 +675,13 @@ impl Desktop {
             last_material: None,
             drag: None,
             press: None,
+            touch: Default::default(),
             marquee: None,
             keyboard_cursor: None,
             keymap,
             ghost: Vec::new(),
             demolition: None,
+            issue_mark: None,
             snap_suspended: false,
             ask: Arc::default(),
             models: Default::default(),
@@ -758,6 +791,7 @@ impl Desktop {
             let _ = self.settle_sun();
         }
         let walk = input["mode"] == "walk";
+        let asked = input["issue_id"].clone();
         let result = {
             let mut ws = self.ws();
             self.registry
@@ -779,6 +813,15 @@ impl Desktop {
             // Onglets ouverts, fermés ou vues supprimées : la zone de dessin se redécoupe.
             self.relayout();
         }
+        // Remarque ouverte : son point reste marqué jusqu'au geste suivant.
+        if name == "issue.open" && result.is_ok() {
+            self.issue_mark = self.issue_mark(&asked);
+        } else if !read && !name.starts_with("view.") && !name.starts_with("ui.") {
+            self.issue_mark = None;
+        }
+        if !read && result.is_ok() {
+            self.sketch_sync();
+        }
         // Outil déjà en main : ses accroches suivent ce qui est montré (S24.21/REQ-05).
         if name == "view.visibility.set" && result.is_ok() {
             self.retarget();
@@ -796,6 +839,23 @@ impl Desktop {
             self.sync_keymap();
         }
         result.map_err(|e| self.error(&e))
+    }
+
+    /// Point et niveau de la remarque `id` du document actif.
+    fn issue_mark(&self, id: &Value) -> Option<IssueMark> {
+        let doc = self.doc.clone()?;
+        let mut ws = self.ws();
+        let listed = self
+            .registry
+            .execute_from("issue.list", json!({ "doc": doc }), &mut ws, Origin::Ui)
+            .ok()?;
+        let issues = listed.output["issues"].as_array()?;
+        let i = issues.iter().find(|i| i["issue_id"] == *id)?;
+        Some(IssueMark {
+            level: serde_json::from_value(i["level_id"].clone()).ok()?,
+            point: serde_json::from_value(i["point"].clone()).ok()?,
+            doc,
+        })
     }
 
     fn sync_keymap(&mut self) {
@@ -1001,8 +1061,9 @@ impl Desktop {
     }
 
     /// Ce que contient le fichier `path`, sans l'ouvrir ni quitter le projet affiché : format, et
-    /// s'il contient un projet lisible, son identifiant et sa date d'enregistrement. La page s'en sert pour demander avant
-    /// de remplacer le projet et pour reconnaître la copie d'un autre projet de même nom.
+    /// s'il contient un projet lisible, son identifiant, sa date d'enregistrement et si un relevé y
+    /// est en cours. La page s'en sert pour demander avant de remplacer le projet, pour reconnaître
+    /// la copie d'un autre projet de même nom et pour nommer une copie de secours (S14.19).
     pub fn probe(&self, path: &str) -> Result<Value, UiError> {
         let ws = self.ws();
         let format =
@@ -1011,9 +1072,14 @@ impl Desktop {
             .then(|| ws.env().read_file(path).ok())
             .flatten()
             .and_then(|b| plancraft_model::read_archive(&b).ok())
-            .map(|a| (a.project.id.to_string(), a.manifest.saved_at.0));
-        let (project, saved_at) = project.unzip();
-        Ok(json!({ "format": format, "project": project, "saved_at": saved_at }))
+            .map(|a| {
+                let survey = !a.project.surveys.is_empty();
+                json!({ "project": a.project.id, "saved_at": a.manifest.saved_at.0, "survey": survey })
+            });
+        let mut found = project
+            .unwrap_or_else(|| json!({ "project": null, "saved_at": null, "survey": false }));
+        found["format"] = json!(format);
+        Ok(found)
     }
 
     /// `file.open_any` avec l'entrée `input`, dans le projet affiché.
@@ -1031,6 +1097,10 @@ impl Desktop {
         if out["command"] == "underlay.import" {
             self.fit_plan();
             let _ = self.set_tool("underlay-scale");
+        }
+        // Remarques reçues (S14.17/REQ-06) : montrées tout de suite.
+        if out["command"] == "bcf.import" {
+            let _ = self.show_panel(ISSUES_PANEL);
         }
         Ok(out)
     }
@@ -1062,6 +1132,14 @@ impl Desktop {
             input["path"] = p.into();
         }
         self.execute("project.save", input)
+    }
+
+    /// Octets du projet affiché, sans le compter comme enregistré (copie gardée par le navigateur
+    /// pendant un relevé, S14.19).
+    pub fn backup_copy(&self) -> Result<Vec<u8>, UiError> {
+        let doc = self.doc_or_err()?;
+        let copy = plancraft_commands::file::backup_copy(&self.ws(), &doc);
+        copy.map_err(|e| self.error(&e))
     }
 
     /// Projet modifié depuis le dernier enregistrement (REQ-12).
@@ -1528,6 +1606,7 @@ impl Desktop {
                 self.tune(&mut t);
                 Tool::Wall(Box::new(t))
             }
+            sketch_ui::SKETCH_TOOL => self.sketch_tool(self.shared_params(name))?,
             elec_ui::LINK_TOOL => {
                 self.doc_or_err()?;
                 Tool::Link(elec_ui::LinkTool::default())
@@ -2669,6 +2748,7 @@ impl Desktop {
     /// ligne de commande (S14.10/REQ-07). Un outil que l'application ne conduit pas encore à la
     /// souris est montré par la barre de commande, la vue reste en sélection.
     pub fn sync_tool(&mut self) {
+        self.sketch_sync();
         let shared = self.ws().active_tool.clone();
         if shared == self.shared_seen {
             // Outil déjà en main quand le plan de toiture s'affiche : lâché (S24.23/REQ-06).
@@ -2698,6 +2778,7 @@ impl Desktop {
             Tool::Apply(t) => t.params = at.params.clone(),
             Tool::Gesture(t) => t.params = at.params.clone(),
             Tool::Annotate(t) => t.set_params(at.params.clone()),
+            Tool::Sketch(t) => t.params = at.params.clone(),
             Tool::Select | Tool::Place(_) | Tool::Link(_) => {}
         }
         // `set_tool` a pu retenir l'outil sans ses paramètres : l'état reçu fait foi.
@@ -2774,12 +2855,14 @@ impl Desktop {
         let apply = match &self.tool {
             Tool::Apply(t) => Some(!self.needs_point(t.command)),
             Tool::Gesture(_) if by_selection => Some(true),
+            Tool::Sketch(t) if t.proposed() => Some(true),
             _ => None,
         };
         let (drawing, typed) = match &self.tool {
             Tool::Wall(t) => (!t.points().is_empty(), t.typed().to_owned()),
             Tool::Gesture(t) => (!t.points().is_empty(), t.typed().to_owned()),
             Tool::Link(t) => (!t.is_empty(), String::new()),
+            Tool::Sketch(t) => (t.proposed(), String::new()),
             // Pas de longueur à taper pendant la pose d'une cote ou d'un texte.
             Tool::Annotate(_) => (false, String::new()),
             Tool::Select | Tool::Place(_) | Tool::Apply(_) => (false, String::new()),
@@ -2811,6 +2894,7 @@ impl Desktop {
             Tool::Gesture(t) => Some(t.hint().to_owned()),
             Tool::Link(_) => Some("gesture-hint-elec-link".to_owned()),
             Tool::Annotate(t) => Some(t.hint().to_owned()),
+            Tool::Sketch(_) => self.sketch_hint().map(str::to_owned),
             Tool::Apply(t) => self.apply_hint(t.command).map(str::to_owned),
             _ => None,
         };
@@ -2833,8 +2917,11 @@ impl Desktop {
             })
             .collect();
         let posed = self.pose_note.as_ref().filter(|(tool, _)| *tool == at.tool);
+        let doubled = self.sketch_note();
+        let warned = posed.is_some() || doubled.is_some();
         let note = self.stair_summary().or(posed.map(|(_, text)| text.clone()));
-        let warning = posed.is_some() || self.stair_check.as_ref().is_some_and(structure::warns);
+        let note = note.or(doubled);
+        let warning = warned || self.stair_check.as_ref().is_some_and(structure::warns);
         Some(commandbar::CommandBar {
             icon: declared.map(|(_, t)| t.icon.clone()),
             trade: declared.map(|(_, t)| t.trade.clone()),
@@ -2848,6 +2935,9 @@ impl Desktop {
             hidden,
             drawing,
             typed,
+            finish: self.tool_finishes(),
+            length: self.sketch_drawing().map(|(_, text)| text),
+            angles: self.sketch_angles(),
             apply,
             hint,
             note,
@@ -2937,12 +3027,16 @@ impl Desktop {
             Tool::Apply(t) => t.params = params,
             Tool::Gesture(t) => t.params = params,
             Tool::Annotate(t) => t.set_params(params),
+            Tool::Sketch(t) => t.params = params,
             Tool::Select | Tool::Place(_) | Tool::Link(_) => {}
         }
         let seen = self.ws().active_tool.clone();
         self.shared_seen = seen;
         self.keep_material();
         self.refresh_roof_preview();
+        if matches!(&self.tool, Tool::Sketch(t) if t.proposed()) {
+            self.sketch_recognize()?;
+        }
         Ok(())
     }
 
@@ -2999,9 +3093,16 @@ impl Desktop {
         })
     }
 
-    /// Exécute l'outil actif sans point (touche Entrée ou bouton Appliquer de la barre).
+    /// Exécute l'outil actif sans point (touche Entrée ou bouton Appliquer de la barre), ou finit
+    /// le tracé commencé (bouton Terminer).
     pub fn apply_tool(&mut self) -> Result<(), UiError> {
         self.sync_tool();
+        if self.tool_finishes() {
+            return self.finish_tool();
+        }
+        if matches!(self.tool, Tool::Sketch(_)) {
+            return self.sketch_accept();
+        }
         if let (Tool::Gesture(t), Some(wall)) = (&self.tool, self.selected_wall()) {
             let (id, command, mut params) = (t.id, t.command, t.params.clone());
             params.insert("wall_id".into(), json!(wall));
@@ -3274,6 +3375,9 @@ impl Desktop {
     /// Longueur tapée dans la barre pendant un tracé (S14.10/REQ-05) : lue dans l'unité du
     /// projet, appliquée au segment en cours dans la direction du curseur.
     pub fn type_length(&mut self, text: &str) -> Result<(), UiError> {
+        if matches!(self.tool, Tool::Sketch(_)) {
+            return self.sketch_length(text);
+        }
         if let Tool::Gesture(t) = &self.tool {
             if t.points().is_empty() && t.takes_value() {
                 // S24.8/REQ-04 : valeur retenue pour le prochain clic, sans le provoquer.
@@ -3349,7 +3453,7 @@ impl Desktop {
     }
 
     fn restart_tool(&mut self) {
-        if matches!(self.tool, Tool::Wall(_)) {
+        if matches!(self.tool, Tool::Wall(_) | Tool::Sketch(_)) {
             let _ = self.set_tool(self.tool.name());
         }
     }
@@ -3628,6 +3732,9 @@ impl Desktop {
                 self.gesture_input(gesture::Input::Click(world, host_hit), hit)?;
             }
             (Tool::Link(_), Pointer::Move(_)) => {}
+            (Tool::Sketch(_), Pointer::Move(_)) => self.sketch_move(world),
+            // Un trait se tire : un clic sans geste (repère clavier) ne trace rien.
+            (Tool::Sketch(_), Pointer::Click(_)) => {}
             (Tool::Link(_), Pointer::Click(_)) => {
                 if let Some(id) = self.pick(px) {
                     let doc = self.doc_or_err()?;
@@ -3913,6 +4020,9 @@ impl Desktop {
                 return Ok(());
             }
         }
+        if matches!(self.tool, Tool::Sketch(_)) {
+            return self.sketch_key(key);
+        }
         if let Tool::Annotate(t) = &self.tool {
             if key == "Escape" && t.points().is_empty() && t.asking().is_none() {
                 self.select_tool();
@@ -3972,6 +4082,7 @@ impl Desktop {
             | Tool::Apply(_)
             | Tool::Gesture(_)
             | Tool::Annotate(_)
+            | Tool::Sketch(_)
             | Tool::Link(_) => Ok(()),
             Tool::Wall(_) => self.tool_event(ev),
         }
@@ -4062,10 +4173,8 @@ impl Desktop {
         let frame = self.frame.take()?;
         // Pixel de la zone de dessin → pixel de la vue plan (S24.3).
         let px = [px[0] - self.plan_offset[0], px[1] - self.plan_offset[1]];
-        let hit = match self.renderer() {
-            Ok(r) => interactive::pick(r, &frame, px),
-            Err(_) => interactive::pick_scene(&frame, px),
-        };
+        let reach = self.touch.reach();
+        let hit = interactive::pick_near(self.renderer().ok(), &frame, px, reach);
         self.frame = Some(frame);
         hit
     }
@@ -4081,7 +4190,13 @@ impl Desktop {
                 .is_none_or(|p| p.tab.kind == plancraft_commands::ui_views::ViewKind::Plan)
         {
             self.composed = None;
-            return self.plan_image();
+            self.plan_image()?;
+            let (fan, scale) = (self.fan(), self.touch.scale());
+            if let Some(f) = self.frame.as_mut().filter(|_| self.doc.is_some()) {
+                touch::draw_fan(&mut f.image, &fan, scale);
+                return Ok(Some(&f.image));
+            }
+            return Ok(None);
         }
         // Onglets (S24.3) : chaque moitié rendue à sa taille, réunies dans une image.
         let [w, h] = self.area;
@@ -4112,6 +4227,7 @@ impl Desktop {
                 }
             }
         }
+        touch::draw_fan(&mut out, &self.fan(), self.touch.scale());
         self.composed = Some(out);
         Ok(self.composed.as_ref())
     }
@@ -4134,6 +4250,7 @@ impl Desktop {
             Tool::Place(t) => t.preview(),
             Tool::Gesture(t) => t.preview(),
             Tool::Annotate(t) => t.preview(),
+            Tool::Sketch(t) => t.stroke().to_vec(),
             Tool::Select | Tool::Apply(_) | Tool::Link(_) => Vec::new(),
         };
         let links = self.link_arcs();
@@ -4273,6 +4390,7 @@ impl Desktop {
             Tool::Place(t) => t.preview(),
             Tool::Gesture(t) => t.preview(),
             Tool::Annotate(t) => t.preview(),
+            Tool::Sketch(t) => t.stroke().to_vec(),
             Tool::Select | Tool::Apply(_) | Tool::Link(_) => Vec::new(),
         };
         let links = self.link_arcs();
@@ -4372,6 +4490,7 @@ impl Desktop {
             suggestion: suggestion.map(|s| screen(&s)).unwrap_or_default(),
             opening: opening.0.iter().map(|l| screen(l)).collect(),
             opening_rgba: opening.1,
+            fan: self.fan(),
             marks: marks
                 .iter()
                 .flat_map(|o| {
@@ -4793,6 +4912,7 @@ impl Desktop {
             | Tool::Apply(_)
             | Tool::Gesture(_)
             | Tool::Link(_)
+            | Tool::Sketch(_)
             | Tool::Annotate(_) => self.created_state(),
         };
         let v = self.view();
@@ -4820,6 +4940,7 @@ impl Desktop {
             drawing_length: match &self.tool {
                 Tool::Wall(t) => t.current_length(),
                 Tool::Gesture(t) => t.current_length(),
+                Tool::Sketch(t) => t.length(),
                 Tool::Select
                 | Tool::Place(_)
                 | Tool::Apply(_)

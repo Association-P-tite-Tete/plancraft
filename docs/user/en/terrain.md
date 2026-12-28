@@ -1,7 +1,7 @@
 ---
 title: Site and sun
 help_id: guide.site
-order: 24
+order: 25
 ---
 
 ## Finding the parcel

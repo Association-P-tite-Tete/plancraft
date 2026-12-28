@@ -38,10 +38,11 @@ export function buildRequest(format, values, checked) {
 }
 
 /** Format du dialogue ou document d'un panneau (rapport de visite, S24.19) et nom de fichier sans
- *  extension : celui du projet, suivi du nom du document pour ne pas écraser le dossier de plans. */
+ *  extension : celui du projet, suivi du nom du document pour ne pas écraser le dossier de plans, ou
+ *  de celui du dossier que le format écrit (S14.17). */
 export function exportTarget(dialog, id) {
   const format = dialog.formats.find((f) => f.id === id);
-  if (format) return { format, stem: dialog.file_stem };
+  if (format) return { format, stem: format.folder ? `${dialog.file_stem} - ${format.folder.suffix}` : dialog.file_stem };
   const document = dialog.documents?.find((f) => f.id === id);
   return { format: document, stem: document ? `${dialog.file_stem} - ${document.name}` : dialog.file_stem };
 }
@@ -56,11 +57,11 @@ export function fileName(stem, format, options = {}) {
 }
 
 /** L'export peut partir : un format, ses options obligatoires remplies, et au moins une feuille
- *  s'il en demande. */
+ *  s'il n'écrit qu'elles (la page à partager a déjà ses plans). */
 export function ready(format, checked, sheets, values = {}) {
   if (!format) return false;
   const empty = (o) => values[o.name] === null || values[o.name] === undefined || values[o.name] === "";
   if (format.options?.some((o) => o.required && empty(o))) return false;
-  if (format.sheets && sheets.length > 0) return checked.length > 0;
+  if (format.sheets && !format.folder && sheets.length > 0) return checked.length > 0;
   return true;
 }

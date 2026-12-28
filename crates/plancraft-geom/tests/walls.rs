@@ -19,6 +19,7 @@ fn wall(n: u128, a: Point, b: Point, t: f64) -> Wall {
         shape: None,
         niches: Vec::new(),
         contact: Default::default(),
+        photos: Vec::new(),
     }
 }
 
