@@ -4928,7 +4928,10 @@ impl Desktop {
     /// Résumé traduit d'une action faite, pour le journal : « Mur créé » (S24.25/REQ-08), à
     /// défaut le début du résumé de sa commande.
     fn command_summary(&self, command: &str) -> String {
-        let done = journal::done_key(command);
+        let done = match command {
+            home::CREATE_GROUP => "journal-created".to_owned(),
+            _ => journal::done_key(command),
+        };
         if i18n::has_key(&self.lang, &done) {
             return i18n::translate(&self.lang, &done, &Default::default());
         }

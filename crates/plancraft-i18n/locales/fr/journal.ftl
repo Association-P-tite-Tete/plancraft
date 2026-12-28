@@ -9,6 +9,7 @@ journal-origin-agent = assistant
 journal-back-here = Revenir ici
 journal-back-here-hint = Annule toutes les opérations plus récentes que celle-ci.
 journal-undone = annulée
+journal-created = Projet créé
 journal-empty = Aucune opération pour l'instant.
 
 # Résumé d'une action faite, clé : nom de la commande, « . » et « _ » en « - » (S24.25/REQ-08)

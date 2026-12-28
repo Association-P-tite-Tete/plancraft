@@ -244,6 +244,7 @@ impl Shell {
                 let scenario = std::env::var_os("PLANCRAFT_SMOKE_SCENARIO").is_some();
                 let doc = d.status().doc;
                 let view3d = d.execute("view.3d.get", json!({ "doc": doc })).ok();
+                let openings = d.execute("opening.list", json!({ "doc": doc })).ok();
                 json!({
                     "scenario": scenario,
                     "inspector": d.inspector().ok().flatten(),
@@ -252,6 +253,7 @@ impl Shell {
                     "status": d.status(),
                     "levels": d.levels().ok(),
                     "view3d": view3d,
+                    "openings": openings,
                     "log": log,
                     "lang": d.lang(),
                     "panels": PANELS,
@@ -521,9 +523,19 @@ fn ui_compare_variants(
         .map_err(err)
 }
 
+/// Outil pris dans un panneau ; le clavier passe à la vue, où l'outil lit ses touches (F et G
+/// d'une porte, distance tapée, Échap) sans clic préalable.
 #[tauri::command]
-fn ui_set_tool(shell: tauri::State<'_, Arc<Shell>>, name: String) -> Result<(), String> {
+fn ui_set_tool(
+    app: tauri::AppHandle,
+    shell: tauri::State<'_, Arc<Shell>>,
+    name: String,
+    by_keyboard: Option<bool>,
+) -> Result<(), String> {
     shell.desktop().set_tool(&name).map_err(err)?;
+    // Par le relais clavier de la vue : sous Windows et macOS, la fenêtre ne reprend pas les touches
+    // au panneau cliqué.
+    give_focus(&app, "views", !by_keyboard.unwrap_or_default());
     shell.refresh();
     Ok(())
 }
@@ -876,6 +888,11 @@ pub fn focus_region(app: &tauri::AppHandle, from: &str, back: bool) {
 
 /// Donne le focus du clavier à la zone `to` ; pour `views`, à la vue de dessin par son relais.
 pub fn focus_on(app: &tauri::AppHandle, to: &str) {
+    give_focus(app, to, false);
+}
+
+/// `quiet` : focus venu d'un clic de souris, que la zone ne signale pas.
+fn give_focus(app: &tauri::AppHandle, to: &str, quiet: bool) {
     let Some(w) = app
         .get_window(MAIN)
         .and_then(|window| window.get_webview(to))
@@ -885,7 +902,7 @@ pub fn focus_on(app: &tauri::AppHandle, to: &str) {
     if let Err(e) = w.set_focus() {
         eprintln!("plancraft : focus de la zone {to} : {e}");
     }
-    let _ = app.emit(FOCUS_REGION, to);
+    let _ = app.emit(FOCUS_REGION, json!({ "to": to, "quiet": quiet }));
 }
 
 #[tauri::command]

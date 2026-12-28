@@ -152,6 +152,7 @@
           {t}
           onkey={(key) => run(api.key(key))}
           hint={view3d?.mode === "walk" ? t("views-3d-walk-hint") : null}
+          tab={state.status.command_bar?.hint === "dimension-hint-tab"}
         />
       {/if}
     {:else if panel === "rail"}
