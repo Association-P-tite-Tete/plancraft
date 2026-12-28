@@ -1,10 +1,13 @@
 // S14.25 : panneau Assistant, piloté avec un moteur factice qui répond aux commandes.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, waitFor } from "@testing-library/svelte";
 import AssistantPanel from "../../../shared/ui/panels/assistant/AssistantPanel.svelte";
 import catalogue from "../../../../data/assistant/providers.json";
+import panelData from "../../../../data/ui/panels.json";
 import { setBackend } from "./lib/api.js";
 
+const panels = panelData.panels;
 const t = (key, params = {}) => [key, ...Object.values(params)].join(" ");
 
 const PROVIDERS = catalogue.providers.map(({ id, name, kind, cost_cents, key_url, pricing_url, billing_url, download_url }) => ({
@@ -52,6 +55,14 @@ async function keyStep(options) {
   await seen(v.q, "[data-provider]");
   return v;
 }
+
+// `.body` d'un panneau porte aussi son identifiant : une règle générale du même nom le teinterait.
+it("aucune règle générale ne porte le nom d'un panneau", () => {
+  const css = readFileSync("src/app.css", "utf8");
+  const names = [...css.matchAll(/(?:^|[,}])\s*\.([\w-]+)\s*(?=[,{])/gm)].map((m) => m[1]);
+  expect(names).toContain("error");
+  expect(panels.map((p) => p.id).filter((id) => names.includes(id))).toEqual([]);
+});
 
 describe("panneau Assistant (S14.25)", () => {
   it("propose une clé ou l'ordinateur, sans interroger personne avant un choix", async () => {

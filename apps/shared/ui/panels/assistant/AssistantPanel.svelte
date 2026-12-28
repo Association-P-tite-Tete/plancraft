@@ -284,7 +284,7 @@
   header button { min-width: 28px; justify-content: center; }
   .note, .price { color: var(--muted); font-size: 0.923rem; }
   .split { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  .way { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 12px; text-align: left; border-color: var(--line); border-radius: var(--radius-medium); }
+  .way { font-weight: 400; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 12px; text-align: left; border-color: var(--line); border-radius: var(--radius-medium); }
   .tag { font-size: 0.923rem; font-weight: 600; white-space: nowrap; }
   fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
   legend { padding: 0 0 4px; font-weight: 600; }
@@ -294,6 +294,7 @@
   .choice.on { background: var(--surface-pressed); }
   /* Sur le fond de la ligne choisie, le gris n'aurait plus assez de contraste. */
   .choice.on .note, .choice.on .price { color: var(--ink); }
+  .choice input { flex: none; }
   .grow { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
   .price { white-space: nowrap; }
   .field { display: flex; flex-direction: column; gap: 4px; }
