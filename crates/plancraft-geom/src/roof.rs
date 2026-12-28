@@ -2245,6 +2245,12 @@ fn neighbours(p: &Project, level: &Level, roof: &Roof, outline: &[OutlineEdge]) 
 
 /// Altitude du dessus au point `q`, ou à moins de 5 mm du bord.
 fn top_near(surface: &[RoofFacet], q: Point) -> Option<f64> {
+    top_beside(surface, q, q)
+}
+
+/// Altitude en `at` du pan qui passe au point `q`, ou à moins de 5 mm : prolongé jusqu'au bord commun,
+/// il se compare au toit d'en face au même point.
+fn top_beside(surface: &[RoofFacet], q: Point, at: Point) -> Option<f64> {
     let inside = |f: &RoofFacet| {
         let plan = f.plan();
         let n = plan.len();
@@ -2260,7 +2266,7 @@ fn top_near(surface: &[RoofFacet], q: Point) -> Option<f64> {
     let best = surface.iter().map(|f| (inside(f), f));
     let (depth, f) = best.max_by(|a, b| a.0.total_cmp(&b.0))?;
     let pl = sk::plane_of(&f.pts);
-    (depth > -5.0).then(|| pl[0] * q[0] + pl[1] * q[1] + pl[2])
+    (depth > -5.0).then(|| pl[0] * at[0] + pl[1] * at[1] + pl[2])
 }
 
 /// Écart, en mm, sous lequel deux toits voisins sont à la même hauteur.
@@ -2282,6 +2288,7 @@ enum Beside {
 /// d'autre.
 fn join_annexes(lines: &mut Vec<sk::Arc>, outline: &[OutlineEdge], near: &[Neighbour]) {
     const PARTS: usize = 64;
+    const SLIVER: f64 = 10.0;
     if near.is_empty() {
         return;
     }
@@ -2306,7 +2313,7 @@ fn join_annexes(lines: &mut Vec<sk::Arc>, outline: &[OutlineEdge], near: &[Neigh
             let beyond = [q[0] - 2.0 * n[0], q[1] - 2.0 * n[1]];
             let tops = near
                 .iter()
-                .filter_map(|x| Some((top_near(&x.surface, beyond)?, x)));
+                .filter_map(|x| Some((top_beside(&x.surface, beyond, [q[0], q[1]])?, x)));
             let Some((z, x)) = tops.max_by(|x, y| x.0.total_cmp(&y.0)) else {
                 return Beside::Above;
             };
@@ -2343,6 +2350,19 @@ fn join_annexes(lines: &mut Vec<sk::Arc>, outline: &[OutlineEdge], near: &[Neigh
                 cuts.push((hi, new));
             }
             from = to;
+        }
+        // Un bout de moins d'un centimètre vient des arrondis d'une maison tournée : il suit son voisin.
+        let mut k = 0;
+        while cuts.len() > 1 && k < cuts.len() {
+            let end = cuts.get(k + 1).map_or(1.0, |c| c.0);
+            if (end - cuts[k].0) * length >= SLIVER {
+                k += 1;
+                continue;
+            }
+            cuts.remove(k);
+            if k == 0 {
+                cuts[0].0 = 0.0;
+            }
         }
         for k in 0..cuts.len() {
             let end = cuts.get(k + 1).map_or(1.0, |c| c.0);
@@ -2822,6 +2842,15 @@ fn gable_wall(w: &Wall, e: &OutlineEdge) -> bool {
     s0.max(s1).min(el) - s0.min(s1).max(0.0) > 1.0
 }
 
+/// Partie du mur `w` que longent les côtés `edges`, en distances depuis son début.
+fn along_wall<'a>(w: &Wall, edges: impl Iterator<Item = &'a OutlineEdge>) -> Option<[f64; 2]> {
+    let d = crate::wall_edit::direction(w.start, w.end);
+    let at = |q: Point| crate::dot(crate::sub(q, w.start), d).clamp(0.0, w.length());
+    edges
+        .map(|e| [at(e.a).min(at(e.b)), at(e.a).max(at(e.b))])
+        .reduce(|x, y| [x[0].min(y[0]), x[1].max(y[1])])
+}
+
 /// Murs pignons prolongés (S15.4/REQ-07) : murs extérieurs le long d'un côté en pignon,
 /// prolongés jusqu'à la sous-face de la toiture.
 fn gables(
@@ -2853,11 +2882,19 @@ fn gables(
         let wall_top = level.elevation + w0.height;
         // Sous-face le long du tracé : morceaux du dessus traversés.
         let frame = WallFrame::of(w0, &p.wall_types);
-        // Un mur commun à deux annexes porte leurs deux toits, chacun jusqu'à son axe.
-        let shared = near.iter().any(|x| {
-            let on = |e: &OutlineEdge| e.party && gable_wall(w0, e);
-            x.outline.iter().any(on) && outline.iter().any(on)
-        });
+        // Un mur commun à deux annexes porte leurs deux toits, chacun jusqu'à son axe. Un toit qui ne
+        // passe sur le mur que par son débord, ou par l'épaisseur d'un angle, ne le fait pas monter.
+        let run = |o: &[OutlineEdge], party: bool| {
+            let on = o
+                .iter()
+                .filter(|e| (e.party || !party) && gable_wall(w0, e));
+            along_wall(w0, on).filter(|r| r[1] - r[0] > w0.thickness + COLLINEAR)
+        };
+        if !near.is_empty() && run(outline, false).is_none() {
+            continue;
+        }
+        let shared =
+            run(outline, true).is_some() && near.iter().any(|x| run(&x.outline, true).is_some());
         let axis = [0.0, len].map(|t| frame.at(t, (frame.lo + frame.hi) / 2.0));
         let [a, b] = if shared { axis } else { [w0.start, w0.end] };
         let (_, inner) = side.frame();
@@ -2884,7 +2921,11 @@ fn gables(
         prof.sort_by(|x, y| x[0].total_cmp(&y[0]).then(x[1].total_cmp(&y[1])));
         prof.dedup_by(|x, y| (x[0] - y[0]).abs() < 1e-6 && (x[1] - y[1]).abs() < 1e-6);
         if shared {
-            let its = |x: &Neighbour| underside_along(&x.surface, step(a, -nudge), step(b, -nudge));
+            let its = |x: &Neighbour| {
+                let y = underside_along(&x.surface, step(a, -nudge), step(b, -nudge));
+                run(&x.outline, false).map_or(Vec::new(), |r| within(&y, r))
+            };
+            prof = run(outline, false).map_or(Vec::new(), |r| within(&prof, r));
             let others = || {
                 near.iter()
                     .map(|x| (x, its(x)))
@@ -2975,39 +3016,64 @@ fn underside_along(surface: &[RoofFacet], a: Point, b: Point) -> Vec<Point> {
     out
 }
 
-/// Plus haut de deux profils rangés par abscisse ; là où un seul existe, c'est lui.
+/// Partie `[t0, t1]` d'un profil rangé par abscisse.
+fn within(r: &[Point], [t0, t1]: [f64; 2]) -> Vec<Point> {
+    let ends = [(t0, 1.0), (t1, -1.0)].map(|(t, side)| Some([t, beside(r, t, side)?]));
+    let kept = r.iter().filter(|q| t0 < q[0] && q[0] < t1).copied();
+    let [first, last] = ends;
+    first.into_iter().chain(kept).chain(last).collect()
+}
+
+/// Hauteur du profil `r` juste avant (`side` négatif) ou juste après l'abscisse `t`. Deux profils qui
+/// s'arrêtent au même endroit à un arrondi près vont jusqu'au même point.
+fn beside(r: &[Point], t: f64, side: f64) -> Option<f64> {
+    let (first, last) = (r.first()?[0], r.last()?[0]);
+    if t + side < first || t + side > last {
+        return None;
+    }
+    let t = t.clamp(first, last);
+    let mut runs = r.windows(2).filter(|w| w[0][0] <= t && t <= w[1][0]);
+    let k = if side < 0.0 {
+        runs.next()
+    } else {
+        runs.next_back()
+    }?;
+    let run = k[1][0] - k[0][0];
+    Some(match run > 1e-6 {
+        true => k[0][1] + (k[1][1] - k[0][1]) * (t - k[0][0]) / run,
+        false => k[0][1].max(k[1][1]),
+    })
+}
+
+/// Plus haut de deux profils rangés par abscisse ; là où un seul existe, c'est lui, et le mur a une
+/// marche là où l'autre s'arrête.
 fn highest_of(a: &[Point], b: &[Point]) -> Vec<Point> {
-    let at = |r: &[Point], t: f64| {
-        // Les deux toits s'arrêtent au même endroit à un arrondi près.
-        let (first, last) = (r.first()?[0], r.last()?[0]);
-        let t = match (first - 1.0..=last + 1.0).contains(&t) {
-            true => t.clamp(first, last),
-            false => return None,
-        };
-        let k = r.windows(2).find(|w| w[0][0] <= t && t <= w[1][0])?;
-        let run = k[1][0] - k[0][0];
-        Some(match run > 1e-6 {
-            true => k[0][1] + (k[1][1] - k[0][1]) * (t - k[0][0]) / run,
-            false => k[0][1].max(k[1][1]),
-        })
-    };
     let mut ts: Vec<f64> = a.iter().chain(b).map(|q| q[0]).collect();
     ts.sort_by(f64::total_cmp);
     ts.dedup_by(|x, y| (*x - *y).abs() < 1e-6);
-    let gap = |t: f64| Some(at(a, t)? - at(b, t)?);
+    let gap = |t: f64, side: f64| Some(beside(a, t, side)? - beside(b, t, side)?);
     let cross: Vec<f64> = (ts.windows(2))
         .filter_map(|w| {
-            let (x, y) = (gap(w[0])?, gap(w[1])?);
+            let (x, y) = (gap(w[0], 1.0)?, gap(w[1], -1.0)?);
             (x * y < 0.0).then(|| w[0] + (w[1] - w[0]) * x / (x - y))
         })
         .collect();
     ts.extend(cross);
     ts.sort_by(f64::total_cmp);
-    let top = |t: f64| match (at(a, t), at(b, t)) {
-        (Some(x), Some(y)) => Some(x.max(y)),
-        (x, y) => x.or(y),
-    };
-    ts.into_iter().filter_map(|t| Some([t, top(t)?])).collect()
+    let mut out: Vec<Point> = Vec::new();
+    for t in ts {
+        for side in [-1.0, 1.0] {
+            let tops = [beside(a, t, side), beside(b, t, side)];
+            let top = tops.into_iter().flatten().reduce(f64::max);
+            let same = |z: f64| {
+                (out.last()).is_some_and(|q| (q[0] - t).abs() < 1e-6 && (q[1] - z).abs() < 1e-6)
+            };
+            if let Some(z) = top.filter(|z| !same(*z)) {
+                out.push([t, z]);
+            }
+        }
+    }
+    out
 }
 
 /// Décalages, le long du mur prolongé `k`, de son bout `end` sur ses faces `lo` et `hi`, pour

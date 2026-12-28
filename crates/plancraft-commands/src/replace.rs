@@ -290,8 +290,13 @@ impl Mutation<Workspace> for ObjectReplaceAll {
                     }
                     let limit =
                         crate::wall_roof::height_over(level.elevation, wall, &rises, after.span());
-                    let hidden =
-                        crate::wall_roof::cut_by_cheek(&p.wall_types, &level.roofs, wall, &after);
+                    let hidden = crate::wall_roof::cut_by_cheek(
+                        &p.wall_types,
+                        &level.roofs,
+                        wall,
+                        &after,
+                        Some((&level.roofs, &before)),
+                    );
                     if hidden.is_some()
                         || crate::opening::check(Self::NAME, wall, &after, Some(k), limit).is_err()
                     {

@@ -724,3 +724,112 @@ fn deux_annexes_etroites() {
         assert!((gutter - 4200.0).abs() < 2.0, "{gutter}");
     }
 }
+
+/// Deux annexes côte à côte contre la maison : 5 puis 6 m de large, 3 puis 5,50 m de long.
+fn uneven(deg: f64, falls: [RoofFall; 2], pitch: [f64; 2], depth: [f64; 2]) -> [RoofGeometry; 2] {
+    let (x1, x2) = (9900.0 + depth[0], 9900.0 + depth[1]);
+    let mut lines = house(1000.0, 7000.0)[..4].to_vec();
+    lines[1].1[1] = 13_900.0;
+    lines[2] = ([9900.0, 13_900.0], [100.0, 13_900.0]);
+    lines[3].0[1] = 13_900.0;
+    lines.extend([
+        ([9900.0, 100.0], [x1, 100.0]),
+        ([x1, 100.0], [x1, 5100.0]),
+        ([x1, 5100.0], [9900.0, 5100.0]),
+        ([x1, 5100.0], [x2, 5100.0]),
+        ([x2, 5100.0], [x2, 11_100.0]),
+        ([x2, 11_100.0], [9900.0, 11_100.0]),
+    ]);
+    let mut p = project(&lines, deg);
+    let mut k = 0;
+    let roofs = [[11_000.0, 2000.0], [11_000.0, 8000.0]].map(|q| {
+        k += 1;
+        Roof {
+            id: id(90 + k as u128),
+            pitch_deg: pitch[k - 1],
+            ..covering(RoofShape::Shed, falls[k - 1], vec![room_at(&p, q, deg)])
+        }
+    });
+    p.levels[0].roofs = roofs.to_vec();
+    roofs.map(|r| of(&p, &r))
+}
+
+/// Une annexe courte qui penche vers la maison est haute devant, là où sa voisine plus longue continue :
+/// elle ne fait pas monter le mur de celle-ci, qu'elle ne couvre que de son débord.
+#[test]
+fn annexe_courte_et_haute() {
+    let (inward, outward) = (RoofFall::Inward, RoofFall::Outward);
+    for deg in [0.0, 17.0, 90.0] {
+        for pitch in [[5.0, 10.0], [20.0, 30.0], [40.0, 10.0]] {
+            for fall in [inward, outward] {
+                let g = uneven(deg, [inward, fall], pitch, [3000.0, 5500.0]);
+                // Le mur commun continue devant l'annexe courte, dans la direction de la maison.
+                let beyond = id(10 + 7);
+                let tops = |g: &RoofGeometry| {
+                    let own = g.gables.iter().filter(|x| x.wall_id == beyond);
+                    own.flat_map(|x| x.outline.clone()).collect::<Vec<_>>()
+                };
+                assert!(tops(&g[0]).is_empty(), "{deg}° {pitch:?}");
+                let run = pitch[1].to_radians().tan();
+                for [t, z] in tops(&g[1]) {
+                    let x = match fall {
+                        RoofFall::Inward => 3000.0 + t.min(2500.0),
+                        RoofFall::Outward => 2600.0 - t,
+                    };
+                    // Mur haut de 2,50 m, et au plus la pente de son toit.
+                    assert!(z < 2500.0 + x * run + 60.0, "{deg}° {pitch:?} : {t} {z}");
+                }
+            }
+        }
+    }
+}
+
+/// Deux toits à deux pans de même pente qui se rejoignent sur leur mur commun : un seul chéneau et aucun
+/// solin entre eux, quelle que soit la pente.
+#[test]
+fn cheneau_commun_une_fois() {
+    for deg in [0.0, 17.0] {
+        let mut lines = house(1000.0, 7000.0);
+        lines.push(([9900.0, 4000.0], [13_900.0, 4000.0]));
+        let mut p = project(&lines, deg);
+        let rooms = [[12_000.0, 2000.0], [12_000.0, 6000.0]].map(|q| room_at(&p, q, deg));
+        for pitch in [10.0, 26.0, 27.0, 35.0, 45.0, 60.0] {
+            let mut k = 90;
+            let roofs = rooms.map(|r| {
+                k += 1;
+                Roof {
+                    id: id(k),
+                    pitch_deg: pitch,
+                    ..covering(RoofShape::Gable, RoofFall::Outward, vec![r])
+                }
+            });
+            p.levels[0].roofs = roofs.to_vec();
+            let g = roofs.map(|r| of(&p, &r));
+            let [flashing, gutter, _] = joints(&g);
+            let house: f64 = (g.iter().flat_map(|g| g.outline.iter()))
+                .filter(|e| e.against)
+                .map(|e| (e.b[0] - e.a[0]).hypot(e.b[1] - e.a[1]))
+                .sum();
+            assert!((gutter - 4200.0).abs() < 3.0, "{deg}° {pitch}° : {gutter}");
+            assert!(
+                (flashing - house).abs() < 700.0,
+                "{deg}° {pitch}° : {flashing}"
+            );
+        }
+    }
+}
+
+/// Une maison tournée ne laisse pas de bout de chéneau d'un centimètre.
+#[test]
+fn pas_de_bout_de_cheneau() {
+    let fall = [RoofFall::Outward; 2];
+    for deg in [0.0, 17.0, 45.0, 90.0, 123.4] {
+        for g in uneven(deg, fall, [10.0; 2], [2500.0, 2000.0]) {
+            let kinds = [ArcKind::Eave, ArcKind::PartyEave];
+            for l in g.lines.iter().filter(|l| kinds.contains(&l.kind)) {
+                let run = (l.b[0] - l.a[0]).hypot(l.b[1] - l.a[1]);
+                assert!(!(0.5..10.0).contains(&run), "{deg}° : {:?} {run}", l.kind);
+            }
+        }
+    }
+}

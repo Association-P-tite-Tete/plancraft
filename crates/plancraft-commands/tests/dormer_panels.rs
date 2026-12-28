@@ -477,6 +477,43 @@ fn baie_elargie_entre_les_joues() {
     }
 }
 
+/// Une fenêtre déjà derrière une joue épaisse, dans un ancien projet, se modifie encore tant qu'elle ne
+/// passe pas plus loin derrière ; épaissir la joue devant une fenêtre dégagée est refusé.
+#[test]
+fn baie_deja_derriere_une_joue() {
+    let mut t = T::new();
+    let hung = json!({"placement": "hanging", "position": [5000, 300], "bay": null});
+    let d = t.create(hung).unwrap()["dormer_id"].clone();
+    let wall = t.level().walls[0].id;
+    let o = t.run("window.place", json!({"wall_id": wall, "kind": "single", "offset": 4350, "width": 1100, "height": 2400, "sill": 300}))["opening_id"].clone();
+    let before = t.level().clone();
+    let e = t
+        .update(&d, json!({"cheek_thickness_mm": 100}))
+        .unwrap_err();
+    assert_eq!(e.code, "bay_out_of_dormer");
+    assert_eq!(t.level(), &before);
+    // Comme l'enregistrait une version précédente.
+    let doc = t.ws.docs.get_mut(&t.doc).unwrap();
+    doc.project.levels[0].roofs[0].dormers[0].cheek_thickness = Some(100.0);
+    for (what, v) in [
+        ("type", json!({"kind": "double"})),
+        ("hauteur", json!({"height": 2300})),
+        ("place", json!({"offset": 4350})),
+        ("largeur", json!({"width": 1050, "offset": 4375})),
+    ] {
+        let mut v = v;
+        v["opening_id"] = o.clone();
+        let done = t.exec("opening.update", v);
+        assert!(done.is_ok(), "{what} : {done:?}");
+    }
+    let wider = json!({"opening_id": o, "width": 1100, "offset": 4350});
+    let e = t.exec("opening.update", wider).unwrap_err();
+    assert_eq!(e.code, "bay_out_of_dormer");
+    let moved = json!({"ids": [o], "vector": [40, 0]});
+    let e = t.exec("edit.move", moved).unwrap_err();
+    assert_eq!(e.code, "bay_out_of_dormer");
+}
+
 /// Chien-assis : son toit descend vers l'intérieur ; la fenêtre reste sous lui aussi au nu intérieur
 /// de la façade, que le petit toit soit épais ou non.
 #[test]

@@ -333,6 +333,7 @@ fn slide_openings(
         }
         let along = (v[0] * (w.end[0] - w.start[0]) + v[1] * (w.end[1] - w.start[1])) / len;
         let mut touched = false;
+        let before = w.openings.clone();
         let offsets = w
             .openings
             .iter_mut()
@@ -356,7 +357,7 @@ fn slide_openings(
             if alone.contains(&o.id) {
                 let height = crate::wall_roof::height_over(elevation, w, &rises, o.span());
                 crate::opening::check(cmd, w, o, Some(k), height).map_err(|e| e.at("/vector"))?;
-                crate::opening::between_cheeks(&types, &roofs, w, o)
+                crate::opening::between_cheeks(&types, &roofs, w, o, before.get(k))
                     .map_err(|e| e.at("/vector"))?;
             }
         }

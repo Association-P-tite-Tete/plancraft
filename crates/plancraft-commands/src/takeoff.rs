@@ -419,6 +419,9 @@ fn fmt_mm(v: f64) -> String {
 /// sa propre descente : il se raccorde au tronçon voisin.
 const MIN_DRAINED_RUN: f64 = 3000.0;
 
+/// Gouttière d'un toit d'annexe sous laquelle elle n'a pas de descente à elle, en mm.
+const MIN_ANNEX_RUN: f64 = 500.0;
+
 /// Longueurs de gouttière qui partagent leurs descentes, le long d'un même égout.
 fn drained_runs(runs: &[f64]) -> Vec<f64> {
     let mut out: Vec<f64> = Vec::new();
@@ -683,7 +686,11 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
             ));
         }
     }
-    let drained: Vec<f64> = eaves.into_iter().chain(valleys).collect();
+    let mut drained: Vec<f64> = eaves.into_iter().chain(valleys).collect();
+    // Toit d'annexe : un bout de gouttière à l'angle d'un mur commun s'écoule par la gouttière voisine.
+    if !r.rooms.is_empty() && drained.iter().any(|l| *l * 1000.0 >= MIN_ANNEX_RUN) {
+        drained.retain(|l| *l * 1000.0 >= MIN_ANNEX_RUN);
+    }
     if !drained.is_empty() {
         let every = c
             .rule("flashing")
@@ -1094,6 +1101,19 @@ fn prolonged_hash(w: &Wall, roofs: &[RoofGeometry], h: &mut DefaultHasher) {
     }
 }
 
+/// Empreinte d'un toit d'annexe calculé : ses bords changent avec les pièces, la maison et les toits
+/// d'à côté (#533).
+fn beside_hash(id: ProjectId, roofs: &[RoofGeometry], h: &mut DefaultHasher) {
+    for g in roofs.iter().filter(|g| g.roof_id == id) {
+        for l in &g.lines {
+            hash_of(&(l.a, l.b, l.kind as u8), h);
+        }
+        for pan in &g.pans {
+            hash_of(&(pan.edge, pan.plane, &pan.pieces), h);
+        }
+    }
+}
+
 /// Toutes les lignes du projet, par le cache.
 pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     let c = Ctx { p, rules };
@@ -1224,6 +1244,9 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
                 lvl(h);
                 hash_of(r, h);
                 hash_of(&level.walls, h);
+                if !r.rooms.is_empty() {
+                    beside_hash(r.id, roofs, h);
+                }
             });
             cached(r.id, k, &|| roof_lines(&c, level, r), &mut out);
         }

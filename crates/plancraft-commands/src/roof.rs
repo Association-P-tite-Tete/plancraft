@@ -2347,7 +2347,7 @@ fn with_dormer(
 ) -> Result<Level, CommandError> {
     let mut level = p.levels[li].clone();
     let r = &mut level.roofs[ri];
-    let id = d.id;
+    let (id, bay) = (d.id, d.opening_id);
     match r.dormers.iter().position(|x| x.id == id) {
         Some(k) => r.dormers[k] = d,
         None => r.dormers.push(d),
@@ -2361,6 +2361,19 @@ fn with_dormer(
         return Err(e.param("dormer_id", id.to_string()));
     }
     check_overlap(p, (li, ri), &g, id, strict)?;
+    // Les autres baies du mur ne passent pas derrière une joue ; la sienne est contrôlée à part.
+    let old = &p.levels[li].roofs;
+    for w in level.walls.iter().filter(|_| strict) {
+        for o in w.openings.iter().filter(|o| Some(o.id) != bay) {
+            let before = Some((&old[..], o));
+            if crate::wall_roof::cut_by_cheek(&p.wall_types, &level.roofs, w, o, before)
+                .is_some_and(|x| x == id)
+            {
+                let e = CommandError::new("bay_out_of_dormer");
+                return Err(e.param("dormer_id", id.to_string()));
+            }
+        }
+    }
     Ok(level)
 }
 

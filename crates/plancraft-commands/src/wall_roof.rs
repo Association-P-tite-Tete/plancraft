@@ -77,31 +77,46 @@ pub fn height_over(elevation: f64, w: &Wall, rises: &[WallRise], span: [f64; 2])
 }
 
 /// Lucarne pendante dont une joue épaisse (#761) passerait devant la baie `o` du mur `w`, qui monte
-/// au-dessus de lui ; `roofs` : toitures de son niveau.
-pub fn cut_by_cheek(
+/// au-dessus de lui, et largeur de baie qu'elle cache, en mm ; `roofs` : toitures de son niveau.
+fn cheek_over(
     types: &[WallType],
     roofs: &[Roof],
     w: &Wall,
     o: &Opening,
-) -> Option<ProjectId> {
+) -> Option<(ProjectId, f64)> {
     if o.top() <= w.height + 1e-6 {
         return None;
     }
     let f = plancraft_geom::WallFrame::of(w, types);
     let [a, b] = o.span();
     let mut dormers = roofs.iter().flat_map(|r| &r.dormers);
-    let found = dormers.find(|d| {
+    dormers.find_map(|d| {
         let (o, q) = (f.at(0.0, 0.0), d.position);
         let along = |v: [f64; 2]| (q[0] - o[0]) * v[0] + (q[1] - o[1]) * v[1];
         let (at, away) = (along(f.d), along(f.n));
         let clear = plancraft_geom::roof::clear_half(d);
-        d.placement == DormerPlacement::Hanging
+        let hidden = (at - clear - a).max(0.0) + (b - at - clear).max(0.0);
+        let over = d.placement == DormerPlacement::Hanging
             && plancraft_geom::roof::thicknesses(d)[2].is_some()
             && (f.lo - ON_WALL..=f.hi + ON_WALL).contains(&away)
             && ((a + b) / 2.0 - at).abs() <= d.width / 2.0
-            && (a < at - clear - 1e-6 || b > at + clear + 1e-6)
-    });
-    found.map(|d| d.id)
+            && hidden > 1e-6;
+        over.then_some((d.id, hidden))
+    })
+}
+
+/// Lucarne dont une joue cache la baie `o`, ou la cache plus que `before` : son état d'avant, avec
+/// les toitures d'avant. Une baie déjà un peu cachée se modifie donc encore.
+pub fn cut_by_cheek(
+    types: &[WallType],
+    roofs: &[Roof],
+    w: &Wall,
+    o: &Opening,
+    before: Option<(&[Roof], &Opening)>,
+) -> Option<ProjectId> {
+    let (id, hidden) = cheek_over(types, roofs, w, o)?;
+    let was = before.and_then(|(roofs, o)| cheek_over(types, roofs, w, o));
+    (hidden > was.map_or(0.0, |(_, h)| h) + 1e-6).then_some(id)
 }
 
 /// Écart, en mm, entre la façade d'une lucarne pendante et son mur.
