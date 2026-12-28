@@ -60,7 +60,15 @@
     "additionalProperties": false,
     "properties": {
       "add_photos": {
-        "description": "Photos à ajouter : fichiers de l'hôte.",
+        "description": "Photos à ajouter : fichiers de l'hôte ; nettoyées comme dans `defect.add`.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "add_photos_base64": {
+        "description": "Photos à ajouter, contenu en base64 ; après celles de `add_photos`.",
         "items": {
           "type": "string"
         },
@@ -68,7 +76,7 @@
         "x-plancraft-mode": "simple"
       },
       "asset_ids": {
-        "description": "Photos à ajouter, déjà dans le projet.",
+        "description": "Photos à ajouter, déjà dans le projet, comme dans `defect.add`.",
         "items": {
           "type": "string"
         },
@@ -99,6 +107,11 @@
       "doc": {
         "description": "Document visé.",
         "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "keep_gps": {
+        "description": "Garder dans le projet la position GPS des photos données par `add_photos` ou\n`add_photos_base64` ; retirée par défaut. Lue dans les JPEG seulement.",
+        "type": "boolean",
         "x-plancraft-mode": "simple"
       },
       "kind": {
@@ -184,6 +197,15 @@
           "type": "string"
         },
         "type": "array"
+      },
+      "photos_without_gps": {
+        "description": "Avec `keep_gps`, photos ajoutées dont le projet n'a pas la position : fichier sans position,\nou d'un autre type que JPEG.",
+        "format": "uint",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "wall_id": {
         "description": "Mur auquel le désordre est rattaché ; absent : désordre libre.",

@@ -1,6 +1,7 @@
 //! S12.11 : remarques et échanges BCF 3.0 (export, import d'un fichier d'un outil libre tiers,
 //! point de vue, objet absent, aller-retour, annulation, version 2.1 refusée).
 
+use plancraft_model::sha256_hex;
 use std::collections::HashMap;
 use std::io::{Cursor, Read, Write};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -374,7 +375,7 @@ fn archive(position: &str, fov: &str, selection: &str, extra: &[(&str, Vec<u8>)]
     let markup = format!(
         "<Markup><Topic Guid=\"{topic}\"><Title>Ici</Title>\
          <CreationDate>2026-12-27T10:00:00Z</CreationDate><CreationAuthor>Camille</CreationAuthor>\
-         <Viewpoints><ViewPoint Guid=\"{vp}\"><Viewpoint>v.bcfv</Viewpoint></ViewPoint></Viewpoints>\
+         <Viewpoints><ViewPoint Guid=\"{vp}\"><Viewpoint>v.bcfv</Viewpoint><Snapshot>s.png</Snapshot></ViewPoint></Viewpoints>\
          </Topic></Markup>"
     );
     let [x, y, z]: [&str; 3] = position.split(' ').collect::<Vec<_>>().try_into().unwrap();
@@ -479,6 +480,31 @@ fn archives_piegees_refusees() {
         .unwrap_err();
     assert_eq!(e.code, "bcf_too_large");
     assert!(t.ws.docs[&t.doc].project.issues.is_empty());
+}
+
+/// Capture reçue d'un tiers : sans ses métadonnées ; démesurée, elle est laissée de côté et la
+/// remarque reste.
+#[test]
+fn capture_nettoyee_ou_laissee() {
+    use plancraft_io::underlay::{encode_image, oversized, Kind, Raster};
+    let one = Raster {
+        width: 1,
+        height: 1,
+        rgba: vec![255; 4],
+    };
+    let mut dirty = encode_image(&one, Kind::Png);
+    let clean = sha256_hex(&dirty);
+    dirty.extend(b"12 rue des Lilas");
+    let name = "7b1c5a52-0000-4000-8000-000000000001/s.png";
+    for (bytes, kept) in [(dirty, Some(clean)), (oversized(Kind::Png), None)] {
+        let mut t = T::new();
+        t.import(archive("1 1 2", "60", "", &[(name, bytes)]))
+            .unwrap();
+        let p = &t.ws.docs[&t.doc].project;
+        let shot = &p.issues[0].viewpoints[0].snapshot_asset_id;
+        assert_eq!(*shot, kept);
+        assert_eq!(p.assets.keys().next().cloned(), kept);
+    }
 }
 
 /// S14.17 : un objet cité des milliers de fois n'est lié qu'une fois, sans figer la page.

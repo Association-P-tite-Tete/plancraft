@@ -263,6 +263,7 @@ error-dimension-empty = Nothing to measure in this direction: the dimension woul
 error-unsupported-view = View “{ $view }” cannot be exported as { $format }.
 
 # S25.10
+error-recovery-in-use = Project "{ $project_id }" is open in another program, which is using this recovery. Close it there, then try again.
 error-recovery-not-found = No recovery for project "{ $project_id }".
 error-recovery-unreadable = The project recovery cannot be read; it is kept in the folder "{ $folder }".
 

@@ -1,8 +1,8 @@
 //! Photos de visite (S21.3) : position GPS lue dans les métadonnées EXIF d'un JPEG (CIPA
 //! DC-008, Exif 2.3 : segment APP1 « Exif », structure TIFF, sous-répertoire GPS 0x8825).
 //!
-//! Les photos sont gardées telles quelles dans le paquet du projet ; les exports n'en reprennent
-//! que les pixels, la position n'y est écrite que sur demande.
+//! Une photo entre dans le projet sans sa position, sauf demande ; les exports n'en reprennent que
+//! les pixels.
 
 /// Position GPS `(latitude, longitude)` en degrés décimaux (sud et ouest négatifs) d'une photo
 /// JPEG ; aucune sans métadonnées GPS lisibles.
@@ -74,8 +74,10 @@ fn exif_tiff(bytes: &[u8]) -> Option<&[u8]> {
     }
     let mut i: usize = 2;
     while i.checked_add(4).is_some_and(|e| e <= bytes.len()) {
-        if bytes[i] != 0xFF {
-            return None;
+        // Octet parasite ou de remplissage entre deux segments.
+        if bytes[i] != 0xFF || matches!(bytes[i + 1], 0x00 | 0xFF) {
+            i += 1;
+            continue;
         }
         let marker = bytes[i + 1];
         // Début des données de l'image : plus de métadonnées après.
@@ -92,9 +94,24 @@ fn exif_tiff(bytes: &[u8]) -> Option<&[u8]> {
     None
 }
 
-/// Segment APP1 « Exif » minimal portant une position GPS, à insérer après le marqueur SOI d'un
-/// JPEG (tests et exemples).
+/// Segment APP1 « Exif » minimal portant une position GPS, au centième de seconde, à insérer après
+/// le marqueur SOI d'un JPEG.
 pub fn exif_gps_segment(lat: f64, lon: f64) -> Vec<u8> {
+    exif_segment(None, Some((lat, lon)))
+}
+
+/// Segment APP1 « Exif » ne portant que l'orientation et la position données.
+pub(crate) fn exif_segment(orientation: Option<u8>, place: Option<(f64, f64)>) -> Vec<u8> {
+    let t = exif_block(orientation, place);
+    let mut seg = vec![0xFF, 0xE1];
+    seg.extend_from_slice(&((t.len() + 8) as u16).to_be_bytes());
+    seg.extend_from_slice(b"Exif\0\0");
+    seg.extend_from_slice(&t);
+    seg
+}
+
+/// Données TIFF d'un bloc EXIF ne portant que l'orientation et la position données.
+pub(crate) fn exif_block(orientation: Option<u8>, place: Option<(f64, f64)>) -> Vec<u8> {
     fn dms(v: f64) -> [u32; 6] {
         let v = v.abs();
         let d = v.floor();
@@ -102,40 +119,41 @@ pub fn exif_gps_segment(lat: f64, lon: f64) -> Vec<u8> {
         let s = ((v - d) * 60.0 - m) * 60.0;
         [d as u32, 1, m as u32, 1, (s * 100.0).round() as u32, 100]
     }
-    let mut t: Vec<u8> = Vec::new();
-    t.extend_from_slice(b"II*\0");
+    /// Répertoire : entrées (étiquette, type, nombre, valeur), sans suivant.
+    fn directory(t: &mut Vec<u8>, entries: &[(u16, u16, u32, u32)]) {
+        t.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+        for (tag, kind, count, value) in entries {
+            t.extend_from_slice(&tag.to_le_bytes());
+            t.extend_from_slice(&kind.to_le_bytes());
+            t.extend_from_slice(&count.to_le_bytes());
+            t.extend_from_slice(&value.to_le_bytes());
+        }
+        t.extend_from_slice(&0u32.to_le_bytes());
+    }
+    let size = |entries: usize| (2 + 12 * entries + 4) as u32;
+    let mut t: Vec<u8> = b"II*\0".to_vec();
     t.extend_from_slice(&8u32.to_le_bytes());
-    // IFD0 : une entrée, GPSInfo → 26.
-    t.extend_from_slice(&1u16.to_le_bytes());
-    t.extend_from_slice(&0x8825u16.to_le_bytes());
-    t.extend_from_slice(&4u16.to_le_bytes());
-    t.extend_from_slice(&1u32.to_le_bytes());
-    t.extend_from_slice(&26u32.to_le_bytes());
-    t.extend_from_slice(&0u32.to_le_bytes());
-    // IFD GPS à 26 : quatre entrées, valeurs à 26 + 2 + 48 + 4 = 80.
-    let values = 80u32;
-    t.extend_from_slice(&4u16.to_le_bytes());
-    let entries: [(u16, u16, u32, u32); 4] = [
-        (1, 2, 2, u32::from(if lat < 0.0 { b'S' } else { b'N' })),
-        (2, 5, 3, values),
-        (3, 2, 2, u32::from(if lon < 0.0 { b'W' } else { b'E' })),
-        (4, 5, 3, values + 24),
-    ];
-    for (tag, kind, count, value) in entries {
-        t.extend_from_slice(&tag.to_le_bytes());
-        t.extend_from_slice(&kind.to_le_bytes());
-        t.extend_from_slice(&count.to_le_bytes());
-        t.extend_from_slice(&value.to_le_bytes());
+    // Le répertoire GPS suit le premier, ses valeurs le suivent.
+    let count = usize::from(orientation.is_some()) + usize::from(place.is_some());
+    let at = 8 + size(count);
+    let turn = orientation.map(|o| (0x0112, 3, 1, u32::from(o)));
+    let pointer = place.map(|_| (0x8825, 4, 1, at));
+    let first: Vec<_> = turn.into_iter().chain(pointer).collect();
+    directory(&mut t, &first);
+    if let Some((lat, lon)) = place {
+        let values = at + size(4);
+        let entries = [
+            (1, 2, 2, u32::from(if lat < 0.0 { b'S' } else { b'N' })),
+            (2, 5, 3, values),
+            (3, 2, 2, u32::from(if lon < 0.0 { b'W' } else { b'E' })),
+            (4, 5, 3, values + 24),
+        ];
+        directory(&mut t, &entries);
+        for v in dms(lat).into_iter().chain(dms(lon)) {
+            t.extend_from_slice(&v.to_le_bytes());
+        }
     }
-    t.extend_from_slice(&0u32.to_le_bytes());
-    for v in dms(lat).into_iter().chain(dms(lon)) {
-        t.extend_from_slice(&v.to_le_bytes());
-    }
-    let mut seg = vec![0xFF, 0xE1];
-    seg.extend_from_slice(&((t.len() + 8) as u16).to_be_bytes());
-    seg.extend_from_slice(b"Exif\0\0");
-    seg.extend_from_slice(&t);
-    seg
+    t
 }
 
 #[cfg(test)]

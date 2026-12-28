@@ -13,6 +13,7 @@ pub mod dxf;
 pub mod ids;
 pub mod ifc;
 pub mod mesh;
+pub mod metadata;
 pub mod photo;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod print3d;

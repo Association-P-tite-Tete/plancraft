@@ -165,6 +165,7 @@ inspector-field-group = Group identical items
 inspector-field-gtl = In a service duct (GTL)
 inspector-field-index = Rank on the wall
 inspector-field-insulation = Insulation (mm)
+inspector-field-keep_gps = Keep the GPS position
 inspector-field-label = Label
 inspector-field-look = Viewing side
 inspector-field-max_length_mm = Longest piece (mm)

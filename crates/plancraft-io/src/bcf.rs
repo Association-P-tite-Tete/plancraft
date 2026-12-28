@@ -571,11 +571,13 @@ pub fn read(bytes: &[u8]) -> Result<Archive, BcfError> {
             }
             if let Some(f) = vp.text_of("Snapshot") {
                 if let Some(b) = files.get(&format!("{dir}/{f}")) {
-                    if let Some(mt) = media_type(b) {
-                        let id = sha256_hex(b);
+                    // Capture illisible ou démesurée : laissée de côté.
+                    let clean = crate::metadata::strip(b, false).ok();
+                    if let Some((mt, b)) = media_type(b).zip(clean) {
+                        let id = sha256_hex(&b);
                         out.snapshots.entry(id.clone()).or_insert(Snapshot {
                             media_type: mt.to_owned(),
-                            bytes: b.clone(),
+                            bytes: b,
                         });
                         v.snapshot_asset_id = Some(id);
                     }

@@ -74,6 +74,14 @@ fn arg<'a>(args: &'a Value, name: &str) -> Result<&'a Value, WebError> {
     args.get(name).ok_or_else(|| invalid(BAD_ARGUMENT, name))
 }
 
+/// Note le projet affiché comme modifié : son contenu n'est plus enregistré nulle part.
+fn touch(d: &Desktop) {
+    if let Some(doc) = d.doc() {
+        let ws = d.shared_workspace();
+        ws.lock().unwrap_or_else(|e| e.into_inner()).touch(doc);
+    }
+}
+
 fn text<'a>(args: &'a Value, name: &str) -> Result<&'a str, WebError> {
     arg(args, name)?
         .as_str()
@@ -495,11 +503,13 @@ impl App {
             // Reprise d'une copie de secours : son contenu reste à enregistrer.
             "web_resume" => {
                 let out = d.open_any(text(args, "path")?)?;
-                if let Some(doc) = d.doc().map(str::to_owned) {
-                    let ws = d.shared_workspace();
-                    ws.lock().unwrap_or_else(|e| e.into_inner()).touch(&doc);
-                }
+                touch(d);
                 out
+            }
+            // Copie du navigateur supprimée : le projet affiché redevient à enregistrer.
+            "web_touch" => {
+                touch(d);
+                Value::Null
             }
             "web_save_copy" => self.save_copy(text(args, "path")?)?,
             "web_saved" => {

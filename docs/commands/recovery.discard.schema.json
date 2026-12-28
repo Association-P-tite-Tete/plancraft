@@ -5,6 +5,7 @@
     "command_not_found",
     "invalid_input",
     "io_error",
+    "recovery_in_use",
     "recovery_not_found"
   ],
   "input": {
@@ -14,6 +15,14 @@
       "project_id": {
         "format": "uuid",
         "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "slot": {
+        "default": 1,
+        "description": "Récupération visée (`recovery.list`) ; absente : la première.",
+        "format": "uint32",
+        "minimum": 1,
+        "type": "integer",
         "x-plancraft-mode": "simple"
       }
     },

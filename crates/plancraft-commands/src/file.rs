@@ -84,10 +84,12 @@ impl Session<Workspace> for ProjectOpen {
             );
             document.path = Some(input.path);
         }
-        // S01.7/REQ-03 : récupération plus récente que le fichier (arrêt brutal).
-        if let Some(at) = crate::autosave::recovery_newer_than(ws, &document.project, &saved_at) {
+        // S01.7/REQ-03 : récupération plus récente que le fichier, ou avec du travail qu'il n'a pas.
+        if let Some((archive_id, at)) =
+            crate::autosave::recovery_to_resume(ws, &document.project, &bytes, &saved_at)
+        {
             let mut params = serde_json::Map::new();
-            params.insert("archive_id".into(), crate::autosave::RECOVERY_ID.into());
+            params.insert("archive_id".into(), archive_id.into());
             params.insert("at".into(), at.0.into());
             warnings.push(Warning {
                 code: "recovery_available".into(),
@@ -309,14 +311,19 @@ pub struct AddInput {
     /// Type de média : `image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`,
     /// `application/pdf` ou `model/gltf-binary`.
     pub media_type: String,
-    /// Nom d'origine, pour l'affichage.
+    /// Nom affiché, gardé tel quel dans le projet et son historique : ne pas y mettre l'adresse
+    /// ou le client.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// Garder la position GPS d'une photo JPEG ; retirée par défaut. La date, l'appareil et les
+    /// commentaires d'une image partent toujours.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep_gps: bool,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct AddOutput {
-    /// Identifiant de la ressource : empreinte SHA-256 du contenu.
+    /// Identifiant de la ressource : empreinte SHA-256 du contenu gardé dans le projet.
     pub asset_id: String,
 }
 
@@ -330,6 +337,7 @@ impl CommandInfo for AssetAdd {
         "doc_not_found",
         "asset_too_large",
         "unsupported_media_type",
+        "unsupported_image",
         "file_not_found",
         "io_error",
     ];
@@ -376,12 +384,40 @@ impl Mutation<Workspace> for AssetAdd {
                     .at("/blob")
             })?
         };
-        if bytes.len() as u64 > max {
-            return Err(CommandError::new("asset_too_large")
-                .param("size", bytes.len() as u64)
+        let check_size = |bytes: &[u8]| match bytes.len() as u64 {
+            size if size > max => Err(CommandError::new("asset_too_large")
+                .param("size", size)
                 .param("max", max)
-                .at("/path"));
-        }
+                .at("/path")),
+            _ => Ok(()),
+        };
+        check_size(&bytes)?;
+        // Une image entre sans ce que l'appareil y a noté : l'original n'est jamais dans le
+        // projet ni dans son historique. Une ressource du document (`blob`) ne change pas.
+        let bytes = match input.blob {
+            None => {
+                // Annoncée comme image, elle doit en être une : un autre format (HEIC renommé)
+                // garderait ses métadonnées.
+                let raster = ["image/png", "image/jpeg", "image/webp"];
+                let known = plancraft_io::underlay::sniff(&bytes)
+                    .is_some_and(|k| k != plancraft_io::underlay::Kind::Pdf);
+                let clean = plancraft_io::metadata::strip(&bytes, input.keep_gps)
+                    .ok()
+                    .filter(|_| known || !raster.contains(&input.media_type.as_str()))
+                    .ok_or_else(|| {
+                        let from = [&input.path, &input.name].into_iter().flatten().next();
+                        CommandError::new("unsupported_image")
+                            .param("path", from.unwrap_or(&input.media_type).clone())
+                            .at(match input.path {
+                                Some(_) => "/path",
+                                None => "/base64",
+                            })
+                    })?;
+                Arc::new(clean)
+            }
+            Some(_) => bytes,
+        };
+        check_size(&bytes)?;
         let id = sha256_hex(&bytes);
         let already = d.project.assets.contains_key(&id);
         let d = ws.doc_mut(&input.doc)?;
@@ -397,6 +433,7 @@ impl Mutation<Workspace> for AssetAdd {
                     blob: Some(id.clone()),
                     media_type: input.media_type.clone(),
                     name: None,
+                    keep_gps: false,
                 },
             )
         } else {
@@ -429,6 +466,7 @@ impl Mutation<Workspace> for AssetAdd {
         if let Some(obj) = v.as_object_mut() {
             obj.remove("path");
             obj.remove("base64");
+            obj.remove("keep_gps");
             obj.insert("blob".into(), output.asset_id.clone().into());
         }
         v
@@ -503,6 +541,7 @@ impl Mutation<Workspace> for AssetRemove {
                 blob: Some(input.asset_id),
                 media_type: "image/png".into(),
                 name: None,
+                keep_gps: false,
             };
             return Ok(Done {
                 output: Nothing {},
@@ -532,6 +571,7 @@ impl Mutation<Workspace> for AssetRemove {
                     blob: Some(input.asset_id),
                     media_type: asset.media_type,
                     name: asset.name,
+                    keep_gps: false,
                 },
             ),
         })

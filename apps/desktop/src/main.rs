@@ -763,6 +763,12 @@ fn ui_open_recent(app: tauri::AppHandle, path: String) {
     actions::open_path(&app, &path);
 }
 
+/// Ouvre un travail mis de côté (S25.10), après la question si le projet affiché est modifié.
+#[tauri::command]
+fn ui_open_kept(app: tauri::AppHandle, project_id: String, archive_id: String) {
+    actions::open_kept(&app, project_id, archive_id);
+}
+
 /// Fenêtre Préférences (S25.2) : schéma, groupes et valeurs.
 #[tauri::command]
 fn ui_prefs(shell: tauri::State<'_, Arc<Shell>>) -> Result<Value, String> {
@@ -1039,6 +1045,7 @@ fn main() {
             ui_create_project,
             ui_forget_recent,
             ui_open_recent,
+            ui_open_kept,
             ui_prefs,
             ui_set_pref,
             ui_reset_prefs,

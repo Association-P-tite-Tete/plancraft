@@ -3,6 +3,10 @@
 # Browser application (S14.2)
 web-stored = Browser projects
 web-stored-empty = No project kept in this browser.
+web-stored-delete = Delete
+web-stored-delete-name = Delete “{ $name }”
+web-stored-delete-confirm = Permanently delete “{ $name }” from this browser? A copy saved in a file is not affected.
+web-stored-gone = “{ $name }” was just deleted from this browser in another tab. It is still open here: save to put it back.
 web-local = Local: your project is not sent
 web-local-hint = Projects stay in this browser and on your disk; no server receives them.
 web-no-gpu = This browser offers neither WebGPU nor WebGL2: the plan view cannot be shown. Try a recent browser or turn on graphics acceleration.

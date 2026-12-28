@@ -981,6 +981,7 @@ impl Mutation<Workspace> for MaterialCreate {
                             .as_deref()
                             .and_then(|p| p.rsplit(['/', '\\']).next())
                             .map(str::to_owned),
+                        keep_gps: false,
                     },
                     ws,
                 )?;

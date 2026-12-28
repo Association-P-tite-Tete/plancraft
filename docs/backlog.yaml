@@ -31,6 +31,7 @@ epics:
       - {id: S01.7, titre: "Sauvegarde automatique et archives datées", priorite: mvp, mode: tous, ca: ["Sauvegarde automatique à intervalle réglable", "Archives datées restaurables", "Aucune perte après un arrêt brutal"]}
       - {id: S01.8, titre: "Niveau voisin affiché en fantôme", priorite: mvp, mode: tous, ca: ["Niveau inférieur ou supérieur affiché en grisé", "Accrochage possible sur le niveau fantôme"]}
       - {id: S01.9, titre: "Copier, coller, dupliquer, symétrie et réseau d'éléments", priorite: mvp, mode: tous, ca: ["Copier-coller entre niveaux et entre projets ouverts", "Symétrie et réseau linéaire ou polaire en une commande annulable", "Liens internes (baies dans leur mur, pièces) reconstruits"]}
+      - {id: S01.10, titre: "Copie d'un projet sans son historique", priorite: v2, mode: tous, ca: ["Copie sans opération d'historique ni ressource inutilisée", "Projet ouvert et son fichier inchangés", "Interface claire sur ce que la copie garde"]}
   - id: E02
     titre: Registre de commandes, CLI et serveur MCP
     but: Une seule API de commandes pour l'interface, la CLI et l'IA.

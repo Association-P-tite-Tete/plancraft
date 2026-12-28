@@ -17,7 +17,7 @@
         "x-plancraft-mode": "simple"
       },
       "keep_gps": {
-        "description": "Écrire sur les fiches la position GPS lue dans les photos ; retirée par défaut.",
+        "description": "Écrire sur les fiches la position GPS des photos qui l'ont gardée à leur ajout (`keep_gps`\nde `defect.add` et `defect.update`) ; absente par défaut.",
         "type": [
           "boolean",
           "null"
@@ -50,6 +50,15 @@
       },
       "path": {
         "type": "string"
+      },
+      "photos_without_gps": {
+        "description": "Avec `keep_gps`, photos dont le projet n'a pas la position ; leur fiche le dit aussi.",
+        "format": "uint",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
       }
     },
     "required": [

@@ -12,6 +12,7 @@
     "io_error",
     "lot_not_found",
     "unknown_diagnostic_type",
+    "unsupported_image",
     "unsupported_media_type"
   ],
   "input": {

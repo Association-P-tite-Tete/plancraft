@@ -148,7 +148,7 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 
 ## project.open
 
-- En bref : entrée `{path}` (fichier `.plancraft`) ; sortie `{doc, warnings: [{code, message_key, params}]}` ; un avertissement `asset_missing` par ressource absente ; `recovery_available` (`archive_id: "recovery"`, `at`) si une sauvegarde de récupération est plus récente que le fichier
+- En bref : entrée `{path}` (fichier `.plancraft`) ; sortie `{doc, warnings: [{code, message_key, params}]}` ; un avertissement `asset_missing` par ressource absente ; `recovery_available` (`archive_id` à donner à `archive.restore`, `at`) si une sauvegarde de récupération est plus récente que le fichier ou contient des opérations qu'il n'a pas, sauf celle d'un projet ouvert dans un autre programme
 - Story : S01.2
 
 ## project.save
@@ -159,7 +159,7 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 
 ## project.close
 
-- En bref : entrée `{doc}` ; sortie `{}` ; l'identifiant est ensuite refusé ; la récupération écrite ou reprise par ce document est retirée, pas celle d'une session précédente ni d'un autre document
+- En bref : entrée `{doc}` ; sortie `{}` ; l'identifiant est ensuite refusé ; la récupération écrite par ce document est retirée, pas celle d'une session précédente ni d'un autre document ; reprise par ce document et jamais enregistrée depuis, elle est mise de côté (`archive.kept`)
 - Story : S01.2
 
 ## project.describe
@@ -286,8 +286,13 @@ Assistant intégré à l'application (S14.13) : l'utilisateur écrit une demande
 Rangées dans le stockage de l'application fourni par l'hôte (`Env::data_*` ; dossier de données
 de l'application sur le bureau, `PLANCRAFT_DATA_DIR` pour le changer), par projet :
 `projects/<project_id>/recovery.plancraft` et `projects/<project_id>/archives/<ms>.plancraft`.
+Un projet ouvert plusieurs fois, dans un programme ou dans plusieurs (application et serveur MCP), a
+une récupération par document : `recovery-2.plancraft`, `recovery-3.plancraft`… Chacune est réservée
+par un verrou du système, `locks/<project_id>.<n>.lock`, tant que son document est ouvert : personne
+d'autre n'y écrit, ne la retire ni ne la propose. Le verrou tombe avec le programme, même tué net ; le
+fichier, vide, reste.
 Une récupération mise de côté sans être reprise devient `archives/<ms>-kept.plancraft` : elle ne
-compte pas dans la limite et n'est jamais effacée. PlanCraft efface ou remplace ces fichiers lui-même :
+compte pas dans la limite et reste jusqu'à ce que l'utilisateur la supprime (`archive.delete`). PlanCraft efface ou remplace ces fichiers lui-même :
 ouvert à la main, un tel fichier donne un projet sans chemin (`save_path_unknown`), et `project.save`
 refuse d'y écrire (`path_reserved`).
 Le fichier du projet n'est jamais écrit par la sauvegarde automatique.
@@ -308,17 +313,17 @@ Récupérations écrites par la sauvegarde automatique, proposées au démarrage
 
 ## recovery.list
 
-- En bref : entrée `{}` ; sortie `{items: [{project_id, name, path?, saved_at?, newer_than_file, unreadable?}], unclean_exit}` ; une fiche `recoveries/<project_id>.json` (chemin d'origine) accompagne chaque récupération, écrite avant elle ; sans récupération, elle est ignorée ; une récupération que le stockage refuse de lire est rendue `unreadable`, `io_error` si le dossier des fiches est refusé ; `unclean_exit` : marque de session trouvée au démarrage ; lecture seule
+- En bref : entrée `{}` ; sortie `{items: [{project_id, slot, name, path?, saved_at?, newer_than_file, missing_from_file?, in_use?, unreadable?}], unclean_exit}` ; `slot` : numéro de la récupération, un projet ouvert plusieurs fois en a plusieurs ; `missing_from_file` : pas plus récente que le fichier, mais avec des opérations qu'il n'a pas ; `in_use` : tenue par un autre programme, ni à reprendre ni à abandonner ; une fiche `recoveries/<project_id>.json` (`<project_id>.<n>.json` pour les suivantes ; chemin d'origine) accompagne chaque récupération, écrite avant elle ; sans récupération, elle est ignorée ; une récupération sans fiche est listée, sans `path` ; une récupération que le stockage refuse de lire est rendue `unreadable`, `io_error` si le dossier des fiches est refusé ; stockage sans réservation (certains disques réseau) : les récupérations des sessions passées ne sont jamais retirées toutes seules, elles s'accumulent et sont reproposées à chaque démarrage jusqu'à être reprises ou abandonnées, même celles d'un programme encore ouvert ; `unclean_exit` : marque de session trouvée au démarrage ; lecture seule
 - Story : S25.10
 
 ## recovery.open
 
-- En bref : entrée `{project_id}` ; sortie `{doc, warnings}` ; ouvre la récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier ; fiche refusée par le stockage : ouvert sans fichier, avertissement `save_path_unknown` ; `recovery_unreadable` (`folder` : dossier du stockage qui la contient, gardée) ; `recovery_not_found` ; annulation : `project.close`
+- En bref : entrée `{project_id, slot?, preview?}` (1 par défaut) ; sortie `{doc, warnings}` ; `preview` : lire seulement, pour comparer, la récupération reste à reprendre ; ouvre la récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier ; fiche absente ou refusée par le stockage : ouvert sans fichier, avertissement `save_path_unknown` ; `recovery_unreadable` (`folder` : dossier du stockage qui la contient, gardée) ; `recovery_not_found` ; `recovery_in_use` si un autre programme la tient ; annulation : `project.close`
 - Story : S25.10
 
 ## recovery.discard
 
-- En bref : entrée `{project_id}` ; sortie `{archived_as}` ; la récupération devient une archive datée du projet, hors de la limite du nombre d'archives, jamais effacée ; `archive.restore` la rouvre ; `recovery_not_found` ; une récupération que le stockage refuse de lire y est déplacée telle quelle ; `io_error` si le déplacement échoue aussi, elle reste en place
+- En bref : entrée `{project_id, slot?}` (1 par défaut) ; sortie `{archived_as}` ; la récupération devient une archive datée du projet, hors de la limite du nombre d'archives, jamais effacée ; `archive.restore` la rouvre ; `recovery_not_found` ; `recovery_in_use` si un autre programme la tient ; une récupération que le stockage refuse de lire y est déplacée telle quelle ; `io_error` si le déplacement échoue aussi, elle reste en place
 - Story : S25.10
 
 # Domaine crash : Rapports d'incident
@@ -337,9 +342,19 @@ Voir aussi le domaine `autosave` : même stockage.
 - En bref : entrée `{doc}` ; sortie `{archives: [{archive_id, at, bytes}]}` de la plus récente à la plus ancienne
 - Story : S01.7
 
+## archive.kept
+
+- En bref : entrée `{}` ; sortie `{items: [{project_id, archive_id, name, at, bytes, unreadable?}]}`, du plus récent au plus ancien : récupérations abandonnées ou jamais reprises de tous les projets, sans ouvrir de projet ; `archive.restore` les rouvre ; vide dans le navigateur, qui garde ses copies autrement ; lecture seule
+- Story : S25.10
+
+## archive.delete
+
+- En bref : entrée `{project_id, archive_id}` ; sortie `{}` ; supprime le fichier, sans annulation ; une archive déjà supprimée n'est pas une erreur ; `archive_not_found` si l'identifiant n'en est pas un ; interface et CLI seulement, l'écran demande une confirmation
+- Story : S25.10
+
 ## archive.restore
 
-- En bref : entrée `{doc, archive_id}` (`recovery` pour la récupération) ; sortie `{doc, warnings}` : nouveau document ; une archive datée s'ouvre sans fichier, la récupération reprend le fichier du projet ; `io_error` si le stockage refuse la lecture
+- En bref : entrée `{doc, archive_id}`, ou `{project_id, archive_id}` pour un projet qui n'est pas ouvert ; `recovery`, `recovery-2`… pour une récupération, avec `doc` seulement (`invalid_input` sinon) ; sortie `{doc, warnings}` : nouveau document ; une archive datée s'ouvre sans fichier, la récupération reprend le fichier du projet ; `recovery_in_use` si un autre programme la tient ; `io_error` si le stockage refuse la lecture
 - Story : S01.7
 
 # Domaine layer : Calques
@@ -2731,8 +2746,10 @@ l'archive tant que le projet la référence.
 
 ## asset.add
 
-- En bref : entrée `{doc, media_type, name?}` et une source : `path`, `base64` ou `blob` (empreinte d'une ressource déjà chargée) ; types : `image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`, `application/pdf`, `model/gltf-binary` ; sortie `{asset_id}` ; inverse : `asset.remove`
-- Erreurs : `doc_not_found`, `asset_too_large` (200 Mio par défaut), `unsupported_media_type`, `asset_not_found`, `file_not_found`, `io_error`
+- En bref : entrée `{doc, media_type, name?, keep_gps?}` et une source : `path`, `base64` ou `blob` (empreinte d'une ressource déjà chargée) ; types : `image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`, `application/pdf`, `model/gltf-binary` ; sortie `{asset_id}` ; inverse : `asset.remove`
+- Une image PNG, JPEG ou WebP entre sans ce que l'appareil ou le logiciel y a noté (position, date, modèle, auteur, commentaire, miniature, données après la fin), ses pixels à l'identique ; restent l'orientation, les couleurs et la résolution. `asset_id` est l'empreinte de ce contenu : l'original n'est ni dans le projet, ni dans son historique. `keep_gps: true` garde la position d'un JPEG. `underlay.import`, `material.create`, `diagnostic.add` et `bcf.import` font de même, sans `keep_gps`
+- Limites : `name` est gardé tel quel, ne pas y mettre l'adresse ou le client ; un PDF, un SVG et les images contenues dans un modèle 3D ne changent pas, ni les ressources d'un projet déjà enregistré (`blob`)
+- Erreurs : `doc_not_found`, `asset_too_large` (200 Mio par défaut), `unsupported_media_type`, `unsupported_image` (déclarée PNG, JPEG ou WebP mais illisible ou démesurée), `asset_not_found`, `file_not_found`, `io_error`
 - Story : S01.2
 
 ## asset.thumbnail
@@ -4228,12 +4245,15 @@ les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
 
 ## defect.add
 
-- En bref : entrée `{doc, level_id, position: [x, y], kind, severity: 1|2|3, wall_id?, comment?, photos?: [chemin], asset_ids?: [ressource], asset_names?: {ressource: nom}, view_dir_deg?, defect_id?}` ; sortie `{defect_id, number, photos, wall_id?}`
+- En bref : entrée `{doc, level_id, position: [x, y], kind, severity: 1|2|3, wall_id?, comment?, photos?: [chemin], photos_base64?: [contenu], keep_gps?, asset_ids?: [ressource], asset_names?: {ressource: nom}, view_dir_deg?, defect_id?}` ; sortie `{defect_id, number, photos, photos_without_gps?, wall_id?}`
 - `kind` : `crack`, `damp`, `alignment`, `mould`, `wood`, `equipment`, `other` ; numéro = plus grand du projet + 1
-- Photos PNG, JPEG, WebP ou TIFF ; le rejeu désigne les photos par leur ressource (`asset_ids`), avec leur nom de fichier (`asset_names`), sans relire les fichiers
-- Chaque photo est décodée à l'ajout, par fichier ou par ressource : une image que le décodeur ne lit pas (PNG coupé, par exemple) est refusée au lieu de manquer au rapport de visite ; un JPEG coupé après son en-tête reste lisible, sa fin en gris. Rétablir et rejouer ne refont pas ce contrôle (S24.19)
+- Photos PNG, JPEG, WebP ou TIFF, par fichier (`photos`) ou par contenu en base64 (`photos_base64`, le navigateur) ; le rejeu désigne les photos par leur ressource (`asset_ids`), avec leur nom (`asset_names`), sans relire les fichiers
+- Une photo jointe entre dans le projet sans ce que l'appareil y a noté (position, date, modèle), redressée, réduite à 3508 px et sous un nom neutre (« Désordre 2, photo 1.jpg ») : transmettre le projet ne donne pas l'adresse. `keep_gps: true` garde la seule position, pour `visit.report`. `keep_gps` ne lit la position que dans un JPEG ; `photos_without_gps` compte les photos ajoutées qui n'en ont pas
+- Une ressource donnée par `asset_ids` est prise telle quelle : `asset.add` en a déjà retiré la position, sauf avec son propre `keep_gps`. Sans nom, elle en prend un neutre ; un nom donné à `asset.add` reste
+- Une ressource est désignée par son contenu : la même image jointe à deux désordres garde le nom donné par le premier
+- Chaque photo est décodée à l'ajout, par fichier, contenu ou ressource : une image illisible ou coupée est refusée au lieu de manquer au rapport de visite ; une ressource JPEG coupée après son en-tête reste lisible, sa fin en gris. Rétablir et rejouer ne refont pas ce contrôle (S24.19)
 - `view_dir_deg` : degrés, sens trigonométrique depuis l'axe +X, ramenés dans `[0, 360)` ; flèche dessinée depuis le repère
-- Erreurs : `unsupported_image` (`/photos/i`, `/asset_ids/i`), `level_not_found`, `asset_not_found`, `asset_too_large`, `file_not_found`, `invalid_input` (gravité hors 1 à 3)
+- Erreurs : `unsupported_image` (`/photos/i`, `/photos_base64/i`, `/asset_ids/i`), `level_not_found`, `asset_not_found`, `asset_too_large`, `file_not_found`, `invalid_input` (gravité hors 1 à 3)
 - `wall_id` (S24.19) : mur auquel le désordre est rattaché ; absent, le mur dont l'épaisseur est à moins de 200 mm du point ; `null`, aucun. La position donnée n'est pas déplacée. Erreurs : `wall_not_found` ; `invalid_input` (`/wall_id`) si le point est au-delà des bouts du mur
 - Un désordre rattaché suit son mur : déplacé, tourné ou retourné (la direction de prise de vue tourne aussi, même quand le mur pivote parce que `wall.offset` décale son voisin), changé de niveau, épaissi (il reste à la même distance de la face) ; étiré, il garde sa distance au départ du mur, comme les ouvertures, et reste au bout d'un mur devenu plus court ; coupé, il va au morceau qui le porte ; réuni, au mur gardé ; mur supprimé, il reste noté à sa place, libre. L'annulation rend l'état d'avant
 - Copier un mur ne copie pas ses désordres : ils restent sur le mur d'origine
@@ -4244,7 +4264,7 @@ les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
 
 ## defect.update
 
-- En bref : entrée `{doc, defect_id, position?, wall_id?, kind?, severity?, comment?, add_photos?, asset_ids?, asset_names?, remove_photos?, view_dir_deg?}` ; sortie `{defect_id, photos, wall_id?}`
+- En bref : entrée `{doc, defect_id, position?, wall_id?, kind?, severity?, comment?, add_photos?, add_photos_base64?, keep_gps?, asset_ids?, asset_names?, remove_photos?, view_dir_deg?}` ; sortie `{defect_id, photos, photos_without_gps?, wall_id?}`
 - `wall_id` comme dans `defect.add` ; absent, une nouvelle `position` choisit le mur le plus proche, sinon rien ne change ; `null` détache
 - `comment` vide efface le commentaire, `view_dir_deg: null` efface la direction ; le numéro ne change pas
 - Erreurs : `defect_not_found`, `unsupported_image`, `invalid_input`
@@ -4271,9 +4291,9 @@ les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
 
 ## visit.report
 
-- En bref : entrée `{doc, path, keep_gps?}` ; sortie `{path, pages}` ; tâche longue par MCP
+- En bref : entrée `{doc, path, keep_gps?}` ; sortie `{path, pages, photos_without_gps?}` ; tâche longue par MCP
 - PDF : une page A4 paysage par niveau repéré (plan à la plus grande échelle qui le fait tenir), puis une fiche A4 portrait par désordre (type, gravité, direction, commentaire, photos deux par ligne, pages de suite si besoin)
-- Les photos ne sont reprises que par leurs pixels : métadonnées EXIF et position GPS absentes du PDF ; `keep_gps: true` écrit la position lue dans chaque photo sur la fiche
+- Les photos ne sont reprises que par leurs pixels : métadonnées EXIF et position GPS absentes du PDF ; `keep_gps: true` écrit sur la fiche la position des photos ajoutées avec `keep_gps` (`defect.add`, `defect.update`) ; pour les autres, la fiche dit que la position n'a pas été gardée et `photos_without_gps` les compte
 - Erreur : `write_failed`
 - Story : S21.3
 

@@ -2,13 +2,15 @@
 //! `defect.list`, `defect.restore`.
 //!
 //! Un désordre est un repère numéroté posé sur le plan d'un niveau, avec type, gravité,
-//! commentaire, photos et direction de prise de vue. Les photos sont gardées telles quelles
-//! dans le paquet du projet (ressources) ; le rapport de visite (`visit.report`) n'en reprend
-//! que les pixels et n'écrit leur position GPS que sur demande.
+//! commentaire, photos et direction de prise de vue. Une photo jointe perd ce que l'appareil y a
+//! noté et prend un nom neutre avant d'entrer dans le paquet du projet : un projet transmis ne dit
+//! pas où elle a été prise. `keep_gps` garde sa position, que le rapport de visite
+//! (`visit.report`) n'écrit que sur demande.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use base64::Engine as _;
 use plancraft_geom::wall_edit::{round, round_point};
 use plancraft_geom::WallFrame;
 use plancraft_model::{
@@ -106,29 +108,142 @@ pub(crate) fn photo_type(
     Ok(kind.media_type())
 }
 
-/// Lit, contrôle et range les photos `paths` dans le document ; rend leurs ressources.
+/// Photo contrôlée puis débarrassée de ce que l'appareil y a noté (position, date, modèle), nommée
+/// `label` dans l'erreur : octets et type de média. `keep_gps` y remet la seule position.
+pub(crate) fn clean_photo(
+    bytes: &[u8],
+    max: u64,
+    label: &str,
+    keep_gps: bool,
+) -> Result<(Vec<u8>, &'static str), CommandError> {
+    // Trop lourde ou illisible : refusée avant d'être décodée pour rien.
+    let clean = match bytes.len() as u64 <= max {
+        true => plancraft_io::underlay::clean_photo(bytes),
+        false => None,
+    };
+    let Some(mut clean) = clean else {
+        photo_type(bytes, max, label)?;
+        return Err(CommandError::new("unsupported_image").param("path", label.to_owned()));
+    };
+    if let Some((lat, lon)) = plancraft_io::photo::gps(bytes).filter(|_| keep_gps) {
+        // Seul un JPEG a une position lue ; sa copie nettoyée en est un aussi.
+        clean.splice(2..2, plancraft_io::photo::exif_gps_segment(lat, lon));
+    }
+    let media_type = photo_type(&clean, max, label)?;
+    Ok((clean, media_type))
+}
+
+/// Nom de fichier neutre d'une photo : celui de l'appareil ou du dossier dit parfois l'adresse ou
+/// le client.
+pub(crate) fn photo_file(name: &str, media_type: &str) -> String {
+    let extension = media_type
+        .trim_start_matches("image/")
+        .replace("jpeg", "jpg");
+    format!("{name}.{extension}")
+}
+
+/// Photo lue et nettoyée : octets, type de média et nom.
+pub(crate) type NewPhoto = (Vec<u8>, &'static str, String);
+
+/// Photos à joindre à un désordre.
+struct NewPhotos<'a> {
+    /// Fichiers de l'hôte, et le champ d'entrée qui les donne.
+    paths: (&'a [String], &'a str),
+    /// Contenus donnés en base64, et leur champ d'entrée.
+    base64: (&'a [String], &'a str),
+    keep_gps: bool,
+    /// Numéro du désordre et nombre de photos qu'il porte déjà, pour les noms.
+    number: u32,
+    already: usize,
+}
+
+impl NewPhotos<'_> {
+    /// Photos lues et nettoyées : octets, type de média et nom.
+    fn read(&self, ws: &Workspace, doc: &str) -> Result<Vec<NewPhoto>, CommandError> {
+        let mut raw = Vec::new();
+        for (i, path) in self.paths.0.iter().enumerate() {
+            let at = format!("/{}/{i}", self.paths.1);
+            let read = ws.env().read_file(path);
+            let bytes = read.map_err(|e| e.into_command_error().at(at.clone()))?;
+            raw.push((at, Some(path), bytes));
+        }
+        for (i, text) in self.base64.0.iter().enumerate() {
+            let at = format!("/{}/{i}", self.base64.1);
+            let bytes = base64::engine::general_purpose::STANDARD.decode(text);
+            let bytes = bytes.map_err(|_| invalid(&at, "not_base64"))?;
+            raw.push((at, None, bytes));
+        }
+        let language = &ws.doc(doc)?.project.language;
+        let mut photos = Vec::new();
+        for (i, (at, path, bytes)) in raw.into_iter().enumerate() {
+            let name = photo_name(language, self.number, self.already + i + 1);
+            let label = path.map_or(name.as_str(), String::as_str);
+            let (clean, media_type) = clean_photo(&bytes, ws.max_asset_bytes, label, self.keep_gps)
+                .map_err(|e| e.at(at))?;
+            photos.push((clean, media_type, photo_file(&name, media_type)));
+        }
+        Ok(photos)
+    }
+}
+
+/// Nom neutre de la photo `photo` du désordre `number`, sans extension.
+fn photo_name(language: &str, number: u32, photo: usize) -> String {
+    let mut params = serde_json::Map::new();
+    params.insert("n".into(), number.into());
+    params.insert("photo".into(), photo.into());
+    crate::i18n::translate(language, "defect-photo-name", &params)
+}
+
+/// Noms des ressources `ids` jointes au désordre `number`, qui porte déjà `already` photos : une
+/// ressource sans nom en prend un neutre. Au rejeu, `names` a déjà les bons.
+fn asset_photo_names(
+    ws: &Workspace,
+    doc: &str,
+    ids: &[String],
+    names: &BTreeMap<String, String>,
+    (number, already): (u32, usize),
+) -> Result<BTreeMap<String, String>, CommandError> {
+    let mut names = names.clone();
+    if ws.replaying() {
+        return Ok(names);
+    }
+    let d = ws.doc(doc)?;
+    for (i, id) in ids.iter().enumerate() {
+        let named = d.project.assets.get(id).is_some_and(|a| a.name.is_some());
+        let bytes = d.assets.get(id).filter(|_| !named);
+        if let Some(kind) = bytes.and_then(|b| plancraft_io::underlay::sniff(b)) {
+            let name = photo_name(&d.project.language, number, already + i + 1);
+            let name = photo_file(&name, kind.media_type());
+            names.entry(id.clone()).or_insert(name);
+        }
+    }
+    Ok(names)
+}
+
+/// Photos parmi `ids` dont le projet n'a pas la position ; `None` si elle n'était pas demandée.
+fn without_gps(
+    ws: &Workspace,
+    doc: &str,
+    ids: &[String],
+    keep_gps: bool,
+) -> Result<Option<usize>, CommandError> {
+    let assets = &ws.doc(doc)?.assets;
+    let missing = |id: &&String| {
+        let bytes = assets.get(*id);
+        bytes.is_none_or(|b| plancraft_io::photo::gps(b).is_none())
+    };
+    Ok(keep_gps.then(|| ids.iter().filter(missing).count()))
+}
+
+/// Range dans le document les photos déjà dans le paquet (`existing`), puis les photos `new`, lues
+/// et nettoyées ; rend leurs ressources.
 pub(crate) fn add_photos(
     ws: &mut Workspace,
     doc: &str,
-    paths: &[String],
+    new: Vec<NewPhoto>,
     existing: &[String],
     names: &BTreeMap<String, String>,
 ) -> Result<Vec<String>, CommandError> {
-    let max = ws.max_asset_bytes;
-    let mut loaded = Vec::new();
-    for (i, path) in paths.iter().enumerate() {
-        let bytes = ws
-            .env()
-            .read_file(path)
-            .map_err(|e| e.into_command_error().at(format!("/photos/{i}")))?;
-        let media_type = photo_type(&bytes, max, path).map_err(|e| e.at(format!("/photos/{i}")))?;
-        let name = path
-            .rsplit(['/', '\\'])
-            .next()
-            .filter(|n| !n.is_empty())
-            .map(str::to_owned);
-        loaded.push((sha256_hex(&bytes), media_type, name, bytes));
-    }
     let direct = !ws.replaying();
     let d = ws.doc(doc)?;
     // Une photo de l'historique a pu être admise avant ce contrôle : le rejeu la garde.
@@ -156,14 +271,18 @@ pub(crate) fn add_photos(
                 .param("asset_id", id.clone())
                 .at(format!("/asset_ids/{i}")));
         };
-        d.project.assets.entry(id.clone()).or_insert(Asset {
+        let asset = d.project.assets.entry(id.clone()).or_insert(Asset {
             media_type: kind.media_type().to_owned(),
             size,
-            name: names.get(id).cloned(),
+            name: None,
         });
+        if asset.name.is_none() {
+            asset.name = names.get(id).cloned();
+        }
     }
     let mut ids: Vec<String> = existing.to_vec();
-    for (id, media_type, name, bytes) in loaded {
+    for (bytes, media_type, name) in new {
+        let id = sha256_hex(&bytes);
         let size = bytes.len() as u64;
         d.assets
             .entry(id.clone())
@@ -171,7 +290,7 @@ pub(crate) fn add_photos(
         d.project.assets.entry(id.clone()).or_insert(Asset {
             media_type: media_type.to_owned(),
             size,
-            name,
+            name: Some(name),
         });
         ids.push(id);
     }
@@ -446,10 +565,20 @@ pub struct AddInput {
     pub severity: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comment: Option<String>,
-    /// Photos à joindre : fichiers de l'hôte (PNG, JPEG, WebP, TIFF).
+    /// Photos à joindre : fichiers de l'hôte (PNG, JPEG, WebP, TIFF). Elles entrent dans le projet
+    /// sans la position, la date ni l'appareil, avec un nom neutre.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub photos: Vec<String>,
-    /// Photos déjà dans le projet (`asset.add`), jointes avant celles de `photos`.
+    /// Photos à joindre, contenu en base64, pour un hôte sans fichiers comme le navigateur ;
+    /// jointes après celles de `photos`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub photos_base64: Vec<String>,
+    /// Garder dans le projet la position GPS des photos données par `photos` ou `photos_base64` ;
+    /// retirée par défaut. Lue dans les JPEG seulement.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep_gps: bool,
+    /// Photos déjà dans le projet (`asset.add`), jointes avant celles de `photos`. `asset.add`
+    /// en a retiré la position, sauf avec son `keep_gps`. Sans nom, elles en prennent un neutre.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub asset_ids: Vec<String>,
     /// Nom de fichier des photos de `asset_ids`, par ressource (rejeu).
@@ -470,6 +599,10 @@ pub struct AddOutput {
     pub number: u32,
     /// Photos jointes (ressources du projet).
     pub photos: Vec<String>,
+    /// Avec `keep_gps`, photos ajoutées dont le projet n'a pas la position : fichier sans position,
+    /// ou d'un autre type que JPEG.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub photos_without_gps: Option<usize>,
     /// Mur auquel le désordre est rattaché ; absent : désordre libre.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wall_id: Option<ProjectId>,
@@ -522,9 +655,16 @@ impl Mutation<Workspace> for DefectAdd {
         {
             return Err(invalid("/defect_id", "id_taken"));
         }
-        let inverse = restore(ws, &input.doc)?;
         let p = &ws.doc(&input.doc)?.project;
         let number = p.defects.iter().map(|d| d.number).max().unwrap_or(0) + 1;
+        let asset_names = asset_photo_names(
+            ws,
+            &input.doc,
+            &input.asset_ids,
+            &input.asset_names,
+            (number, 0),
+        )?;
+        let inverse = restore(ws, &input.doc)?;
         let mut d = Defect {
             id,
             number,
@@ -539,22 +679,26 @@ impl Mutation<Workspace> for DefectAdd {
             view_dir_deg: input.view_dir_deg.map(norm),
         };
         place(p, &mut d, input.position, asked_wall(ws, input.wall_id))?;
-        let photos = add_photos(
-            ws,
-            &input.doc,
-            &input.photos,
-            &input.asset_ids,
-            &input.asset_names,
-        )?;
+        let new = NewPhotos {
+            paths: (&input.photos, "photos"),
+            base64: (&input.photos_base64, "photos_base64"),
+            keep_gps: input.keep_gps,
+            number,
+            already: input.asset_ids.len(),
+        }
+        .read(ws, &input.doc)?;
+        let photos = add_photos(ws, &input.doc, new, &input.asset_ids, &asset_names)?;
         d.photos = photos.clone();
         let wall_id = d.wall.as_ref().map(|a| a.wall_id);
         ws.doc_mut(&input.doc)?.project.defects.push(d);
         let names = photo_names(ws, &input.doc, &photos)?;
+        let photos_without_gps = without_gps(ws, &input.doc, &photos, input.keep_gps)?;
         Ok(Done {
             output: AddOutput {
                 defect_id: id,
                 number,
                 photos,
+                photos_without_gps,
                 wall_id,
                 names,
             },
@@ -566,7 +710,9 @@ impl Mutation<Workspace> for DefectAdd {
     fn recorded_input(&self, input: &Value, output: &AddOutput) -> Value {
         let mut v = input.clone();
         if let Some(o) = v.as_object_mut() {
-            o.remove("photos");
+            for field in ["photos", "photos_base64", "keep_gps"] {
+                o.remove(field);
+            }
             o.insert("asset_ids".into(), serde_json::json!(output.photos));
             if !output.names.is_empty() {
                 o.insert("asset_names".into(), serde_json::json!(output.names));
@@ -603,10 +749,17 @@ pub struct UpdateInput {
     /// Commentaire ; vide : effacé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comment: Option<String>,
-    /// Photos à ajouter : fichiers de l'hôte.
+    /// Photos à ajouter : fichiers de l'hôte ; nettoyées comme dans `defect.add`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub add_photos: Vec<String>,
-    /// Photos à ajouter, déjà dans le projet.
+    /// Photos à ajouter, contenu en base64 ; après celles de `add_photos`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub add_photos_base64: Vec<String>,
+    /// Garder dans le projet la position GPS des photos données par `add_photos` ou
+    /// `add_photos_base64` ; retirée par défaut. Lue dans les JPEG seulement.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep_gps: bool,
+    /// Photos à ajouter, déjà dans le projet, comme dans `defect.add`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub asset_ids: Vec<String>,
     /// Nom de fichier des photos de `asset_ids`, par ressource (rejeu).
@@ -629,6 +782,10 @@ pub struct DefectOutput {
     pub defect_id: ProjectId,
     /// Photos du repère après modification (ressources).
     pub photos: Vec<String>,
+    /// Avec `keep_gps`, photos ajoutées dont le projet n'a pas la position : fichier sans position,
+    /// ou d'un autre type que JPEG.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub photos_without_gps: Option<usize>,
     /// Mur auquel le désordre est rattaché ; absent : désordre libre.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wall_id: Option<ProjectId>,
@@ -669,6 +826,13 @@ impl Mutation<Workspace> for DefectUpdate {
             input.severity.unwrap_or(current.severity),
             input.view_dir_deg.flatten(),
         )?;
+        let asset_names = asset_photo_names(
+            ws,
+            &input.doc,
+            &input.asset_ids,
+            &input.asset_names,
+            (current.number, current.photos.len()),
+        )?;
         let inverse = restore(ws, &input.doc)?;
         let mut placed = current.clone();
         if input.position.is_some() || input.wall_id.is_some() {
@@ -676,13 +840,16 @@ impl Mutation<Workspace> for DefectUpdate {
             let p = &ws.doc(&input.doc)?.project;
             place(p, &mut placed, at, asked_wall(ws, input.wall_id))?;
         }
-        let added = add_photos(
-            ws,
-            &input.doc,
-            &input.add_photos,
-            &input.asset_ids,
-            &input.asset_names,
-        )?;
+        let new = NewPhotos {
+            paths: (&input.add_photos, "add_photos"),
+            base64: (&input.add_photos_base64, "add_photos_base64"),
+            keep_gps: input.keep_gps,
+            number: current.number,
+            already: current.photos.len() + input.asset_ids.len(),
+        }
+        .read(ws, &input.doc)?;
+        let added = add_photos(ws, &input.doc, new, &input.asset_ids, &asset_names)?;
+        let photos_without_gps = without_gps(ws, &input.doc, &added, input.keep_gps)?;
         let d = &mut ws.doc_mut(&input.doc)?.project.defects[i];
         *d = placed;
         if let Some(k) = input.kind {
@@ -710,6 +877,7 @@ impl Mutation<Workspace> for DefectUpdate {
             output: DefectOutput {
                 defect_id: input.defect_id,
                 photos,
+                photos_without_gps,
                 wall_id,
                 names,
             },
@@ -721,7 +889,10 @@ impl Mutation<Workspace> for DefectUpdate {
     fn recorded_input(&self, input: &Value, output: &DefectOutput) -> Value {
         let mut v = input.clone();
         if let Some(o) = v.as_object_mut() {
-            if o.remove("add_photos").is_some() {
+            o.remove("keep_gps");
+            let fields = ["add_photos", "add_photos_base64", "asset_ids"];
+            let new = fields.map(|f| o.remove(f).is_some());
+            if new.contains(&true) {
                 o.insert("asset_ids".into(), serde_json::json!(output.photos));
                 if !output.names.is_empty() {
                     o.insert("asset_names".into(), serde_json::json!(output.names));

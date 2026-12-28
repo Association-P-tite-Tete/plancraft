@@ -20,6 +20,7 @@ const t = translator({
   "defect-severity-2": "moyenne",
   "defect-severity-3": "grave",
   "defect-photo-invalid": "Photo refusée",
+  "defect-panel-no-gps": "{ $count } sans position",
 });
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3];
 const JPEG = [0xff, 0xd8, 0xff, 0xe0, 9];
@@ -45,7 +46,6 @@ function setup() {
       const key = cmd === "ui_call" ? args.command : cmd;
       if (answers[key]) return answers[key](args);
       if (key === "defect.list") return { defects: DEFECTS };
-      if (key === "asset.add") return { asset_id: `sha-${args.args.name}` };
       return null;
     },
   };
@@ -175,11 +175,23 @@ describe("panneau Désordres (S24.19)", () => {
     expect(names).toEqual(["ui_set_level", "selection.set", "view.fit"]);
   });
 
-  it("REQ-08 : photo déposée, ajoutée comme ressource puis au désordre", async () => {
+  it("REQ-08 : photo déposée, ajoutée au désordre en une opération", async () => {
     const c = await panel();
     await dropOn(c.querySelector("[data-defect-row=D2]"), [file(JPEG, "fissure.jpg", "image/jpeg")]);
-    await waitFor(() => expect(calls("defect.update")).toEqual([{ doc: "doc-1", defect_id: "D2", asset_ids: ["sha-fissure.jpg"] }]));
-    expect(calls("asset.add")).toEqual([{ doc: "doc-1", media_type: "image/jpeg", base64: base64(new Uint8Array(JPEG)), name: "fissure.jpg" }]);
+    await waitFor(() => expect(calls("defect.update")).toEqual([{ doc: "doc-1", defect_id: "D2", add_photos_base64: [base64(new Uint8Array(JPEG))] }]));
+    expect(calls("asset.add")).toEqual([]);
+  });
+
+  it("la position GPS d'une photo n'est gardée que si la case est cochée", async () => {
+    const c = await panel();
+    await fireEvent.click(c.querySelector("[data-defect-keep-gps]"));
+    await dropOn(c.querySelector("[data-defect-row=D2]"), [file(JPEG, "fissure.jpg", "image/jpeg")]);
+    await waitFor(() => expect(calls("defect.update")[0]?.keep_gps).toBe(true));
+    expect(c.querySelector("[data-defect-no-gps]")).toBeNull();
+    // Une photo sans position lisible : le panneau le dit.
+    answers["defect.update"] = () => ({ defect_id: "D2", photos: ["b"], photos_without_gps: 1 });
+    await dropOn(c.querySelector("[data-defect-row=D2]"), [file(PNG, "a.png", "image/png")]);
+    await waitFor(() => expect(c.querySelector("[data-defect-no-gps]")?.textContent).toBe("1 sans position"));
   });
 
   it("REQ-12 : un fichier qui n'est ni PNG ni JPEG est refusé, sans rien ajouter", async () => {

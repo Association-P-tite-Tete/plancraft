@@ -199,11 +199,16 @@ impl Mutation<Workspace> for UnderlayImport {
         }
         let (bytes, file_name): (Arc<Vec<u8>>, Option<String>) =
             match (&input.path, &input.asset_id) {
+                // Photo d'un plan : sans la position ni l'appareil.
                 (Some(path), None) => (
                     Arc::new(
-                        ws.env()
-                            .read_file(path)
-                            .map_err(|e| e.into_command_error())?,
+                        plancraft_io::metadata::strip(
+                            &ws.env()
+                                .read_file(path)
+                                .map_err(|e| e.into_command_error())?,
+                            false,
+                        )
+                        .map_err(|e| convert(e, 1))?,
                     ),
                     file_name(path),
                 ),
@@ -793,6 +798,7 @@ impl Mutation<Workspace> for UnderlayDelete {
                     blob: Some(asset_id),
                     media_type: a.media_type,
                     name: a.name,
+                    keep_gps: false,
                 };
                 let steps = vec![Inverse::new(AssetAdd::NAME, add), inverse];
                 Inverse::new(CommandSequence::NAME, SequenceInput { doc, steps })

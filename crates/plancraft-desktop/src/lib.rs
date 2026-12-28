@@ -1068,25 +1068,31 @@ impl Desktop {
     }
 
     /// Récupérations à proposer au démarrage (REQ-01, REQ-03) : plus récentes que leur fichier,
-    /// ou illisibles (REQ-10).
+    /// ou avec du travail qu'il n'a pas, ou illisibles (REQ-10). Celles d'un projet ouvert dans un
+    /// autre programme ne sont pas proposées.
     pub fn recoveries(&mut self) -> Result<Vec<Value>, UiError> {
         let out = self.execute("recovery.list", json!({}))?;
         Ok(out["items"]
             .as_array()
             .into_iter()
             .flatten()
-            .filter(|i| i["newer_than_file"] == true || i["unreadable"] == true)
+            .filter(|i| i["in_use"] != true)
+            .filter(|i| {
+                ["newer_than_file", "missing_from_file", "unreadable"]
+                    .iter()
+                    .any(|k| i[*k] == true)
+            })
             .cloned()
             .collect())
     }
 
     /// Restaurer (REQ-04) : la récupération devient le projet affiché, modifié, lié à son
     /// fichier d'origine.
-    pub fn restore_recovery(&mut self, project_id: &str) -> Result<String, UiError> {
+    pub fn restore_recovery(&mut self, item: &Value) -> Result<String, UiError> {
         let _ = self.settle_sun();
         let pass = self.autosave_pass.clone();
         let _pass = pass.lock().unwrap_or_else(|e| e.into_inner());
-        let out = self.execute("recovery.open", json!({ "project_id": project_id }))?;
+        let out = self.execute("recovery.open", recovery_target(item))?;
         let doc = out["doc"].as_str().unwrap_or_default().to_owned();
         self.note_path(&out);
         // Projet déjà affiché : son travail non enregistré est gardé.
@@ -1107,10 +1113,10 @@ impl Desktop {
 
     /// Comparer à l'enregistré (REQ-03) : écart entre la récupération et son fichier
     /// (`model.compare`), sans rien ouvrir ni retirer. `None` sans fichier d'origine.
-    pub fn compare_recovery(&mut self, project_id: &str) -> Result<Option<Value>, UiError> {
-        let pass = self.autosave_pass.clone();
-        let _pass = pass.lock().unwrap_or_else(|e| e.into_inner());
-        let out = self.execute("recovery.open", json!({ "project_id": project_id }))?;
+    pub fn compare_recovery(&mut self, item: &Value) -> Result<Option<Value>, UiError> {
+        let mut target = recovery_target(item);
+        target["preview"] = true.into();
+        let out = self.execute("recovery.open", target)?;
         let doc = out["doc"].as_str().unwrap_or_default().to_owned();
         let path = self.ws().doc(&doc).ok().and_then(|d| d.path.clone());
         let result = match path {
@@ -1119,14 +1125,21 @@ impl Desktop {
                 .map(Some),
             None => Ok(None),
         };
-        // Document de comparaison retiré sans `project.close`, qui effacerait la récupération.
-        self.ws().docs.remove(&doc);
+        self.execute("project.close", json!({ "doc": doc }))?;
         result
     }
 
     /// Abandonner (REQ-05) : la récupération va dans les archives datées.
-    pub fn discard_recovery(&mut self, project_id: &str) -> Result<Value, UiError> {
-        self.execute("recovery.discard", json!({ "project_id": project_id }))
+    pub fn discard_recovery(&mut self, item: &Value) -> Result<Value, UiError> {
+        self.execute("recovery.discard", recovery_target(item))
+    }
+
+    /// Ouvre un travail mis de côté (`archive.kept`), sans fichier et à enregistrer ; il reste dans la
+    /// liste jusqu'à ce que l'utilisateur le supprime.
+    pub fn open_kept(&mut self, project_id: &str, archive_id: &str) -> Result<String, UiError> {
+        let input = json!({ "project_id": project_id, "archive_id": archive_id });
+        let out = self.execute("archive.restore", input)?;
+        self.show(out["doc"].as_str().unwrap_or_default())
     }
 
     /// Format reconnu d'un fichier (S25.9/REQ-06), pour savoir avant `open_any` si le projet
@@ -5177,6 +5190,11 @@ impl Desktop {
             }
         }
     }
+}
+
+/// Récupération visée, d'après un élément de `recovery.list`.
+fn recovery_target(item: &Value) -> Value {
+    json!({ "project_id": item["project_id"], "slot": item["slot"] })
 }
 
 /// Textes de l'interface de la langue `lang` : clés `app-*`, `menu-*`, `inspector-*`,

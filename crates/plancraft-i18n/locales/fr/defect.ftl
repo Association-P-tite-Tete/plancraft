@@ -32,3 +32,6 @@ defect-panel-sort-desc = Tri : du plus grave au moins grave
 defect-panel-sort-asc = Tri : du moins grave au plus grave
 defect-panel-report = Rapport de visite
 defect-photo-invalid = Photo refusée : seules les images PNG et JPEG sont acceptées.
+defect-photo-name = Désordre { $n }, photo { $photo }
+defect-panel-keep-gps = Garder la position GPS des photos ajoutées
+defect-panel-no-gps = Position non gardée pour { $count } photo(s) : aucune lisible dans le fichier. Seules les photos JPEG peuvent la garder.

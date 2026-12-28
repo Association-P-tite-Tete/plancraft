@@ -27,8 +27,8 @@ signed and checked by Apple.
 
 ## Where your projects are
 
-- **Browser**: in this browser, on this device. The **{{t:web-stored}}** button lists them. Your
-  projects are not sent to a server. Clearing the browser data deletes them too: keep a copy with
+- **Browser**: in this browser, on this device. The **{{t:web-stored}}** button lists them and lets
+  you delete them one by one. Your projects are not sent to a server. Clearing the browser data deletes them too: keep a copy with
   **{{t:menu-file-save_as}}**.
 - **Desktop**: in the `.plancraft` file you save, wherever you want.
 

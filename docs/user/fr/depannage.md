@@ -58,6 +58,13 @@ Au démarrage suivant, la fenêtre **{{t:recovery-title}}** propose les modifica
 fenêtre sans choisir, elles sont proposées de nouveau la fois suivante. Si plusieurs projets sont
 proposés, ils se reprennent un par un : les autres reviennent au démarrage suivant.
 
+Le travail rangé dans les archives reste sur votre ordinateur. Pour le revoir, ouvrez
+**Préférences** (Ctrl+,), onglet **{{t:prefs-kept-title}}** : chaque ligne s'ouvre comme un nouveau
+projet, à enregistrer où vous voulez, ou se supprime pour de bon.
+
+Si le même projet est ouvert deux fois, chacun a sa copie : fermer ou enregistrer l'un ne touche pas
+au travail de l'autre.
+
 ## Mon plan imprimé n'est pas à l'échelle
 
 Dans la fenêtre d'impression, choisissez la taille réelle (100 %), jamais « ajuster à la page »

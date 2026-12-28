@@ -254,7 +254,7 @@ fn fond_supprime_puis_rouvert() {
     }
 }
 
-/// Une photo ajoutée ou retirée après coup garde son nom de fichier.
+/// Une photo ajoutée ou retirée après coup garde le nom donné par PlanCraft.
 #[test]
 fn photo_ajoutee_apres_coup() {
     let mut t = T::new();
@@ -267,7 +267,7 @@ fn photo_ajoutee_apres_coup() {
     );
     let made = t.project();
     let name = made.assets.values().next().unwrap().name.as_deref();
-    assert_eq!(name, Some("photo.png"));
+    assert_eq!(name, Some("Désordre 1, photo 1.png"));
     t.undo();
     assert_eq!(t.project(), start);
     t.reopen();

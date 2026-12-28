@@ -43,7 +43,11 @@ Fissure, humidité, bois abîmé : notez-les sur le plan pendant la visite.
 2. Sélectionnez le repère pour choisir son type, sa gravité de 1 à 3 et écrire un commentaire dans
    **{{t:panel-inspector-name}}**.
 3. Ouvrez le panneau **{{t:panel-defects-name}}** avec le bouton + de la colonne de droite. Il liste
-   les repères ; déposez une photo sur une ligne pour l'ajouter.
+   les repères ; déposez une photo sur une ligne pour l'ajouter. La
+   position GPS et le nom du fichier n'entrent pas dans le projet ; cochez
+   **{{t:defect-panel-keep-gps}}** avant l'ajout pour garder la position
+   (photos JPEG seulement). Annuler cet ajout ne suffit pas à retirer la position du fichier
+   enregistré : elle y reste tant que l'ajout peut être rétabli.
 4. **{{t:defect-panel-report}}** produit un PDF avec le plan repéré et la liste.
 
 Copier un mur ne copie pas ses repères.

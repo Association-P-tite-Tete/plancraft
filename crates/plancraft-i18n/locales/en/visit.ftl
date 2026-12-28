@@ -10,3 +10,4 @@ visit-report-severity = Severity: { $severity }/3 ({ $label })
 visit-report-direction = Viewing direction: { $degrees }°
 visit-report-comment = Comment:
 visit-report-gps = Photo { $photo }: GPS position { $lat }, { $lon }
+visit-report-no-gps = Photo { $photo }: GPS position not kept in the project

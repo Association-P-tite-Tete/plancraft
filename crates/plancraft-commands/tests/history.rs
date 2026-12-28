@@ -380,7 +380,7 @@ fn random_steps(t: &mut T, seed: u64, steps: usize) {
                     "asset.add",
                     json!({
                         "doc": doc,
-                        "media_type": "image/png",
+                        "media_type": "image/svg+xml",
                         "base64": base64::engine::general_purpose::STANDARD.encode(bytes),
                     }),
                 );
@@ -466,7 +466,7 @@ fn rejeu_en_echec_nomme_l_operation() {
     let doc = t.doc.clone();
     let id = t.run(
         "asset.add",
-        json!({"doc": doc, "media_type": "image/png", "base64": "aGVsbG8="}),
+        json!({"doc": doc, "media_type": "image/svg+xml", "base64": "aGVsbG8="}),
     )["asset_id"]
         .clone();
     let op_id = t.list()["ops"][0]["op_id"].clone();
@@ -634,7 +634,7 @@ fn ressource_annulee_puis_retablie() {
     let doc = t.doc.clone();
     let id = t.run(
         "asset.add",
-        json!({"doc": doc, "media_type": "image/png", "base64": "aGVsbG8="}),
+        json!({"doc": doc, "media_type": "image/svg+xml", "base64": "aGVsbG8="}),
     )["asset_id"]
         .as_str()
         .unwrap()

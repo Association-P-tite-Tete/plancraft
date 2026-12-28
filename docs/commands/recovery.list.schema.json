@@ -18,6 +18,14 @@
     "$defs": {
       "RecoveryItem": {
         "properties": {
+          "in_use": {
+            "description": "Tenue par un autre programme où ce projet est ouvert : ni à reprendre, ni à abandonner.",
+            "type": "boolean"
+          },
+          "missing_from_file": {
+            "description": "Pas plus récente que son fichier, mais avec du travail qu'il ne contient pas : ce projet était\nouvert deux fois, et l'autre a été enregistré après.",
+            "type": "boolean"
+          },
           "name": {
             "description": "Nom du projet dans la récupération (vide si elle est illisible).",
             "type": "string"
@@ -48,6 +56,12 @@
             ],
             "description": "Date de la récupération (UTC) ; absente si elle est illisible."
           },
+          "slot": {
+            "description": "Numéro de la récupération, à redonner à `recovery.open` et `recovery.discard` : un projet\nouvert plusieurs fois en a plusieurs.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "unreadable": {
             "description": "Récupération illisible : gardée, à ouvrir à la main depuis son dossier (REQ-10).",
             "type": "boolean"
@@ -55,6 +69,7 @@
         },
         "required": [
           "project_id",
+          "slot",
           "name",
           "newer_than_file"
         ],

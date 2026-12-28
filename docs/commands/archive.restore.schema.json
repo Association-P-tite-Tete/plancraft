@@ -9,6 +9,7 @@
     "invalid_input",
     "invalid_project",
     "io_error",
+    "recovery_in_use",
     "schema_too_new"
   ],
   "input": {
@@ -16,18 +17,29 @@
     "additionalProperties": false,
     "properties": {
       "archive_id": {
-        "description": "Archive (`archive.list`) ou `recovery` pour la sauvegarde de récupération.",
+        "description": "Archive (`archive.list`), ou identifiant donné par l'avertissement `recovery_available`\n(`recovery`, `recovery-2`…) pour une sauvegarde de récupération, avec `doc` seulement.",
         "type": "string",
         "x-plancraft-mode": "simple"
       },
       "doc": {
-        "description": "Document dont on ouvre une archive.",
-        "type": "string",
+        "description": "Document dont on ouvre une archive ; sinon `project_id`.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "project_id": {
+        "description": "Projet dont on ouvre une archive sans qu'il soit ouvert (`archive.kept`).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       }
     },
     "required": [
-      "doc",
       "archive_id"
     ],
     "title": "RestoreInput",

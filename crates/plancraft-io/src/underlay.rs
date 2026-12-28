@@ -168,6 +168,10 @@ pub fn reduced_image(bytes: &[u8], max: u32) -> Result<Raster, UnderlayError> {
             .into_decoder()
             .map_err(invalid)?;
     let orientation = decoder.orientation().map_err(invalid)?;
+    // Mêmes limites que `decode_image`.
+    let mut limits = image::Limits::default();
+    limits.reserve(decoder.total_bytes()).map_err(invalid)?;
+    decoder.set_limits(limits).map_err(invalid)?;
     let mut img = image::DynamicImage::from_decoder(decoder).map_err(invalid)?;
     if img.width().max(img.height()) > max {
         img = img.thumbnail(max, max);
@@ -182,7 +186,7 @@ pub fn reduced_image(bytes: &[u8], max: u32) -> Result<Raster, UnderlayError> {
 }
 
 /// Orientation notée dans l'image (EXIF) ; aucune si elle est absente ou illisible.
-fn orientation(bytes: &[u8]) -> Result<image::metadata::Orientation, UnderlayError> {
+pub(crate) fn orientation(bytes: &[u8]) -> Result<image::metadata::Orientation, UnderlayError> {
     use image::ImageDecoder;
     let mut decoder =
         image::ImageReader::with_format(std::io::Cursor::new(bytes), image_format(bytes)?)
@@ -222,16 +226,32 @@ pub fn upright(bytes: &[u8]) -> std::borrow::Cow<'_, [u8]> {
     };
     let img = image::RgbaImage::from_raw(r.width, r.height, r.rgba).expect("taille cohérente");
     let mut out = std::io::Cursor::new(Vec::new());
-    let done = if format == image::ImageFormat::Jpeg {
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, UPRIGHT_JPEG_QUALITY)
-            .encode_image(&image::DynamicImage::ImageRgba8(img).into_rgb8())
-    } else {
-        img.write_to(&mut out, format)
-    };
-    match done {
+    if format == image::ImageFormat::Jpeg {
+        return fine_jpeg(img).into();
+    }
+    match img.write_to(&mut out, format) {
         Ok(()) => out.into_inner().into(),
         Err(_) => bytes.into(),
     }
+}
+
+/// Encodage JPEG d'une image gardée dans le projet à la place de son fichier.
+fn fine_jpeg(img: image::RgbaImage) -> Vec<u8> {
+    let mut out = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, UPRIGHT_JPEG_QUALITY)
+        .encode_image(&image::DynamicImage::ImageRgba8(img).into_rgb8())
+        .expect("encodage JPEG");
+    out
+}
+
+/// Pixels redressés de `bytes`, encodés de nouveau : JPEG pour un JPEG, PNG sans perte sinon.
+pub(crate) fn encode_again(bytes: &[u8]) -> Result<Vec<u8>, UnderlayError> {
+    let r = decode_upright(bytes)?;
+    if sniff(bytes) != Some(Kind::Jpeg) {
+        return Ok(r.to_png());
+    }
+    let img = image::RgbaImage::from_raw(r.width, r.height, r.rgba).expect("taille cohérente");
+    Ok(fine_jpeg(img))
 }
 
 /// Grand côté d'une photo gardée sans ses métadonnées, en pixels : une page A4 à 300 points par
@@ -631,6 +651,37 @@ fn pdf_with_resources(pages: &[([f64; 2], &str)], resources: &str) -> Vec<u8> {
         .as_bytes(),
     );
     out
+}
+
+/// Fichier PNG ou TIFF de quelques octets qui annonce 600 000 pixels de côté (essais).
+pub fn oversized(kind: Kind) -> Vec<u8> {
+    const SIDE: u32 = 600_000;
+    let one = Raster {
+        width: 1,
+        height: 1,
+        rgba: vec![255; 4],
+    };
+    let mut bytes = encode_image(&one, kind);
+    if kind == Kind::Png {
+        bytes[16..20].copy_from_slice(&SIDE.to_be_bytes());
+        bytes[20..24].copy_from_slice(&SIDE.to_be_bytes());
+        let crc = crate::metadata::crc32(&bytes[12..29]);
+        bytes[29..33].copy_from_slice(&crc.to_be_bytes());
+        return bytes;
+    }
+    // Répertoire TIFF : largeur (256), hauteur (257) et lignes par bande (278).
+    let ifd = u32::from_le_bytes(bytes[4..8].try_into().expect("quatre octets")) as usize;
+    let count = usize::from(u16::from_le_bytes([bytes[ifd], bytes[ifd + 1]]));
+    for entry in (0..count).map(|i| ifd + 2 + 12 * i) {
+        if matches!(
+            u16::from_le_bytes([bytes[entry], bytes[entry + 1]]),
+            256 | 257 | 278
+        ) {
+            bytes[entry + 2..entry + 4].copy_from_slice(&4u16.to_le_bytes());
+            bytes[entry + 8..entry + 12].copy_from_slice(&SIDE.to_le_bytes());
+        }
+    }
+    bytes
 }
 
 /// Encode une image RGBA dans le format `kind`, image seulement.

@@ -8,6 +8,7 @@
     "file_not_found",
     "invalid_input",
     "io_error",
+    "unsupported_image",
     "unsupported_media_type"
   ],
   "input": {
@@ -36,13 +37,18 @@
         "type": "string",
         "x-plancraft-mode": "simple"
       },
+      "keep_gps": {
+        "description": "Garder la position GPS d'une photo JPEG ; retirée par défaut. La date, l'appareil et les\ncommentaires d'une image partent toujours.",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
       "media_type": {
         "description": "Type de média : `image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`,\n`application/pdf` ou `model/gltf-binary`.",
         "type": "string",
         "x-plancraft-mode": "simple"
       },
       "name": {
-        "description": "Nom d'origine, pour l'affichage.",
+        "description": "Nom affiché, gardé tel quel dans le projet et son historique : ne pas y mettre l'adresse\nou le client.",
         "type": [
           "string",
           "null"
@@ -71,7 +77,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
       "asset_id": {
-        "description": "Identifiant de la ressource : empreinte SHA-256 du contenu.",
+        "description": "Identifiant de la ressource : empreinte SHA-256 du contenu gardé dans le projet.",
         "type": "string"
       }
     },

@@ -45,6 +45,12 @@ impl Env for TestEnv {
             .insert(path.to_owned(), bytes.to_vec());
         Ok(())
     }
+    fn spill_write(&self, key: &str, bytes: &[u8]) -> Result<(), IoError> {
+        self.write_file_atomic(&format!("spill/{key}"), bytes)
+    }
+    fn spill_read(&self, key: &str) -> Result<Vec<u8>, IoError> {
+        self.read_file(&format!("spill/{key}"))
+    }
 }
 
 struct T {
@@ -187,7 +193,7 @@ fn req02_req03_photos_jointes_et_ouverture() {
     let shown = &list["defects"][0];
     assert_eq!(shown["comment"], "Traces sous la fenêtre");
     assert_eq!(shown["kind_label"], "Humidité");
-    assert_eq!(shown["photos"][1]["name"], "p2.jpg");
+    assert_eq!(shown["photos"][1]["name"], "Désordre 1, photo 2.jpg");
     // Une photo de plus, puis retrait de la première.
     t.file("/visite/p3.jpg", photo(90, None));
     let id = out["defect_id"].clone();
@@ -264,12 +270,13 @@ fn req05_req06_rapport_de_visite_sans_gps() {
             "defect.add",
             json!({"level_id": t.level, "position": [1000.0 * i as f64, 500.0], "kind": kind,
                    "severity": 1 + i, "comment": format!("Constat {}", i + 1),
-                   "photos": ["/visite/gps.jpg"], "view_dir_deg": 45.0}),
+                   "photos": ["/visite/gps.jpg"], "keep_gps": i == 1, "view_dir_deg": 45.0}),
         );
     }
     let out = t.ok("visit.report", json!({"path": "/visite/rapport.pdf"}));
     // Plan repéré puis trois fiches.
     assert_eq!(out["pages"], 4);
+    assert!(out.get("photos_without_gps").is_none());
     let bytes = t.env.files.lock().unwrap()["/visite/rapport.pdf"].clone();
     assert_eq!(Pdf::new(bytes.clone()).unwrap().pages().len(), 4);
     // Les photos ne sont reprises que par leurs pixels : aucun segment EXIF dans le PDF.
@@ -281,14 +288,352 @@ fn req05_req06_rapport_de_visite_sans_gps() {
         assert!(!text.contains("GPS"), "{text}");
     }
     // Sur demande, la position est écrite sur les fiches.
-    t.ok(
+    let out = t.ok(
         "visit.report",
         json!({"path": "/visite/gps.pdf", "keep_gps": true}),
     );
+    assert_eq!(out["photos_without_gps"], 2);
     let bytes = t.env.files.lock().unwrap()["/visite/gps.pdf"].clone();
     if let Some(text) = pdf_text(&bytes, "gps") {
-        assert!(text.contains("47.322000"), "{text}");
+        // Gardée pour une seule des trois photos.
+        assert_eq!(text.matches("47.322000").count(), 1, "{text}");
+        assert_eq!(text.matches("position GPS pas gardée").count(), 2, "{text}");
     }
+}
+
+/// La position, le nom du fichier et l'appareil ne restent pas dans le projet, sauf la position
+/// quand on la demande ; ni dans son fichier, ni dans son historique.
+#[test]
+fn photo_jointe_sans_position_ni_nom() {
+    let mut t = T::new();
+    t.file(
+        "/visite/12 rue des Lilas.jpg",
+        photo(120, Some((47.322, 5.0415))),
+    );
+    let add = |keep: bool| {
+        json!({"level_id": t.level, "position": [0.0, 0.0], "kind": "crack", "severity": 1,
+               "photos": ["/visite/12 rue des Lilas.jpg"], "keep_gps": keep})
+    };
+    let (plain, kept) = (add(false), add(true));
+    let id = |out: &Value| out["photos"][0].as_str().unwrap().to_owned();
+    let plain = id(&t.ok("defect.add", plain));
+    let bytes = |t: &T, id: &str| t.ws.docs[&t.doc].assets[id].clone();
+    assert!(plancraft_io::photo::gps(&bytes(&t, &plain)).is_none());
+    assert!(!bytes(&t, &plain).windows(4).any(|w| w == b"Exif"));
+    assert_eq!(
+        t.project().assets[&plain].name.as_deref(),
+        Some("Désordre 1, photo 1.jpg")
+    );
+    t.ok("project.save", json!({"path": "/visite/projet.plancraft"}));
+    let file = t.env.files.lock().unwrap()["/visite/projet.plancraft"].clone();
+    let archive = plancraft_model::read_archive(&file).unwrap();
+    let text = format!(
+        "{:?}",
+        archive
+            .extra
+            .values()
+            .map(|b| String::from_utf8_lossy(b))
+            .collect::<Vec<_>>()
+    );
+    assert!(text.contains("defect.add") && !text.contains("Lilas"));
+
+    let kept = id(&t.ok("defect.add", kept));
+    let (lat, lon) = plancraft_io::photo::gps(&bytes(&t, &kept)).unwrap();
+    assert!((lat - 47.322).abs() < 1e-5 && (lon - 5.0415).abs() < 1e-5);
+}
+
+impl T {
+    /// Photo du client, avec sa position, ajoutée au projet sans nom.
+    fn client_photo(&mut self, shade: u8, keep_gps: bool) -> String {
+        let out = self.ok("asset.add", self.client_input(shade, keep_gps));
+        out["asset_id"].as_str().unwrap().to_owned()
+    }
+
+    fn client_input(&self, shade: u8, keep_gps: bool) -> Value {
+        let path = "/visite/12 rue des Lilas.jpg";
+        self.file(path, photo(shade, Some((47.322, 5.0415))));
+        json!({"path": path, "media_type": "image/jpeg", "keep_gps": keep_gps})
+    }
+
+    /// Désordre à créer avec les ressources `ids`.
+    fn with_assets(&self, ids: Value) -> Value {
+        json!({"level_id": self.level, "position": [0.0, 0.0], "kind": "crack", "severity": 1,
+               "asset_ids": ids})
+    }
+
+    /// Fichier enregistré, noms et contenus de l'archive mis bout à bout.
+    fn saved(&mut self) -> Vec<u8> {
+        self.ok("project.save", json!({"path": "/visite/p.plancraft"}));
+        let file = self.env.files.lock().unwrap()["/visite/p.plancraft"].clone();
+        let a = plancraft_model::read_archive(&file).unwrap();
+        let mut all = plancraft_model::write_project(&a.project);
+        a.assets.values().for_each(|b| all.extend(b.iter()));
+        for (name, bytes) in &a.extra {
+            all.extend(name.as_bytes());
+            all.extend(bytes);
+        }
+        all
+    }
+
+    /// Ni la position, ni le chemin, ni l'empreinte de la photo d'origine dans le fichier.
+    fn check_no_original(&mut self, case: &str) {
+        let raw = plancraft_model::sha256_hex(&photo(120, Some((47.322, 5.0415))));
+        let all = self.saved();
+        for gone in ["Lilas", "Exif", raw.as_str()] {
+            let found = all.windows(gone.len()).any(|w| w == gone.as_bytes());
+            assert!(!found, "{gone} ({case})");
+        }
+    }
+
+    fn undo(&mut self, n: usize) {
+        (0..n).for_each(|_| drop(self.ok("history.undo", json!({}))));
+    }
+
+    fn redo(&mut self, n: usize) {
+        (0..n).for_each(|_| drop(self.ok("history.redo", json!({}))));
+    }
+
+    fn replayed(&mut self) -> plancraft_model::Project {
+        let copy = self.ok("history.replay", json!({}))["doc"].clone();
+        self.ws.docs[copy.as_str().unwrap()].project.clone()
+    }
+}
+
+/// Une photo ajoutée par `asset.add` n'a déjà plus sa position : l'original n'est ni dans le
+/// projet, ni dans son historique, même si elle a été retirée puis remise. Jointe à un désordre,
+/// elle prend un nom neutre, que l'annulation lui reprend.
+#[test]
+fn ressource_jointe_sans_original() {
+    let mut t = T::new();
+    let id = t.client_photo(120, false);
+    t.ok("asset.remove", json!({"asset_id": id}));
+    // Encore dans le document : jointe, elle prend aussi un nom neutre.
+    t.ok("defect.add", t.with_assets(json!([id])));
+    let name = t.project().assets[&id].name.clone();
+    assert_eq!(name.as_deref(), Some("Désordre 1, photo 1.jpg"));
+    t.undo(1);
+    assert_eq!(t.client_photo(120, false), id);
+    let out = t.ok("defect.add", t.with_assets(json!([])));
+    let update = json!({"defect_id": out["defect_id"], "asset_ids": [id]});
+    let out = t.ok("defect.update", update);
+    assert_eq!(out["photos"], json!([id]));
+    let name = |t: &T| t.project().assets[&id].name.clone();
+    assert_eq!(name(&t).as_deref(), Some("Désordre 1, photo 1.jpg"));
+    t.check_no_original("direct");
+    let done = t.project().clone();
+    let again = t.replayed();
+    assert_eq!(
+        (&again.defects, &again.assets),
+        (&done.defects, &done.assets)
+    );
+    t.undo(1);
+    assert_eq!(name(&t), None);
+    t.undo(4);
+    assert!(t.project().assets.is_empty() && t.project().defects.is_empty());
+    t.redo(5);
+    assert_eq!(t.project().defects, done.defects);
+    assert_eq!(t.project().assets, done.assets);
+    // Un nom choisi à l'ajout reste.
+    let mut named = t.client_input(30, false);
+    named["name"] = json!("fissure.jpg");
+    let id = t.ok("asset.add", named)["asset_id"].clone();
+    t.ok("defect.add", t.with_assets(json!([id])));
+    let asset = &t.project().assets[id.as_str().unwrap()];
+    assert_eq!(asset.name.as_deref(), Some("fissure.jpg"));
+}
+
+/// Une proposition qui ajoute une photo et la joint à deux désordres s'applique, et n'apporte
+/// l'original ni au projet, ni à une variante tirée d'elle.
+#[test]
+fn ressource_jointe_par_une_proposition() {
+    let id = {
+        let mut t = T::new();
+        t.client_photo(120, false)
+    };
+    for as_variant in [false, true] {
+        let mut t = T::new();
+        let add = json!({"command": "asset.add", "input": t.client_input(120, false)});
+        let defect = json!({"command": "defect.add", "input": t.with_assets(json!([id]))});
+        let steps = json!([add, defect, defect]);
+        let out = t.ok(
+            "proposal.create",
+            json!({"title": "Photos", "steps": steps}),
+        );
+        let proposal = json!({"proposal_id": out["proposal_id"]});
+        if as_variant {
+            let mut input = proposal;
+            input["name"] = json!("Photos");
+            let variant = t.ok("variant.create", input)["variant_id"].clone();
+            t.ok("variant.switch", json!({"variant_id": variant}));
+        } else {
+            t.ok("proposal.apply", proposal);
+            let done = t.project().clone();
+            assert_eq!(t.replayed().defects, done.defects);
+            t.undo(1);
+            assert!(t.project().defects.is_empty());
+            t.redo(1);
+            assert_eq!(t.project().defects, done.defects);
+        }
+        assert_eq!(t.project().defects.len(), 2, "{as_variant}");
+        assert!(t.project().defects.iter().all(|d| d.photos == [id.clone()]));
+        t.check_no_original(if as_variant {
+            "variante"
+        } else {
+            "proposition"
+        });
+    }
+}
+
+/// `keep_gps` : la position est gardée ; une photo qui n'en a pas, ou d'un autre type que JPEG, est
+/// comptée.
+#[test]
+fn position_gardee_sur_demande() {
+    let mut t = T::new();
+    let id = t.client_photo(120, true);
+    let kept = plancraft_io::photo::gps(&t.ws.docs[&t.doc].assets[&id]);
+    let (lat, lon) = kept.expect("position gardée");
+    assert!((lat - 47.322).abs() < 1e-5 && (lon - 5.0415).abs() < 1e-5);
+    let pixels = Raster {
+        width: 16,
+        height: 12,
+        rgba: [9, 100, 50, 255].repeat(16 * 12),
+    };
+    t.file("/visite/p.png", encode_image(&pixels, Kind::Png));
+    let mut input = t.with_assets(json!([id]));
+    input["photos"] = json!(["/visite/p.png"]);
+    input["keep_gps"] = json!(true);
+    let out = t.ok("defect.add", input);
+    assert_eq!(out["photos_without_gps"], 1);
+    assert_eq!(out["photos"][0], json!(id));
+}
+
+/// Fond de plan, texture et rapport de diagnostic : ces images entrent sans métadonnées, à
+/// l'endroit et à la même taille.
+#[test]
+fn autres_images_sans_original() {
+    let mut t = T::new();
+    t.client_input(120, false);
+    t.file("/visite/plan.jpg", photo(120, Some((47.322, 5.0415))));
+    let level = t.level.clone();
+    t.ok(
+        "underlay.import",
+        json!({"level_id": level, "path": "/visite/plan.jpg"}),
+    );
+    t.ok(
+        "material.create",
+        json!({"name": "Mur", "family": "paint", "color": "#ffffff",
+               "texture_path": "/visite/plan.jpg",
+               "license": {"spdx": "CC0-1.0", "author": "Essai"}}),
+    );
+    t.ok(
+        "diagnostic.add",
+        json!({"type": "dpe", "date": "2026-01-02", "file_path": "/visite/plan.jpg"}),
+    );
+    // Une seule ressource pour les trois.
+    assert_eq!(t.project().assets.len(), 1);
+    let u = &t.project().levels[0].underlays[0];
+    let raw = photo(120, Some((47.322, 5.0415)));
+    let size = plancraft_io::underlay::image_size(&raw).unwrap();
+    assert_eq!((u.width_px, u.height_px), size);
+    t.check_no_original("images");
+}
+
+/// Image qui annonce une taille démesurée, HEIC renommé en JPEG ou photo coupée avant ses pixels :
+/// refusés par chaque commande, le projet ne change pas.
+#[test]
+fn images_illisibles_ou_demesurees_refusees() {
+    let mut t = T::new();
+    let whole = photo(120, Some((47.322, 5.0415)));
+    let sof = whole.windows(2).position(|w| w == [0xff, 0xc0]).unwrap();
+    let files = [
+        plancraft_io::underlay::oversized(Kind::Png),
+        plancraft_io::underlay::oversized(Kind::Tiff),
+        whole[..sof].to_vec(),
+        b"\0\0\0\x18ftypheic12 rue des Lilas".to_vec(),
+    ];
+    let before = t.project().clone();
+    let path = "/visite/photo.jpg";
+    let level = t.level.clone();
+    let mut defect = t.with_assets(json!([]));
+    defect["photos"] = json!([path]);
+    let calls = [
+        (
+            "asset.add",
+            json!({"path": path, "media_type": "image/jpeg"}),
+        ),
+        (
+            "asset.add",
+            json!({"path": path, "media_type": "image/png"}),
+        ),
+        ("defect.add", defect),
+        ("underlay.import", json!({"level_id": level, "path": path})),
+        (
+            "diagnostic.add",
+            json!({"type": "dpe", "date": "2026-01-02", "file_path": path}),
+        ),
+        (
+            "material.create",
+            json!({"name": "Mur", "family": "paint", "color": "#ffffff", "texture_path": path,
+                   "license": {"spdx": "CC0-1.0", "author": "Essai"}}),
+        ),
+    ];
+    for (i, file) in files.into_iter().enumerate() {
+        t.file(path, file);
+        for (command, input) in &calls {
+            let e = t.run(command, input.clone()).unwrap_err();
+            let known = [
+                "unsupported_image",
+                "unsupported_media_type",
+                "invalid_underlay_file",
+                "texture_too_large",
+            ];
+            assert!(known.contains(&e.code.as_str()), "{i} {command} : {e:?}");
+        }
+    }
+    assert_eq!(*t.project(), before);
+}
+
+/// #564 : photos données par leur contenu, en une opération : une annulation les retire du projet,
+/// et une photo refusée n'y laisse rien.
+#[test]
+fn photos_par_leur_contenu() {
+    use base64::Engine;
+    let mut t = T::new();
+    let encode = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
+    let id = t.ok(
+        "defect.add",
+        json!({"level_id": t.level, "position": [0.0, 0.0], "kind": "crack", "severity": 1}),
+    )["defect_id"]
+        .clone();
+    let (one, two) = (encode(&photo(10, None)), encode(&photo(200, None)));
+    let bad = json!({"defect_id": id, "add_photos_base64": [one, encode(b"texte")]});
+    let e = t.run("defect.update", bad).unwrap_err();
+    assert_eq!(
+        (e.code.as_str(), e.path.as_str()),
+        ("unsupported_image", "/add_photos_base64/1")
+    );
+    assert!(t.project().assets.is_empty());
+    let out = t.ok(
+        "defect.update",
+        json!({"defect_id": id, "add_photos_base64": [one, two]}),
+    );
+    assert_eq!(out["photos"].as_array().unwrap().len(), 2);
+    let names = |t: &T| {
+        let mut names: Vec<_> = t
+            .project()
+            .assets
+            .values()
+            .map(|a| a.name.clone().unwrap())
+            .collect();
+        names.sort();
+        names
+    };
+    let expected = ["Désordre 1, photo 1.jpg", "Désordre 1, photo 2.jpg"];
+    assert_eq!(names(&t), expected);
+    t.ok("history.undo", json!({}));
+    assert!(t.project().assets.is_empty() && t.project().defects[0].photos.is_empty());
+    t.ok("history.redo", json!({}));
+    assert_eq!(names(&t), expected);
 }
 
 #[test]
@@ -325,11 +670,15 @@ fn cut_png() -> Vec<u8> {
 fn s24_19_photo_coupee_refusee() {
     let mut t = T::new();
     t.file("/visite/coupee.png", cut_png());
-    let asset = t.ok(
-        "asset.add",
-        json!({"path": "/visite/coupee.png", "media_type": "image/png"}),
-    )["asset_id"]
-        .clone();
+    let add = json!({"path": "/visite/coupee.png", "media_type": "image/png"});
+    assert_eq!(
+        t.run("asset.add", add).unwrap_err().code,
+        "unsupported_image"
+    );
+    // Ressource admise par une version d'avant ce contrôle.
+    let asset = t.client_photo(120, false);
+    let d = t.ws.docs.get_mut(&t.doc).unwrap();
+    d.assets.insert(asset.clone(), Arc::new(cut_png()));
     let input = |key: &str, v: serde_json::Value| {
         let mut i = json!({"level_id": t.level, "position": [0.0, 0.0], "kind": "other",
                            "severity": 1});
@@ -338,7 +687,7 @@ fn s24_19_photo_coupee_refusee() {
     };
     let (by_path, by_asset) = (
         input("photos", json!("/visite/coupee.png")),
-        input("asset_ids", asset),
+        input("asset_ids", json!(asset)),
     );
     for (i, at) in [(by_path, "/photos/0"), (by_asset, "/asset_ids/0")] {
         let e = t.run("defect.add", i).unwrap_err();

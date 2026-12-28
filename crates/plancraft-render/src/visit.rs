@@ -3,7 +3,7 @@
 //! par désordre (type, gravité, commentaire, direction de prise de vue, photos).
 //!
 //! Les photos sont redessinées depuis leurs pixels : leurs métadonnées (EXIF, position GPS)
-//! n'entrent pas dans le PDF. Avec `keep_gps`, la position lue dans la photo est écrite en clair
+//! n'entrent pas dans le PDF. Avec `keep_gps`, la position gardée à l'ajout est écrite en clair
 //! sur la fiche.
 
 use plancraft_commands::project::Workspace;
@@ -40,7 +40,8 @@ pub struct VisitReportInput {
     pub doc: String,
     /// Fichier `.pdf` écrit.
     pub path: String,
-    /// Écrire sur les fiches la position GPS lue dans les photos ; retirée par défaut.
+    /// Écrire sur les fiches la position GPS des photos qui l'ont gardée à leur ajout (`keep_gps`
+    /// de `defect.add` et `defect.update`) ; absente par défaut.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub keep_gps: Option<bool>,
 }
@@ -50,6 +51,9 @@ pub struct VisitReportOutput {
     pub path: String,
     /// Pages : une par niveau repéré, puis au moins une par désordre.
     pub pages: usize,
+    /// Avec `keep_gps`, photos dont le projet n'a pas la position ; leur fiche le dit aussi.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub photos_without_gps: Option<usize>,
 }
 
 fn tr(lang: &str, key: &str, params: Value) -> String {
@@ -235,16 +239,15 @@ fn defect_pages<'a>(
     }
     if keep_gps {
         for (i, bytes) in photos.iter().enumerate() {
-            if let Some((lat, lon)) = plancraft_io::photo::gps(bytes) {
-                text.push((
-                    tr(
-                        lang,
-                        "visit-report-gps",
-                        json!({ "photo": i + 1, "lat": format!("{lat:.6}"), "lon": format!("{lon:.6}") }),
-                    ),
-                    TEXT_MM,
-                ));
-            }
+            let line = match plancraft_io::photo::gps(bytes) {
+                Some((lat, lon)) => tr(
+                    lang,
+                    "visit-report-gps",
+                    json!({ "photo": i + 1, "lat": format!("{lat:.6}"), "lon": format!("{lon:.6}") }),
+                ),
+                None => tr(lang, "visit-report-no-gps", json!({ "photo": i + 1 })),
+            };
+            text.push((line, TEXT_MM));
         }
     }
     let [w, h] = SHEET_PAGE;
@@ -334,12 +337,15 @@ impl Query<Workspace> for VisitReport {
         defects.sort_by_key(|d| d.number);
         let keep_gps = input.keep_gps.unwrap_or(false);
         let mut extra = Vec::new();
+        let mut without_gps = 0;
         for d in defects {
             let photos: Vec<&[u8]> = d
                 .photos
                 .iter()
                 .filter_map(|id| doc.assets.get(id).map(|b| b.as_slice()))
                 .collect();
+            let unplaced = |b: &&&[u8]| plancraft_io::photo::gps(b).is_none();
+            without_gps += photos.iter().filter(unplaced).count();
             extra.extend(defect_pages(p, d, &photos, keep_gps, &lang));
         }
         let options = PdfOptions {
@@ -375,6 +381,7 @@ impl Query<Workspace> for VisitReport {
             pages: sheets.len()
                 + extra.len()
                 + crate::pdf::attribution_page_count(&q, &options.language),
+            photos_without_gps: keep_gps.then_some(without_gps),
         })
     }
 }

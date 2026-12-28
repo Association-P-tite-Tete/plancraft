@@ -1,5 +1,6 @@
 //! S06.7 : matériaux et finitions (bibliothèque, affectation par cible, pipette, surfaces).
 
+use plancraft_io::underlay::{encode_image, Kind, Raster};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
@@ -246,7 +247,14 @@ fn req04_req05_la_face_la_plus_precise_l_emporte() {
 #[test]
 fn req07_req08_materiau_du_projet_et_licence() {
     let mut t = T::new();
-    let png = base64::engine::general_purpose::STANDARD.encode(b"\x89PNG\r\n\x1a\nfaux");
+    let png = base64::engine::general_purpose::STANDARD.encode(encode_image(
+        &Raster {
+            width: 1,
+            height: 1,
+            rgba: vec![255; 4],
+        },
+        Kind::Png,
+    ));
     let asset = t.ok(
         "asset.add",
         json!({"media_type": "image/png", "base64": png, "name": "brique.png"}),

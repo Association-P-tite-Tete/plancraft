@@ -263,6 +263,7 @@ error-dimension-empty = Rien à mesurer dans ce sens : la cote vaudrait zéro.
 error-unsupported-view = La vue « { $view } » ne s'exporte pas au format { $format }.
 
 # S25.10
+error-recovery-in-use = Le projet « { $project_id } » est ouvert dans un autre programme, qui se sert de cette récupération. Fermez-le là-bas, puis réessayez.
 error-recovery-not-found = Aucune récupération pour le projet « { $project_id } ».
 error-recovery-unreadable = La récupération du projet ne peut pas être lue ; elle est gardée dans le dossier « { $folder } ».
 

@@ -60,7 +60,7 @@
     "additionalProperties": false,
     "properties": {
       "asset_ids": {
-        "description": "Photos déjà dans le projet (`asset.add`), jointes avant celles de `photos`.",
+        "description": "Photos déjà dans le projet (`asset.add`), jointes avant celles de `photos`. `asset.add`\nen a retiré la position, sauf avec son `keep_gps`. Sans nom, elles en prennent un neutre.",
         "items": {
           "type": "string"
         },
@@ -96,6 +96,11 @@
         "type": "string",
         "x-plancraft-mode": "simple"
       },
+      "keep_gps": {
+        "description": "Garder dans le projet la position GPS des photos données par `photos` ou `photos_base64` ;\nretirée par défaut. Lue dans les JPEG seulement.",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
       "kind": {
         "$ref": "#/$defs/DefectKind",
         "x-plancraft-mode": "simple"
@@ -106,7 +111,15 @@
         "x-plancraft-mode": "simple"
       },
       "photos": {
-        "description": "Photos à joindre : fichiers de l'hôte (PNG, JPEG, WebP, TIFF).",
+        "description": "Photos à joindre : fichiers de l'hôte (PNG, JPEG, WebP, TIFF). Elles entrent dans le projet\nsans la position, la date ni l'appareil, avec un nom neutre.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "photos_base64": {
+        "description": "Photos à joindre, contenu en base64, pour un hôte sans fichiers comme le navigateur ;\njointes après celles de `photos`.",
         "items": {
           "type": "string"
         },
@@ -182,6 +195,15 @@
           "type": "string"
         },
         "type": "array"
+      },
+      "photos_without_gps": {
+        "description": "Avec `keep_gps`, photos ajoutées dont le projet n'a pas la position : fichier sans position,\nou d'un autre type que JPEG.",
+        "format": "uint",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "wall_id": {
         "description": "Mur auquel le désordre est rattaché ; absent : désordre libre.",
