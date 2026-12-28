@@ -46,7 +46,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | --- | --- |
 | Annotation (`annotation.*`) | [`annotation.delete`](#annotationdelete), [`annotation.leader`](#annotationleader), [`annotation.list`](#annotationlist), [`annotation.restore`](#annotationrestore), [`annotation.text`](#annotationtext), [`annotation.update`](#annotationupdate) |
 | Application (`app.*`) | [`app.about`](#appabout), [`app.language.get`](#applanguageget), [`app.language.set`](#applanguageset) |
-| Archives (`archive.*`) | [`archive.list`](#archivelist), [`archive.restore`](#archiverestore) |
+| Archives (`archive.*`) | [`archive.delete`](#archivedelete), [`archive.kept`](#archivekept), [`archive.list`](#archivelist), [`archive.restore`](#archiverestore) |
 | Ressources (`asset.*`) | [`asset.add`](#assetadd), [`asset.remove`](#assetremove), [`asset.thumbnail`](#assetthumbnail) |
 | Assistant intégré (`assistant.*`) | [`assistant.ask`](#assistantask), [`assistant.configure`](#assistantconfigure) |
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
@@ -492,8 +492,79 @@ Voir aussi le domaine `autosave` : même stockage.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `archive.delete` | session | Supprime définitivement une archive d'un projet. |
+| `archive.kept` | read | Liste le travail mis de côté de tous les projets : récupérations abandonnées ou jamais reprises. |
 | `archive.list` | read | Liste les versions précédentes du projet (archives datées) avec date et taille. |
 | `archive.restore` | session | Ouvre une archive datée ou la sauvegarde de récupération comme nouveau document. |
+
+### `archive.delete`
+
+**session** : Supprime définitivement une archive d'un projet.
+
+- En bref : entrée `{project_id, archive_id}` ; sortie `{}` ; supprime le fichier, sans annulation ; une archive déjà supprimée n'est pas une erreur ; `archive_not_found` si l'identifiant n'en est pas un ; interface et CLI seulement, l'écran demande une confirmation
+- Story : S25.10
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `archive_id` | texte | oui | Archive de `archive.kept` ou `archive.list`. |
+| `project_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `archive_not_found`, `command_not_found`, `invalid_input`, `io_error`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command archive.delete '{"archive_id":"001796630400000-kept","project_id":"018f0000-0000-7000-8000-000000000001"}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/archive.delete.schema.json`](commands/archive.delete.schema.json)
+
+### `archive.kept`
+
+**read** : Liste le travail mis de côté de tous les projets : récupérations abandonnées ou jamais reprises.
+
+- En bref : entrée `{}` ; sortie `{items: [{project_id, archive_id, name, at, bytes, unreadable?}]}`, du plus récent au plus ancien : récupérations abandonnées ou jamais reprises de tous les projets, sans ouvrir de projet ; `archive.restore` les rouvre ; vide dans le navigateur, qui garde ses copies autrement ; lecture seule
+- Story : S25.10
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `items` | tableau de KeptArchive | oui | Du plus récent au plus ancien. |
+
+Erreurs : `command_not_found`, `invalid_input`, `io_error`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command archive.kept '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "items": []
+}
+```
+
+Schéma : [`commands/archive.kept.schema.json`](commands/archive.kept.schema.json)
 
 ### `archive.list`
 
@@ -522,15 +593,16 @@ Schéma : [`commands/archive.list.schema.json`](commands/archive.list.schema.jso
 
 **session** : Ouvre une archive datée ou la sauvegarde de récupération comme nouveau document.
 
-- En bref : entrée `{doc, archive_id}` (`recovery` pour la récupération) ; sortie `{doc, warnings}` : nouveau document ; une archive datée s'ouvre sans fichier, la récupération reprend le fichier du projet ; `io_error` si le stockage refuse la lecture
+- En bref : entrée `{doc, archive_id}`, ou `{project_id, archive_id}` pour un projet qui n'est pas ouvert ; `recovery`, `recovery-2`… pour une récupération, avec `doc` seulement (`invalid_input` sinon) ; sortie `{doc, warnings}` : nouveau document ; une archive datée s'ouvre sans fichier, la récupération reprend le fichier du projet ; `recovery_in_use` si un autre programme la tient ; `io_error` si le stockage refuse la lecture
 - Story : S01.7
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `archive_id` | texte | oui | Archive (`archive.list`) ou `recovery` pour la sauvegarde de récupération. |
-| `doc` | texte | oui | Document dont on ouvre une archive. |
+| `archive_id` | texte | oui | Archive (`archive.list`), ou identifiant donné par l'avertissement `recovery_available` (`recovery`, `recovery-2`…) pour une sauvegarde de récupération, avec `doc` seulement. |
+| `doc` | texte ou `null` | non | Document dont on ouvre une archive ; sinon `project_id`. |
+| `project_id` | texte ou `null` | non | Projet dont on ouvre une archive sans qu'il soit ouvert (`archive.kept`). |
 
 Sortie :
 
@@ -539,7 +611,7 @@ Sortie :
 | `doc` | texte | oui | Nouveau document ouvert depuis l'archive. |
 | `warnings` | tableau de Warning | oui |  |
 
-Erreurs : `archive_not_found`, `command_not_found`, `doc_not_found`, `file_corrupted`, `invalid_input`, `invalid_project`, `io_error`, `schema_too_new`.
+Erreurs : `archive_not_found`, `command_not_found`, `doc_not_found`, `file_corrupted`, `invalid_input`, `invalid_project`, `io_error`, `recovery_in_use`, `schema_too_new`.
 
 Schéma : [`commands/archive.restore.schema.json`](commands/archive.restore.schema.json)
 
@@ -559,8 +631,11 @@ l'archive tant que le projet la référence.
 
 **write** : Ajoute une ressource (image, PDF, modèle) au projet, stockée une seule fois.
 
-- En bref : entrée `{doc, media_type, name?}` et une source : `path`, `base64` ou `blob` (empreinte d'une ressource déjà chargée) ; types : `image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`, `application/pdf`, `model/gltf-binary` ; sortie `{asset_id}` ; inverse : `asset.remove`
-- Erreurs : `doc_not_found`, `asset_too_large` (200 Mio par défaut), `unsupported_media_type`, `asset_not_found`, `file_not_found`, `io_error`
+- En bref : entrée `{doc, media_type, name?, keep_gps?}` et une source : `path`, `base64` ou `blob` (empreinte d'une ressource déjà chargée) ; types : `image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`, `application/pdf`, `model/gltf-binary` ; sortie `{asset_id}` ; inverse : `asset.remove`
+- Une image PNG, JPEG ou WebP entre sans ce que l'appareil ou le logiciel y a noté (position, date, modèle, auteur, commentaire, miniature, données après la fin), ses pixels à l'identique ; restent l'orientation, les couleurs et la résolution. `asset_id` est l'empreinte de ce contenu : l'original n'est ni dans le projet, ni dans son historique. `keep_gps: true` garde la position d'un JPEG. `underlay.import`, `material.create`, `diagnostic.add` et `bcf.import` font de même, sans `keep_gps`
+- Taille admise d'une image : 512 Mio une fois décodée dans son propre format, soit 178 millions de pixels en couleur, 134 avec transparence, 536 en niveaux de gris, deux fois moins en 16 bits par couleur. Au-delà, chaque commande qui lit une image répond `image_too_many_pixels` : réduire ses dimensions ou la convertir en niveaux de gris
+- Limites : `name` est gardé tel quel, ne pas y mettre l'adresse ou le client ; un PDF, un SVG et les images contenues dans un modèle 3D ne changent pas, ni les ressources d'un projet déjà enregistré (`blob`)
+- Erreurs : `doc_not_found`, `asset_too_large` (200 Mio par défaut), `unsupported_media_type`, `unsupported_image` (déclarée PNG, JPEG ou WebP mais illisible ou coupée), `image_too_many_pixels` (`width`, `height`, `max_megapixels`, `grey` si elle est déjà en niveaux de gris) ; `path` vide et `named: false` pour une image sans nom, `asset_not_found`, `file_not_found`, `io_error`
 - Story : S01.2
 
 Entrée :
@@ -570,17 +645,18 @@ Entrée :
 | `base64` | texte ou `null` | non | Contenu encodé en base64 (RFC 4648). |
 | `blob` | texte ou `null` | non | Ressource déjà chargée dans le document (son empreinte) : sert à l'annulation de `asset.remove`. |
 | `doc` | texte | oui | Document visé. |
+| `keep_gps` | booléen | non | Garder la position GPS d'une photo JPEG ; retirée par défaut. La date, l'appareil et les commentaires d'une image partent toujours. |
 | `media_type` | texte | oui | Type de média : `image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`, `application/pdf` ou `model/gltf-binary`. |
-| `name` | texte ou `null` | non | Nom d'origine, pour l'affichage. |
+| `name` | texte ou `null` | non | Nom affiché, gardé tel quel dans le projet et son historique : ne pas y mettre l'adresse ou le client. |
 | `path` | texte ou `null` | non | Fichier de l'hôte à importer. |
 
 Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `asset_id` | texte | oui | Identifiant de la ressource : empreinte SHA-256 du contenu. |
+| `asset_id` | texte | oui | Identifiant de la ressource : empreinte SHA-256 du contenu gardé dans le projet. |
 
-Erreurs : `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `unsupported_media_type`.
+Erreurs : `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `image_too_many_pixels`, `invalid_input`, `io_error`, `unsupported_image`, `unsupported_media_type`.
 
 Schéma : [`commands/asset.add.schema.json`](commands/asset.add.schema.json)
 
@@ -613,7 +689,7 @@ Schéma : [`commands/asset.remove.schema.json`](commands/asset.remove.schema.jso
 
 - En bref : lecture (S24.19) ; entrée `{doc, asset_id, size_px?: 64|128|256}` (128 par défaut) ; sortie `{asset_id, png_base64, width, height}` : image réduite, grand côté à `size_px` au plus, proportions gardées, redressée d'après l'orientation notée par l'appareil photo ; une image plus petite garde sa taille
 - Sert les vignettes du panneau Désordres, au bureau et dans le navigateur
-- Erreurs : `asset_not_found`, `unsupported_image` (PDF, modèle 3D ou image illisible), `invalid_input` (`size_px`)
+- Erreurs : `asset_not_found`, `unsupported_image` (PDF, modèle 3D ou image illisible), `image_too_many_pixels` (voir `asset.add`), `invalid_input` (`size_px`)
 - Story : S24.19
 
 Entrée :
@@ -633,7 +709,7 @@ Sortie :
 | `png_base64` | texte | oui | Image PNG en base64, aux proportions de l'original et redressée (orientation EXIF). |
 | `width` | entier (min 0) | oui | Largeur de la vignette, en pixels. |
 
-Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `unsupported_image`.
+Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `image_too_many_pixels`, `invalid_input`, `unsupported_image`.
 
 Exemple :
 
@@ -759,8 +835,13 @@ Schéma : [`commands/assistant.configure.schema.json`](commands/assistant.config
 Rangées dans le stockage de l'application fourni par l'hôte (`Env::data_*` ; dossier de données
 de l'application sur le bureau, `PLANCRAFT_DATA_DIR` pour le changer), par projet :
 `projects/<project_id>/recovery.plancraft` et `projects/<project_id>/archives/<ms>.plancraft`.
+Un projet ouvert plusieurs fois, dans un programme ou dans plusieurs (application et serveur MCP), a
+une récupération par document : `recovery-2.plancraft`, `recovery-3.plancraft`… Chacune est réservée
+par un verrou du système, `locks/<project_id>.<n>.lock`, tant que son document est ouvert : personne
+d'autre n'y écrit, ne la retire ni ne la propose. Le verrou tombe avec le programme, même tué net ; le
+fichier, vide, reste.
 Une récupération mise de côté sans être reprise devient `archives/<ms>-kept.plancraft` : elle ne
-compte pas dans la limite et n'est jamais effacée. PlanCraft efface ou remplace ces fichiers lui-même :
+compte pas dans la limite et reste jusqu'à ce que l'utilisateur la supprime (`archive.delete`). PlanCraft efface ou remplace ces fichiers lui-même :
 ouvert à la main, un tel fichier donne un projet sans chemin (`save_path_unknown`), et `project.save`
 refuse d'y écrire (`path_reserved`).
 Le fichier du projet n'est jamais écrit par la sauvegarde automatique.
@@ -859,9 +940,9 @@ Schéma : [`commands/bcf.export.schema.json`](commands/bcf.export.schema.json)
 
 **write** : Importe un fichier BCF 3.0 : crée les remarques et les relie aux objets de même GlobalId IFC.
 
-- En bref : entrée `{doc, path? | issues?}` ; sortie `{topics, linked, warnings: [{code: object_not_found, issue_id, ifc_guid}]}` ; inverse : `issue.restore`, suivi du retrait des captures que l'import a ajoutées
+- En bref : entrée `{doc, path? | issues?}` ; sortie `{topics, linked, skipped_snapshots, warnings: [{code: object_not_found, issue_id, ifc_guid}]}` ; inverse : `issue.restore`, suivi du retrait des captures que l'import a ajoutées
 - `issues` (rejeu, à la place de `path`) : remarques telles qu'elles ont été lues. L'historique les note au lieu du chemin, et le fichier n'est pas relu. Une capture citée doit être une ressource du projet (`asset_not_found`), PNG ou JPEG (`unsupported_image`)
-- Titre vide ou date qui n'est pas au format ISO 8601 : `invalid_bcf`. Une capture qui manque dans le fichier, ou qui n'est ni PNG ni JPEG, est ignorée et la remarque reste
+- Titre vide ou date qui n'est pas au format ISO 8601 : `invalid_bcf`. Une capture qui manque dans le fichier, qui n'est ni PNG ni JPEG, illisible ou trop grande (voir `asset.add`) est laissée de côté et la remarque reste ; `skipped_snapshots` en donne le nombre
 - Annuler retire les remarques et les captures du projet, pas de son historique : tant qu'il est enregistré avec le projet, le fichier garde les remarques, leurs auteurs et leurs captures
 - Sujets, commentaires, points de vue (caméra perspective ou orthogonale, sélection) et captures (PNG, JPEG : ressources du projet). Un sujet de même GUID qu'une remarque existante la remplace. GlobalId sans objet dans le projet : remarque gardée, avertissement (REQ-05)
 - Ignorés : lignes, plans de coupe, images posées, couleurs, documents joints, extraits de modèle
@@ -882,6 +963,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `linked` | entier (min 0) | oui | Liens résolus vers des objets du projet. |
+| `skipped_snapshots` | entier (min 0) | oui | Captures laissées de côté : absentes du fichier, ni PNG ni JPEG, illisibles ou trop grandes. Leur remarque est gardée. |
 | `topics` | entier (min 0) | oui | Remarques créées ou remplacées (même GUID de sujet). |
 | `warnings` | tableau de ImportWarning | oui |  |
 
@@ -1836,12 +1918,15 @@ les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
 
 **write** : Pose sur le plan un repère de désordre numéroté (type, gravité, commentaire, photos, direction de prise de vue).
 
-- En bref : entrée `{doc, level_id, position: [x, y], kind, severity: 1|2|3, wall_id?, comment?, photos?: [chemin], asset_ids?: [ressource], asset_names?: {ressource: nom}, view_dir_deg?, defect_id?}` ; sortie `{defect_id, number, photos, wall_id?}`
+- En bref : entrée `{doc, level_id, position: [x, y], kind, severity: 1|2|3, wall_id?, comment?, photos?: [chemin], photos_base64?: [contenu], keep_gps?, asset_ids?: [ressource], asset_names?: {ressource: nom}, view_dir_deg?, defect_id?}` ; sortie `{defect_id, number, photos, photos_without_gps?, wall_id?}`
 - `kind` : `crack`, `damp`, `alignment`, `mould`, `wood`, `equipment`, `other` ; numéro = plus grand du projet + 1
-- Photos PNG, JPEG, WebP ou TIFF ; le rejeu désigne les photos par leur ressource (`asset_ids`), avec leur nom de fichier (`asset_names`), sans relire les fichiers
-- Chaque photo est décodée à l'ajout, par fichier ou par ressource : une image que le décodeur ne lit pas (PNG coupé, par exemple) est refusée au lieu de manquer au rapport de visite ; un JPEG coupé après son en-tête reste lisible, sa fin en gris. Rétablir et rejouer ne refont pas ce contrôle (S24.19)
+- Photos PNG, JPEG, WebP ou TIFF, par fichier (`photos`) ou par contenu en base64 (`photos_base64`, le navigateur) ; le rejeu désigne les photos par leur ressource (`asset_ids`), avec leur nom (`asset_names`), sans relire les fichiers
+- Une photo jointe entre dans le projet sans ce que l'appareil y a noté (position, date, modèle), redressée, réduite à 3508 px et sous un nom neutre (« Désordre 2, photo 1.jpg ») : transmettre le projet ne donne pas l'adresse. `keep_gps: true` garde la seule position, pour `visit.report`. `keep_gps` ne lit la position que dans un JPEG ; `photos_without_gps` compte les photos ajoutées qui n'en ont pas
+- Une ressource donnée par `asset_ids` est prise telle quelle : `asset.add` en a déjà retiré la position, sauf avec son propre `keep_gps`. Sans nom, elle en prend un neutre ; un nom donné à `asset.add` reste
+- Une ressource est désignée par son contenu : la même image jointe à deux désordres garde le nom donné par le premier
+- Chaque photo est décodée à l'ajout, par fichier, contenu ou ressource : une image illisible ou coupée est refusée au lieu de manquer au rapport de visite ; une ressource JPEG coupée après son en-tête reste lisible, sa fin en gris. Rétablir et rejouer ne refont pas ce contrôle (S24.19)
 - `view_dir_deg` : degrés, sens trigonométrique depuis l'axe +X, ramenés dans `[0, 360)` ; flèche dessinée depuis le repère
-- Erreurs : `unsupported_image` (`/photos/i`, `/asset_ids/i`), `level_not_found`, `asset_not_found`, `asset_too_large`, `file_not_found`, `invalid_input` (gravité hors 1 à 3)
+- Erreurs : `unsupported_image` ou `image_too_many_pixels` (`/photos/i`, `/photos_base64/i`, `/asset_ids/i`), `level_not_found`, `asset_not_found`, `asset_too_large`, `file_not_found`, `invalid_input` (gravité hors 1 à 3)
 - `wall_id` (S24.19) : mur auquel le désordre est rattaché ; absent, le mur dont l'épaisseur est à moins de 200 mm du point ; `null`, aucun. La position donnée n'est pas déplacée. Erreurs : `wall_not_found` ; `invalid_input` (`/wall_id`) si le point est au-delà des bouts du mur
 - Un désordre rattaché suit son mur : déplacé, tourné ou retourné (la direction de prise de vue tourne aussi, même quand le mur pivote parce que `wall.offset` décale son voisin), changé de niveau, épaissi (il reste à la même distance de la face) ; étiré, il garde sa distance au départ du mur, comme les ouvertures, et reste au bout d'un mur devenu plus court ; coupé, il va au morceau qui le porte ; réuni, au mur gardé ; mur supprimé, il reste noté à sa place, libre. L'annulation rend l'état d'avant
 - Copier un mur ne copie pas ses désordres : ils restent sur le mur d'origine
@@ -1854,14 +1939,16 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `asset_ids` | tableau de texte | non | Photos déjà dans le projet (`asset.add`), jointes avant celles de `photos`. |
+| `asset_ids` | tableau de texte | non | Photos déjà dans le projet (`asset.add`), jointes avant celles de `photos`. `asset.add` en a retiré la position, sauf avec son `keep_gps`. Sans nom, elles en prennent un neutre. |
 | `asset_names` | objet | non | Nom de fichier des photos de `asset_ids`, par ressource (rejeu). |
 | `comment` | texte ou `null` | non |  |
 | `defect_id` | texte ou `null` | non | Identifiant imposé (rejeu). |
 | `doc` | texte | oui | Document visé. |
+| `keep_gps` | booléen | non | Garder dans le projet la position GPS des photos données par `photos` ou `photos_base64` ; retirée par défaut. Lue dans les JPEG seulement. |
 | `kind` | `crack`, `damp`, `alignment`, `mould`, `wood`, `equipment`, `other` | oui |  |
 | `level_id` | texte | oui |  |
-| `photos` | tableau de texte | non | Photos à joindre : fichiers de l'hôte (PNG, JPEG, WebP, TIFF). |
+| `photos` | tableau de texte | non | Photos à joindre : fichiers de l'hôte (PNG, JPEG, WebP, TIFF). Elles entrent dans le projet sans la position, la date ni l'appareil, avec un nom neutre. |
+| `photos_base64` | tableau de texte | non | Photos à joindre, contenu en base64, pour un hôte sans fichiers comme le navigateur ; jointes après celles de `photos`. |
 | `position` | tableau de nombre | oui | Position en plan `[x, y]`, en mm. |
 | `severity` | entier (min 0, max 255) | oui | Gravité : 1 (mineure), 2 (moyenne), 3 (grave). |
 | `view_dir_deg` | nombre ou `null` | non | Direction de prise de vue en plan, en degrés, sens trigonométrique depuis l'axe +X. |
@@ -1874,9 +1961,10 @@ Sortie :
 | `defect_id` | texte | oui |  |
 | `number` | entier (min 0) | oui | Numéro du repère. |
 | `photos` | tableau de texte | oui | Photos jointes (ressources du projet). |
+| `photos_without_gps` | entier ou `null` (min 0) | non | Avec `keep_gps`, photos ajoutées dont le projet n'a pas la position : fichier sans position, ou d'un autre type que JPEG. |
 | `wall_id` | texte ou `null` | non | Mur auquel le désordre est rattaché ; absent : désordre libre. |
 
-Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `level_not_found`, `unsupported_image`, `wall_not_found`.
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `image_too_many_pixels`, `invalid_input`, `io_error`, `level_not_found`, `unsupported_image`, `wall_not_found`.
 
 Exemple :
 
@@ -1997,22 +2085,24 @@ Schéma : [`commands/defect.restore.schema.json`](commands/defect.restore.schema
 
 **write** : Modifie un désordre : position, type, gravité, commentaire, photos ou direction de prise de vue.
 
-- En bref : entrée `{doc, defect_id, position?, wall_id?, kind?, severity?, comment?, add_photos?, asset_ids?, asset_names?, remove_photos?, view_dir_deg?}` ; sortie `{defect_id, photos, wall_id?}`
+- En bref : entrée `{doc, defect_id, position?, wall_id?, kind?, severity?, comment?, add_photos?, add_photos_base64?, keep_gps?, asset_ids?, asset_names?, remove_photos?, view_dir_deg?}` ; sortie `{defect_id, photos, photos_without_gps?, wall_id?}`
 - `wall_id` comme dans `defect.add` ; absent, une nouvelle `position` choisit le mur le plus proche, sinon rien ne change ; `null` détache
 - `comment` vide efface le commentaire, `view_dir_deg: null` efface la direction ; le numéro ne change pas
-- Erreurs : `defect_not_found`, `unsupported_image`, `invalid_input`
+- Erreurs : `defect_not_found`, `unsupported_image`, `image_too_many_pixels`, `invalid_input`
 - Story : S21.3
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `add_photos` | tableau de texte | non | Photos à ajouter : fichiers de l'hôte. |
-| `asset_ids` | tableau de texte | non | Photos à ajouter, déjà dans le projet. |
+| `add_photos` | tableau de texte | non | Photos à ajouter : fichiers de l'hôte ; nettoyées comme dans `defect.add`. |
+| `add_photos_base64` | tableau de texte | non | Photos à ajouter, contenu en base64 ; après celles de `add_photos`. |
+| `asset_ids` | tableau de texte | non | Photos à ajouter, déjà dans le projet, comme dans `defect.add`. |
 | `asset_names` | objet | non | Nom de fichier des photos de `asset_ids`, par ressource (rejeu). |
 | `comment` | texte ou `null` | non | Commentaire ; vide : effacé. |
 | `defect_id` | texte | oui |  |
 | `doc` | texte | oui | Document visé. |
+| `keep_gps` | booléen | non | Garder dans le projet la position GPS des photos données par `add_photos` ou `add_photos_base64` ; retirée par défaut. Lue dans les JPEG seulement. |
 | `kind` | `crack`, `damp`, `alignment`, `mould`, `wood`, `equipment`, `other` ou `null` | non |  |
 | `position` | tableau de nombre ou `null` | non |  |
 | `remove_photos` | tableau de texte | non | Photos à retirer du repère (ressources). |
@@ -2026,9 +2116,10 @@ Sortie :
 | --- | --- | --- | --- |
 | `defect_id` | texte | oui |  |
 | `photos` | tableau de texte | oui | Photos du repère après modification (ressources). |
+| `photos_without_gps` | entier ou `null` (min 0) | non | Avec `keep_gps`, photos ajoutées dont le projet n'a pas la position : fichier sans position, ou d'un autre type que JPEG. |
 | `wall_id` | texte ou `null` | non | Mur auquel le désordre est rattaché ; absent : désordre libre. |
 
-Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `defect_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `unsupported_image`, `wall_not_found`.
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `defect_not_found`, `doc_not_found`, `file_not_found`, `image_too_many_pixels`, `invalid_input`, `io_error`, `unsupported_image`, `wall_not_found`.
 
 Schéma : [`commands/defect.update.schema.json`](commands/defect.update.schema.json)
 
@@ -2197,7 +2288,7 @@ Schéma : [`commands/description.restore.schema.json`](commands/description.rest
 - Fin de validité calculée à la lecture avec la règle `<pays>.diagnostics.<type>` du référentiel (S18.14), jamais enregistrée : version en vigueur à la date du diagnostic, sinon celle du jour (anciens DPE). Fin **exclue** (le diagnostic n'est plus valable ce jour-là), en mois calendaires
 - Plomb `below_threshold` : sans limite de durée ; amiante en vente fait avant la date du référentiel : à refaire ; amiante et mesurage : sans terme ; termites et assainissement en location : non exigés ; âge de l'installation (électricité, gaz) non contrôlé
 - Rapport joint (PDF, PNG, JPEG, WebP) rangé dans les ressources du paquet sous son empreinte SHA-256 ; le rejeu le désigne par `asset_id` sans relire le fichier
-- Erreurs : `unknown_diagnostic_type`, `lot_not_found`, `unsupported_media_type`, `asset_too_large`, `file_not_found`, `invalid_input` (date illisible)
+- Erreurs : `unknown_diagnostic_type`, `lot_not_found`, `unsupported_media_type`, `unsupported_image`, `image_too_many_pixels` (voir `asset.add`), `asset_too_large`, `file_not_found`, `invalid_input` (date illisible)
 - Story : S21.1
 
 Entrée :
@@ -2223,7 +2314,7 @@ Sortie :
 | `file` | texte ou `null` | non | Rapport joint (ressource du projet). |
 | `valid_until` | texte ou `null` | non | Fin de validité (exclue) à la date du jour ; absente : sans limite de durée, non exigé pour cet usage ou sans règle pour ce pays. |
 
-Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `lot_not_found`, `unknown_diagnostic_type`, `unsupported_media_type`.
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `image_too_many_pixels`, `invalid_input`, `io_error`, `lot_not_found`, `unknown_diagnostic_type`, `unsupported_image`, `unsupported_media_type`.
 
 Exemple :
 
@@ -2376,7 +2467,7 @@ Sortie :
 | `diagnostic_id` | texte | oui |  |
 | `file` | texte ou `null` | non | Rapport joint après modification (ressource du projet). |
 
-Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `diagnostic_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `lot_not_found`, `unknown_diagnostic_type`, `unsupported_media_type`.
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `diagnostic_not_found`, `doc_not_found`, `file_not_found`, `image_too_many_pixels`, `invalid_input`, `io_error`, `lot_not_found`, `unknown_diagnostic_type`, `unsupported_image`, `unsupported_media_type`.
 
 Schéma : [`commands/diagnostic.update.schema.json`](commands/diagnostic.update.schema.json)
 
@@ -8787,7 +8878,7 @@ Schéma : [`commands/material.areas.schema.json`](commands/material.areas.schema
 - Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Licence obligatoire avec une texture : identifiant SPDX CC0-1.0 ou CC-BY-* (sans NC ni ND) et auteur ; sinon `license_required`
 - Identifiant `prj-…` par défaut ; le rejeu reprend l'image depuis l'historique (`blob`)
-- Erreurs : `license_required`, `asset_not_found`, `texture_too_large`, `unsupported_image`, `file_not_found`, `io_error`, `invalid_input` (couleur `#rrggbb`, rugosité de 0 à 1, hachure inconnue, deux sources de texture)
+- Erreurs : `license_required`, `asset_not_found`, `texture_too_large`, `unsupported_image`, `image_too_many_pixels`, `file_not_found`, `io_error`, `invalid_input` (couleur `#rrggbb`, rugosité de 0 à 1, hachure inconnue, deux sources de texture)
 - Story : S06.7, S06.9
 
 Entrée :
@@ -8814,7 +8905,7 @@ Sortie :
 | `material_id` | texte | oui |  |
 | `texture_asset` | texte ou `null` | non | Ressource ajoutée pour la texture (`texture_path`). |
 
-Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `license_required`, `texture_too_large`, `unsupported_image`.
+Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `file_not_found`, `image_too_many_pixels`, `invalid_input`, `io_error`, `license_required`, `texture_too_large`, `unsupported_image`.
 
 Schéma : [`commands/material.create.schema.json`](commands/material.create.schema.json)
 
@@ -11034,7 +11125,7 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 
 **session** : Ferme le document et libère son identifiant.
 
-- En bref : entrée `{doc}` ; sortie `{}` ; l'identifiant est ensuite refusé ; la récupération écrite ou reprise par ce document est retirée, pas celle d'une session précédente ni d'un autre document
+- En bref : entrée `{doc}` ; sortie `{}` ; l'identifiant est ensuite refusé ; la récupération écrite par ce document est retirée, pas celle d'une session précédente ni d'un autre document ; reprise par ce document et jamais enregistrée depuis, elle est mise de côté (`archive.kept`)
 - Story : S01.2
 
 Entrée :
@@ -11182,7 +11273,7 @@ Schéma : [`commands/project.new.schema.json`](commands/project.new.schema.json)
 
 **session** : Ouvre un fichier .plancraft et renvoie l'identifiant du document.
 
-- En bref : entrée `{path}` (fichier `.plancraft`) ; sortie `{doc, warnings: [{code, message_key, params}]}` ; un avertissement `asset_missing` par ressource absente ; `recovery_available` (`archive_id: "recovery"`, `at`) si une sauvegarde de récupération est plus récente que le fichier
+- En bref : entrée `{path}` (fichier `.plancraft`) ; sortie `{doc, warnings: [{code, message_key, params}]}` ; un avertissement `asset_missing` par ressource absente ; `recovery_available` (`archive_id` à donner à `archive.restore`, `at`) si une sauvegarde de récupération est plus récente que le fichier ou contient des opérations qu'il n'a pas, sauf celle d'un projet ouvert dans un autre programme
 - Story : S01.2
 
 Entrée :
@@ -11955,7 +12046,7 @@ Récupérations écrites par la sauvegarde automatique, proposées au démarrage
 
 **session** : Abandonne une récupération : elle est rangée dans les archives datées du projet.
 
-- En bref : entrée `{project_id}` ; sortie `{archived_as}` ; la récupération devient une archive datée du projet, hors de la limite du nombre d'archives, jamais effacée ; `archive.restore` la rouvre ; `recovery_not_found` ; une récupération que le stockage refuse de lire y est déplacée telle quelle ; `io_error` si le déplacement échoue aussi, elle reste en place
+- En bref : entrée `{project_id, slot?}` (1 par défaut) ; sortie `{archived_as}` ; la récupération devient une archive datée du projet, hors de la limite du nombre d'archives, jamais effacée ; `archive.restore` la rouvre ; `recovery_not_found` ; `recovery_in_use` si un autre programme la tient ; une récupération que le stockage refuse de lire y est déplacée telle quelle ; `io_error` si le déplacement échoue aussi, elle reste en place
 - Story : S25.10
 
 Entrée :
@@ -11963,6 +12054,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `project_id` | texte | oui |  |
+| `slot` | entier (min 1) | non | Récupération visée (`recovery.list`) ; absente : la première. |
 
 Sortie :
 
@@ -11970,7 +12062,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `archived_as` | texte | oui | Archive datée où la récupération a été rangée (`archive.restore` la rouvre). |
 
-Erreurs : `command_not_found`, `invalid_input`, `io_error`, `recovery_not_found`.
+Erreurs : `command_not_found`, `invalid_input`, `io_error`, `recovery_in_use`, `recovery_not_found`.
 
 Schéma : [`commands/recovery.discard.schema.json`](commands/recovery.discard.schema.json)
 
@@ -11978,7 +12070,7 @@ Schéma : [`commands/recovery.discard.schema.json`](commands/recovery.discard.sc
 
 **read** : Liste les récupérations de projets et dit si la session précédente s'est mal terminée.
 
-- En bref : entrée `{}` ; sortie `{items: [{project_id, name, path?, saved_at?, newer_than_file, unreadable?}], unclean_exit}` ; une fiche `recoveries/<project_id>.json` (chemin d'origine) accompagne chaque récupération, écrite avant elle ; sans récupération, elle est ignorée ; une récupération que le stockage refuse de lire est rendue `unreadable`, `io_error` si le dossier des fiches est refusé ; `unclean_exit` : marque de session trouvée au démarrage ; lecture seule
+- En bref : entrée `{}` ; sortie `{items: [{project_id, slot, name, path?, saved_at?, newer_than_file, missing_from_file?, in_use?, unreadable?}], unclean_exit}` ; `slot` : numéro de la récupération, un projet ouvert plusieurs fois en a plusieurs ; `missing_from_file` : pas plus récente que le fichier, mais avec des opérations qu'il n'a pas ; `in_use` : tenue par un autre programme, ni à reprendre ni à abandonner ; une fiche `recoveries/<project_id>.json` (`<project_id>.<n>.json` pour les suivantes ; chemin d'origine) accompagne chaque récupération, écrite avant elle ; sans récupération, elle est ignorée ; une récupération sans fiche est listée, sans `path` ; une récupération que le stockage refuse de lire est rendue `unreadable`, `io_error` si le dossier des fiches est refusé ; stockage sans réservation (certains disques réseau) : les récupérations des sessions passées ne sont jamais retirées toutes seules, elles s'accumulent et sont reproposées à chaque démarrage jusqu'à être reprises ou abandonnées, même celles d'un programme encore ouvert ; `unclean_exit` : marque de session trouvée au démarrage ; lecture seule
 - Story : S25.10
 
 Entrée :
@@ -12000,14 +12092,16 @@ Schéma : [`commands/recovery.list.schema.json`](commands/recovery.list.schema.j
 
 **session** : Ouvre une récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier.
 
-- En bref : entrée `{project_id}` ; sortie `{doc, warnings}` ; ouvre la récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier ; fiche refusée par le stockage : ouvert sans fichier, avertissement `save_path_unknown` ; `recovery_unreadable` (`folder` : dossier du stockage qui la contient, gardée) ; `recovery_not_found` ; annulation : `project.close`
+- En bref : entrée `{project_id, slot?, preview?}` (1 par défaut) ; sortie `{doc, warnings}` ; `preview` : lire seulement, pour comparer, la récupération reste à reprendre ; ouvre la récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier ; fiche absente ou refusée par le stockage : ouvert sans fichier, avertissement `save_path_unknown` ; `recovery_unreadable` (`folder` : dossier du stockage qui la contient, gardée) ; `recovery_not_found` ; `recovery_in_use` si un autre programme la tient ; annulation : `project.close`
 - Story : S25.10
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `preview` | booléen | non | Lire seulement, pour comparer : la récupération reste à reprendre ou à abandonner, et le document n'est pas marqué modifié. |
 | `project_id` | texte | oui |  |
+| `slot` | entier (min 1) | non | Récupération visée (`recovery.list`) ; absente : la première. |
 
 Sortie :
 
@@ -12016,7 +12110,7 @@ Sortie :
 | `doc` | texte | oui | Document ouvert depuis la récupération, modifié et lié au fichier d'origine. |
 | `warnings` | tableau de Warning | oui |  |
 
-Erreurs : `command_not_found`, `invalid_input`, `recovery_not_found`, `recovery_unreadable`.
+Erreurs : `command_not_found`, `invalid_input`, `recovery_in_use`, `recovery_not_found`, `recovery_unreadable`.
 
 Schéma : [`commands/recovery.open.schema.json`](commands/recovery.open.schema.json)
 
@@ -16099,7 +16193,7 @@ Schéma : [`commands/survey.list.schema.json`](commands/survey.list.schema.json)
 - `openings` : `door` ou `window`, repérées depuis l'angle de départ du mur, contrôlées tout de suite ; `closure_gap_mm` : distance entre le bout du mur et le point de départ
 - La photo devient une ressource du projet ; elle suit le mur créé (`Wall.photos`). Seule son image est gardée, redressée, sur 3508 pixels au plus : ni position GPS, ni date, ni nom de fichier (elle s'appelle `mur-2.jpg`)
 - Tour revenu à son départ : un mur de plus est refusé (`survey_closed`)
-- Erreurs : `doc_not_found`, `survey_not_found`, `survey_closed`, `opening_out_of_wall`, `opening_overlap`, `unsupported_image`, `asset_too_large`, `file_not_found`, `io_error`, `invalid_input`
+- Erreurs : `doc_not_found`, `survey_not_found`, `survey_closed`, `opening_out_of_wall`, `opening_overlap`, `unsupported_image`, `image_too_many_pixels`, `asset_too_large`, `file_not_found`, `io_error`, `invalid_input`
 - Story : S14.19
 
 Entrée :
@@ -16121,7 +16215,7 @@ Sortie :
 | `closure_gap_mm` | nombre | oui | Distance en mm entre le bout de ce mur et le point de départ. |
 | `wall_index` | entier (min 0) | oui | Rang du mur, à partir de 0. |
 
-Erreurs : `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `opening_out_of_wall`, `opening_overlap`, `survey_closed`, `survey_not_found`, `unsupported_image`.
+Erreurs : `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `image_too_many_pixels`, `invalid_input`, `io_error`, `opening_out_of_wall`, `opening_overlap`, `survey_closed`, `survey_not_found`, `unsupported_image`.
 
 Exemple :
 
@@ -17633,7 +17727,7 @@ Sortie :
 | `source` | `vector`, `raster` | oui |  |
 | `wall_candidates` | tableau de WallCandidateOut | oui | Paires de traits parallèles proches : murs probables, du plus sûr au moins sûr. |
 
-Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_underlay_file`, `underlay_not_calibrated`, `underlay_not_found`.
+Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `image_too_many_pixels`, `invalid_input`, `invalid_underlay_file`, `underlay_not_calibrated`, `underlay_not_found`.
 
 Schéma : [`commands/underlay.detect_lines.schema.json`](commands/underlay.detect_lines.schema.json)
 
@@ -17646,7 +17740,8 @@ Schéma : [`commands/underlay.detect_lines.schema.json`](commands/underlay.detec
 - `lines: true` (page de PDF seulement) : les tracés de la page deviennent des segments accrochables (`lines` du calque, en pixels)
 - `underlay_id`, `mm_per_px`, `rotation_deg`, `offset`, `locked`, `visible` : identifiant et placement imposés (annulation de `underlay.delete`, rejeu)
 - Commande longue : servie en tâche aux clients MCP qui le demandent
-- Erreurs : `unsupported_media_type` (GIF, BMP…), `page_not_found`, `invalid_underlay_file`, `level_not_found`, `asset_too_large`
+- Une image déjà dans le projet, prise debout et trop grande pour être redressée, est refusée (`image_too_many_pixels`) plutôt que posée couchée
+- Erreurs : `unsupported_media_type` (GIF, BMP…), `page_not_found`, `invalid_underlay_file`, `image_too_many_pixels` (voir `asset.add`), `level_not_found`, `asset_too_large`
 - Story : S12.1
 
 Entrée :
@@ -17678,7 +17773,7 @@ Sortie :
 | `underlay_id` | texte | oui |  |
 | `width_px` | entier (min 0) | oui | Largeur de l'image en pixels (page de PDF : à 150 points par pouce). |
 
-Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `invalid_underlay_file`, `io_error`, `level_not_found`, `page_not_found`, `unsupported_media_type`.
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `image_too_many_pixels`, `invalid_input`, `invalid_underlay_file`, `io_error`, `level_not_found`, `page_not_found`, `unsupported_media_type`.
 
 Schéma : [`commands/underlay.import.schema.json`](commands/underlay.import.schema.json)
 
@@ -19132,9 +19227,9 @@ Schéma : [`commands/viewport.update.schema.json`](commands/viewport.update.sche
 
 **read** : Écrit le rapport de visite en PDF : plans repérés, puis une fiche par désordre avec ses photos (position GPS retirée sauf demande).
 
-- En bref : entrée `{doc, path, keep_gps?}` ; sortie `{path, pages}` ; tâche longue par MCP
+- En bref : entrée `{doc, path, keep_gps?}` ; sortie `{path, pages, photos_without_gps?}` ; tâche longue par MCP
 - PDF : une page A4 paysage par niveau repéré (plan à la plus grande échelle qui le fait tenir), puis une fiche A4 portrait par désordre (type, gravité, direction, commentaire, photos deux par ligne, pages de suite si besoin)
-- Les photos ne sont reprises que par leurs pixels : métadonnées EXIF et position GPS absentes du PDF ; `keep_gps: true` écrit la position lue dans chaque photo sur la fiche
+- Les photos ne sont reprises que par leurs pixels : métadonnées EXIF et position GPS absentes du PDF ; `keep_gps: true` écrit sur la fiche la position des photos ajoutées avec `keep_gps` (`defect.add`, `defect.update`) ; pour les autres, la fiche dit que la position n'a pas été gardée et `photos_without_gps` les compte
 - Erreur : `write_failed`
 - Story : S21.3
 
@@ -19143,7 +19238,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
-| `keep_gps` | booléen ou `null` | non | Écrire sur les fiches la position GPS lue dans les photos ; retirée par défaut. |
+| `keep_gps` | booléen ou `null` | non | Écrire sur les fiches la position GPS des photos qui l'ont gardée à leur ajout (`keep_gps` de `defect.add` et `defect.update`) ; absente par défaut. |
 | `path` | texte | oui | Fichier `.pdf` écrit. |
 
 Sortie :
@@ -19152,6 +19247,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `pages` | entier (min 0) | oui | Pages : une par niveau repéré, puis au moins une par désordre. |
 | `path` | texte | oui |  |
+| `photos_without_gps` | entier ou `null` (min 0) | non | Avec `keep_gps`, photos dont le projet n'a pas la position ; leur fiche le dit aussi. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `write_failed`.
 
