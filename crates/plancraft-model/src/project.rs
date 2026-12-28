@@ -385,6 +385,25 @@ pub struct Wall {
     /// Niches creusées dans une face du mur (S03.6), repérées comme les ouvertures.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub niches: Vec<Niche>,
+    /// Ce que l'utilisateur dit de l'autre côté du mur, là où aucune pièce n'est dessinée (#696).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub contact: WallContact,
+}
+
+/// Ce qui touche un mur du côté où aucune pièce n'est dessinée (#696) : donné par l'utilisateur,
+/// jamais déduit du dessin. Pour une partie d'un mur, couper le mur d'abord (`wall.split`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WallContact {
+    /// L'air extérieur (défaut) : le mur est déperditif.
+    #[default]
+    OpenAir,
+    /// Un bâtiment voisin chauffé (mur mitoyen) : ni perte comptée, ni exigence contrôlée.
+    HeatedBuilding,
+    /// Un bâtiment voisin non chauffé (garage, grange) : contrôlé comme sur un local non chauffé.
+    UnheatedBuilding,
+    /// La terre (mur enterré) : résistance donnée sans U, laissé à l'examen du contrôle.
+    Ground,
 }
 
 /// Forme irrégulière d'un mur existant (S03.7).
@@ -1198,6 +1217,10 @@ pub struct DropCeiling {
     /// Matériau de la sous-face (liste des matériaux) ; absent : plaque de plâtre.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub type_id: Option<String>,
+    /// Épaisseur en mm d'isolant (laine minérale) posé sur le faux plafond (#696) ; 0 : aucun.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0))]
+    pub insulation: f64,
 }
 
 /// Appui d'un coffrage (S04.6).
@@ -2597,6 +2620,10 @@ pub struct Appliance {
     /// Découpe liée du plan de travail.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cutout_id: Option<ProjectId>,
+    /// Puissance électrique en W (nomenclature de l'électroménager, S17.9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub power_w: Option<f64>,
 }
 
 /// Plan de travail de cuisine (S10.2) : il couvre des meubles bas du niveau. Seuls ses réglages

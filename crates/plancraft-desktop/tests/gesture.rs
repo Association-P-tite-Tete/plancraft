@@ -548,7 +548,7 @@ fn t603_outils_sur_la_selection() {
     let category = bar.fields.iter().find(|f| f.name == "category").unwrap();
     assert_eq!(
         (category.value.as_str(), category.choices.len()),
-        (Some("rooms"), 6)
+        (Some("rooms"), 8)
     );
     d.apply_tool().unwrap();
 }

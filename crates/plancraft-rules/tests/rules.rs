@@ -180,6 +180,7 @@ fn project_with(openings: Vec<Opening>) -> Project {
         openings,
         shape: None,
         niches: Vec::new(),
+        contact: Default::default(),
     });
     p
 }
@@ -303,7 +304,7 @@ fn req12_pack_france() {
     assert!(habitable.warning().is_none());
     assert_eq!(
         habitable.version.verified_by.as_deref(),
-        Some("Cédric Petitcuenot")
+        Some("Association P'tite Tête")
     );
     let carrez = r.find("FR", "surface", "carrez", "2026-12-09").unwrap();
     assert!(carrez.warning().is_none());

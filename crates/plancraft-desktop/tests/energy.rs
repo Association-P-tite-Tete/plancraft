@@ -299,7 +299,9 @@ fn req05_materiau_d_une_paroi() {
     for _ in 0..3 {
         d.execute("history.undo", json!({ "doc": doc })).unwrap();
     }
-    assert!(form(&mut d)["sections"][0]["fields"][0]["value"].is_null());
+    let f = form(&mut d);
+    let s = section(&f, "material.set_thermal").unwrap();
+    assert!(s["fields"][0]["value"].is_null());
 }
 
 /// REQ-05 : une dalle propose les types de plancher par leur nom, puis λ des matériaux du sien ; un
@@ -494,4 +496,107 @@ fn req08_piece_chauffee() {
     d.set_property("room.set_heated/heated", json!(false))
         .unwrap();
     assert_eq!(heated(&mut d)["value"], false);
+}
+
+/// #696 : l'inspecteur d'un mur dit ce qu'il touche, et ce que le choix change au contrôle.
+#[test]
+fn contact_d_un_mur() {
+    let dir = Dir::new("contact");
+    let (mut d, doc, _, wall) = app(&dir);
+    select(&mut d, &doc, &wall);
+    let f = form(&mut d);
+    assert!(!names(&f["fields"]).contains(&"contact"));
+    let s = section(&f, "wall.update").expect("section du contact");
+    assert_eq!(names(&s["fields"]), ["contact"]);
+    assert_eq!(s["fields"][0]["value"], "open_air");
+    assert_eq!(s["fields"][0]["choices"].as_array().unwrap().len(), 4);
+    assert_eq!(s["note"], "energy-contact-open-air");
+    d.set_property("wall.update/contact", json!("heated_building"))
+        .unwrap();
+    let f = form(&mut d);
+    let s = section(&f, "wall.update").unwrap();
+    assert_eq!(s["fields"][0]["value"], "heated_building");
+    assert_eq!(s["note"], "energy-contact-heated-building");
+}
+
+/// #696 : l'isolant d'un faux plafond se corrige après la pose, et son λ se donne, depuis la pièce ou
+/// le plancher du dessus.
+#[test]
+fn isolant_d_un_faux_plafond() {
+    let dir = Dir::new("faux-plafond");
+    let (mut d, doc, level, _) = app(&dir);
+    let ring = json!([[0, 0], [4000, 0], [4000, 3000], [0, 3000]]);
+    d.execute(
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "points": ring, "closed": true }),
+    )
+    .unwrap();
+    let rooms = d.execute("room.list", json!({ "doc": doc })).unwrap();
+    let room = rooms["rooms"][0]["room_id"].clone();
+    d.execute(
+        "room.set_heated",
+        json!({ "doc": doc, "room_ids": [room], "heated": true }),
+    )
+    .unwrap();
+    let by_id = |f: &Value, id: &str| {
+        let all = f["sections"].as_array().unwrap();
+        all.iter().find(|s| s["id"] == id).cloned()
+    };
+    let ceiling = d
+        .execute(
+            "dropceiling.create",
+            json!({ "doc": doc, "room_id": room, "height": 2000 }),
+        )
+        .unwrap()["ceiling_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let id = format!("dropceiling.update#{ceiling}");
+    let wool = "material.set_thermal#mineral_wool";
+    select(&mut d, &doc, &room);
+    let f = form(&mut d);
+    let s = by_id(&f, &id).expect("section du faux plafond");
+    assert_eq!(names(&s["fields"]), ["insulation"]);
+    assert!(by_id(&f, wool).is_none(), "sans isolant, rien à saisir");
+    d.set_property(&format!("{id}/insulation"), json!(150))
+        .unwrap();
+    let f = form(&mut d);
+    assert_eq!(
+        by_id(&f, &id).unwrap()["fields"][0]["value"].as_f64(),
+        Some(150.0)
+    );
+    d.set_property(&format!("{wool}/lambda_w_mk"), json!(0.035))
+        .unwrap();
+    // La pièce et la hauteur distinguent deux faux plafonds.
+    assert_eq!(by_id(&f, &id).unwrap()["name"], "Pièce 1, 200,0 cm");
+    // Champ vidé : plus d'isolant.
+    d.set_property(&format!("{id}/insulation"), Value::Null)
+        .unwrap();
+    let f = form(&mut d);
+    assert_eq!(
+        by_id(&f, &id).unwrap()["fields"][0]["value"].as_f64(),
+        Some(0.0)
+    );
+    d.set_property(&format!("{id}/insulation"), json!(150))
+        .unwrap();
+
+    // Le plancher des combles montre les mêmes réglages.
+    let up = d
+        .execute(
+            "level.create",
+            json!({ "doc": doc, "name": "Combles", "kind": "attic", "elevation": 2700, "storey_height": 2700, "floor_thickness": 200 }),
+        )
+        .unwrap()["level_id"]
+        .clone();
+    let slab = d
+        .execute(
+            "slab.create",
+            json!({ "doc": doc, "level_id": up, "polygon": [[-500, -500], [9000, -500], [9000, 9000], [-500, 9000]] }),
+        )
+        .unwrap()["slab_id"]
+        .clone();
+    select(&mut d, &doc, &slab);
+    let f = form(&mut d);
+    assert!(by_id(&f, &id).is_some(), "{f}");
+    assert!(by_id(&f, wool).is_some());
 }

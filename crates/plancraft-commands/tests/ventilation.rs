@@ -712,8 +712,9 @@ fn chaque_salle_de_bains_ou_de_douche() {
     }
 }
 
-/// Une salle d'eau où sont posés des appareils sans baignoire ni douche passe à la colonne « autre
-/// salle d'eau », et le rapport le dit ; la douche posée, elle revient à 30.
+/// Une salle d'eau avec un lavabo, sans baignoire ni douche, passe à la colonne « autre salle
+/// d'eau », et le rapport le dit ; la douche posée, elle revient à 30. Un autre appareil posé en
+/// premier ne baisse rien.
 #[test]
 fn salle_d_eau_sans_douche() {
     let mut t = T::new();
@@ -730,6 +731,10 @@ fn salle_d_eau_sans_douche() {
         .len()
     };
     assert_eq!((bath(&mut t), told(&mut t)), (Some(30.0), 0));
+    for kind in ["washing_machine", "water_heater", "wc"] {
+        place(&mut t, 0, kind);
+        assert_eq!((bath(&mut t), told(&mut t)), (Some(30.0), 0), "{kind}");
+    }
     place(&mut t, 0, "washbasin");
     assert_eq!((bath(&mut t), told(&mut t)), (Some(15.0), 1));
     place(&mut t, 0, "shower");
@@ -759,6 +764,50 @@ fn cuvette_posee_ou_suspendue_dans_la_salle_de_bains() {
             "{kind}"
         );
     }
+}
+
+/// La cuvette compte aussi dans une buanderie ou une pièce sans usage.
+#[test]
+fn cuvette_dans_une_autre_piece() {
+    let mut t = T::new();
+    let ids = row(
+        &mut t,
+        &[
+            "laundry", "wc", "kitchen", "living", "bedroom", "bedroom", "bedroom",
+        ],
+    );
+    assert_eq!(required(&mut t, &ids[1..2]), [Some(30.0)]);
+    place(&mut t, 0, "wc");
+    assert_eq!(required(&mut t, &ids[1..2]), [Some(15.0)]);
+    t.run(
+        "room.update",
+        json!({"room_id": ids[0], "usage": Value::Null}),
+    );
+    assert_eq!(required(&mut t, &ids[1..2]), [Some(15.0)]);
+}
+
+/// Deux lots, chacun avec une salle d'eau sans douche : un avertissement par lot, qui le nomme.
+#[test]
+fn salle_d_eau_sans_douche_par_lot() {
+    let mut t = T::new();
+    let home = ["shower_room", "living", "bedroom", "bedroom"];
+    let ids = row(&mut t, &[home, home].concat());
+    for (n, rooms) in [("1", &ids[..4]), ("2", &ids[4..])] {
+        let lot = t.run("lot.create", json!({"number": n, "kind": "dwelling"}))["lot_id"].clone();
+        t.run(
+            "lot.assign_rooms",
+            json!({"lot_id": lot, "room_ids": rooms}),
+        );
+    }
+    place(&mut t, 0, "washbasin");
+    place(&mut t, 4, "washbasin");
+    let r = t.run("ventilation.check", json!({}));
+    let told = warned(&r, "ventilation_no_shower");
+    let lots: Vec<_> = told.iter().map(|w| w["params"]["lot"].clone()).collect();
+    assert_eq!(lots, [json!("1"), json!("2")]);
+    assert!(told
+        .iter()
+        .all(|w| w["message_key"] == "warning-ventilation-no-shower-lot"));
 }
 
 /// Deux lots de logement : chacun a ses pièces principales et ses débits ; une porte d'un lot à

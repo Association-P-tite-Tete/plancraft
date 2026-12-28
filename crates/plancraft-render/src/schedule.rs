@@ -6,7 +6,7 @@
 //! groupe d'objets) ; colonnes à la largeur de leur plus long texte. Catégorie `schedule`,
 //! calque PDF « Nomenclatures ».
 
-use plancraft_model::{LayerCategory, Project, ProjectId, Sheet, SheetTable};
+use plancraft_model::{LayerCategory, Project, ProjectId, ScheduleCategory, Sheet, SheetTable};
 
 use crate::scene::{Item, Point, Shape};
 use crate::text::{self, Align};
@@ -74,8 +74,11 @@ pub fn table_items(p: &Project, sheet: &Sheet, t: &SheetTable) -> Vec<Item> {
         "schedule-quantity",
         &serde_json::Map::new(),
     );
-    // En-têtes puis valeurs ; colonne Quantité ajoutée quand des lignes regroupent des objets.
-    let grouped = s.group;
+    // En-têtes puis valeurs ; colonne Quantité ajoutée quand des lignes regroupent des objets et
+    // que le tableau ne la montre pas déjà (les appareils électriques y comptent des postes).
+    let shown = s.category != ScheduleCategory::Electrical
+        && table.columns.iter().any(|c| c.prop == "quantity");
+    let grouped = s.group && !shown;
     let mut header: Vec<String> = table.columns.iter().map(|c| c.label.clone()).collect();
     if grouped {
         header.push(quantity);

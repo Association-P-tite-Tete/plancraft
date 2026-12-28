@@ -179,7 +179,7 @@ async fn authorization_server(state: Shared, req: Request<Body>) -> Response<Bod
                 return json_response(StatusCode::BAD_REQUEST, json!({"error": "invalid_grant"}));
             }
             let token = s.keys.last().unwrap().sign(&json!({
-                "iss": issuer, "aud": g.resource, "sub": "cedric",
+                "iss": issuer, "aud": g.resource, "sub": "user-1",
                 "client_id": g.client_id, "iat": now(), "exp": now() + 600,
             }));
             json_response(

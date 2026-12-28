@@ -50,6 +50,63 @@ async function notCut(page) {
   await page.locator("section.energy").evaluate((e) => (e.style.width = ""));
 }
 
+/** À 320 px, une ligne courte ne garde pas la hauteur de la plus longue : blanc sous le texte. */
+async function noBlank(page) {
+  await page.locator("section.energy").evaluate((e) => (e.style.width = "320px"));
+  const blanks = () =>
+    page.locator("section.energy").evaluate((e) =>
+      [...e.querySelectorAll("[data-energy-row]")].map((b) => {
+        const line = b.closest(".row").getBoundingClientRect();
+        const texts = [...b.querySelectorAll(":scope > span")].map((s) => s.getBoundingClientRect());
+        return Math.round(line.height - (Math.max(...texts.map((r) => r.bottom)) - Math.min(...texts.map((r) => r.top))));
+      }),
+    );
+  await expect.poll(async () => Math.max(...(await blanks())), { message: "blanc dans une ligne à 320 px" }).toBeLessThanOrEqual(48);
+  await page.locator("section.energy").evaluate((e) => (e.style.width = ""));
+}
+
+/** Élargir ou rétrécir le panneau garde la même ligne en haut de la liste (#742). */
+async function sameRow(page) {
+  const section = page.locator("section.energy");
+  const list = section.locator(".viewport");
+  const first = () =>
+    list.evaluate((v) => {
+      const top = v.getBoundingClientRect().top;
+      const rows = [...v.querySelectorAll(".row")];
+      return Number(rows.find((r) => r.getBoundingClientRect().bottom > top + 0.5)?.dataset.index);
+    });
+  const heights = () => list.evaluate((v) => v.querySelector(".spacer").clientHeight);
+  const wide = (px) => section.evaluate((e, w) => (e.style.width = `${w}px`), px);
+  await list.evaluate((v) => (v.style.maxHeight = "60px"));
+  await wide(1200);
+  await expect.poll(first).toBe(0);
+  const low = await heights();
+  await wide(320);
+  // Les lignes grandissent après la mesure des textes : la hauteur se lit une fois stable.
+  let tall = low;
+  await expect
+    .poll(async () => {
+      const before = tall;
+      tall = await heights();
+      return tall > low && tall === before;
+    })
+    .toBe(true);
+  await list.evaluate((v) => {
+    const row = v.querySelector('.row[data-index="3"]');
+    v.scrollTop = row.offsetTop + 10;
+  });
+  await expect.poll(first).toBe(3);
+  await wide(1200);
+  await expect.poll(heights).toBeLessThan(tall);
+  await expect.poll(first, { message: "première ligne après élargissement" }).toBe(3);
+  await wide(320);
+  await expect.poll(heights).toBe(tall);
+  await expect.poll(first, { message: "première ligne après rétrécissement" }).toBe(3);
+  await wide(1200);
+  await list.evaluate((v) => (v.style.maxHeight = ""));
+  await section.evaluate((e) => (e.style.width = ""));
+}
+
 test("S24.20 : radiateur, bouche, Uw d'une fenêtre et panneau Énergie", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -116,6 +173,7 @@ test("S24.20 : radiateur, bouche, Uw d'une fenêtre et panneau Énergie", async 
   // Rien n'est coupé, quelle que soit la largeur du panneau, avec deux écarts sur une ligne.
   await twoGaps(page, wall_ids[0]);
   await notCut(page);
+  await noBlank(page);
 
   // REQ-11 : un clic choisit la pièce.
   await page.locator("[data-energy-tab=thermal]").click();
@@ -158,5 +216,7 @@ test("S24.20 : en anglais, « 1,3 » reste 1,3 et rien n'est coupé", async ({ b
   await expect(page.locator(`[data-energy-row="${opening_id}"] [data-energy-u]`)).toHaveText("1.30");
   await twoGaps(page, wall_ids[0]);
   await notCut(page);
+  await noBlank(page);
+  await sameRow(page);
   await context.close();
 });

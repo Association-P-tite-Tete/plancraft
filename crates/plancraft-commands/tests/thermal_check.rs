@@ -866,3 +866,125 @@ fn une_entree_par_ligne_du_rapport() {
         "{all:?}"
     );
 }
+
+/// #696 : un mur mitoyen n'est pas contrôlé, un mur dit sur un voisin non chauffé prend l'exigence
+/// d'un local non chauffé, un mur enterré est laissé à l'examen.
+#[test]
+fn contact_des_murs() {
+    let mut t = T::new();
+    t.wool(0.05);
+    let wall = t.outer[0].clone();
+    let state = |out: &Value| -> Vec<Value> {
+        let lines = out["lines"].as_array().unwrap().iter();
+        lines
+            .filter(|l| l["object_id"] == wall.as_str())
+            .map(|l| l["state"].clone())
+            .collect()
+    };
+    let found = |out: &Value| {
+        let all = out["findings"].as_array().unwrap().iter();
+        all.filter(|f| f["object_id"] == wall.as_str())
+            .map(|f| f["required"].as_f64().unwrap())
+            .collect::<Vec<f64>>()
+    };
+    let out = t.check();
+    let outside = found(&out)[0];
+    assert!(state(&out).iter().all(|s| s == "gap"));
+    let mut told = |contact: &str| {
+        t.run("wall.update", json!({"wall_id": wall, "contact": contact}));
+        t.check()
+    };
+    let out = told("heated_building");
+    assert!(state(&out).iter().all(|s| s == "no_rule"), "{out}");
+    assert_eq!(found(&out), Vec::<f64>::new());
+    assert_eq!(reasons(&out, &wall), Vec::<String>::new());
+    let out = told("ground");
+    assert!(state(&out).iter().all(|s| s == "review"), "{out}");
+    assert_eq!(found(&out), Vec::<f64>::new());
+    assert_eq!(reasons(&out, &wall), ["buried_wall"]);
+    let out = told("unheated_building");
+    assert!(found(&out).iter().all(|r| *r < outside), "{out}");
+}
+
+/// #696 : un faux plafond isolé compte dans le contrôle. Sous un plancher existant, il suffit ou il
+/// est laissé à l'examen : il n'a pas de phase.
+#[test]
+fn faux_plafond_isole_controle() {
+    let mut t = T::new();
+    let up = t.run(
+        "level.create",
+        json!({"name": "Combles", "kind": "attic", "elevation": 2700, "storey_height": 2700, "floor_thickness": 200}),
+    )["level_id"]
+        .clone();
+    t.run(
+        "wall.create",
+        json!({"level_id": up, "points": [[-100, -100], [5100, -100], [5100, 4100], [-100, 4100]], "closed": true, "thickness": 200}),
+    );
+    let ty = t.run(
+        "floortype.create",
+        json!({"name": "Plancher", "layers": [
+            {"material_id": "plasterboard", "thickness": 25, "function": "structure", "load_bearing": true}
+        ]}),
+    )["floortype_id"]
+        .clone();
+    let slab = t.run("slab.list", json!({"level_id": up}))["slabs"][0]["slab_id"].clone();
+    let slab = slab.as_str().unwrap().to_owned();
+    t.run("slab.update", json!({"slab_id": slab, "floortype_id": ty}));
+    let rooms = t.run("room.list", json!({}))["rooms"].clone();
+    let mut ceilings = Vec::new();
+    for r in rooms.as_array().unwrap() {
+        if r["level_id"] == up {
+            continue;
+        }
+        let made = t.run(
+            "dropceiling.create",
+            json!({"room_id": r["room_id"], "height": 2100, "insulation": 100}),
+        );
+        ceilings.push(made["ceiling_id"].clone());
+    }
+    assert_eq!(ceilings.len(), 2);
+    // Plancher neuf : la paroi est travaillée. 0,1 / 0,035 + 0,1 = 2,95.
+    let out = t.check();
+    let f = out["findings"].as_array().unwrap();
+    let f = f.iter().find(|f| f["object_id"] == slab.as_str()).unwrap();
+    assert_eq!(f["key"], "attic_floor_r");
+    assert_eq!(f["found"], 2.95);
+    // Plancher existant.
+    t.run(
+        "phase.set",
+        json!({"object_ids": [slab], "created": "existing"}),
+    );
+    let out = t.check();
+    assert_eq!(reasons(&out, &slab), ["insulated_ceiling"]);
+    for c in &ceilings {
+        t.run(
+            "dropceiling.update",
+            json!({"ceiling_id": c, "insulation": 300}),
+        );
+    }
+    let out = t.check();
+    assert_eq!(reasons(&out, &slab), Vec::<String>::new());
+    let lines = out["lines"].as_array().unwrap();
+    let mut mine = lines.iter().filter(|l| l["object_id"] == slab.as_str());
+    assert!(mine.all(|l| l["state"] == "ok"), "{lines:?}");
+}
+
+/// #696 : sous une toiture que rien ne décrit, un faux plafond isolé reste une donnée manquante, pas
+/// une paroi existante isolée.
+#[test]
+fn faux_plafond_isole_sous_toiture() {
+    let mut t = T::new();
+    let rooms = t.run("room.list", json!({}))["rooms"].clone();
+    let made = t.run(
+        "dropceiling.create",
+        json!({"room_id": rooms[0]["room_id"], "height": 2100, "insulation": 100}),
+    );
+    let out = t.check();
+    let codes = out["warnings"].as_array().unwrap().iter();
+    assert!(!codes
+        .map(|w| &w["code"])
+        .any(|c| c == "thermal_existing_insulation"));
+    let lines = out["lines"].as_array().unwrap();
+    let mine = lines.iter().find(|l| l["object_id"] == made["ceiling_id"]);
+    assert_eq!(mine.unwrap()["state"], "missing", "{lines:?}");
+}

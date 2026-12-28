@@ -23,16 +23,22 @@ pub enum ScheduleCategory {
     Electrical,
     Plumbing,
     Furniture,
+    /// Électroménager (S17.9).
+    Appliances,
+    /// Équipements de chauffage et de ventilation (S17.9).
+    Hvac,
 }
 
 impl ScheduleCategory {
-    pub const ALL: [ScheduleCategory; 6] = [
+    pub const ALL: [ScheduleCategory; 8] = [
         Self::Rooms,
         Self::Doors,
         Self::Windows,
         Self::Electrical,
         Self::Plumbing,
         Self::Furniture,
+        Self::Appliances,
+        Self::Hvac,
     ];
 
     /// Nom en `snake_case`, tel qu'écrit dans le fichier.
@@ -44,6 +50,8 @@ impl ScheduleCategory {
             Self::Electrical => "electrical",
             Self::Plumbing => "plumbing",
             Self::Furniture => "furniture",
+            Self::Appliances => "appliances",
+            Self::Hvac => "hvac",
         }
     }
 

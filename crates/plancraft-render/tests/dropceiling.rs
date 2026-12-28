@@ -32,6 +32,7 @@ fn project() -> Project {
         height: 2400.0,
         thickness: 50.0,
         type_id: None,
+        insulation: 0.0,
     });
     l.boxings.push(Boxing {
         id: id(11),

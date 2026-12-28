@@ -173,6 +173,7 @@ impl Mutation<Workspace> for WallCreate {
                 openings: Vec::new(),
                 shape: None,
                 niches: Vec::new(),
+                contact: Default::default(),
             });
         }
         Ok(Done {
@@ -234,6 +235,10 @@ pub struct UpdateInput {
     /// d'épaisseur constante. Sert surtout d'annulation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shape: Option<plancraft_model::WallShape>,
+    /// Ce qui touche le mur du côté sans pièce dessinée (#696) : air extérieur, bâtiment voisin
+    /// chauffé (mitoyen) ou non chauffé, terre. Change le rapport et le contrôle thermiques.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contact: Option<plancraft_model::WallContact>,
 }
 
 /// Fruits des faces d'un mur (S03.7/REQ-04).
@@ -413,6 +418,7 @@ impl Mutation<Workspace> for WallUpdate {
         w.thickness = input.thickness.unwrap_or(w.thickness);
         w.height = input.height.unwrap_or(w.height);
         w.alignment = input.alignment.unwrap_or(w.alignment);
+        w.contact = input.contact.unwrap_or(w.contact);
         let shaped =
             input.thickness_end.is_some() || input.batter.is_some() || input.shape.is_some();
         if shaped || w.shape.is_some() {
@@ -444,6 +450,7 @@ impl Mutation<Workspace> for WallUpdate {
                     thickness_end: None,
                     batter: None,
                     shape: Some(before.shape.clone().unwrap_or_default()),
+                    contact: input.contact.map(|_| before.contact),
                 },
             ),
         })
@@ -681,6 +688,9 @@ pub struct ListedWall {
     /// Fruits `{left, right}` en mm (S03.7), absents pour un mur d'aplomb.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub batter: Option<[f64; 2]>,
+    /// Ce qui touche le mur du côté sans pièce (#696) ; absent pour l'air extérieur.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub contact: Option<plancraft_model::WallContact>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -747,6 +757,8 @@ impl Query<Workspace> for WallList {
                         .as_ref()
                         .filter(|s| s.batter_left != 0.0 || s.batter_right != 0.0)
                         .map(|s| [s.batter_left, s.batter_right]),
+                    contact: Some(w.contact)
+                        .filter(|c| *c != plancraft_model::WallContact::OpenAir),
                 });
             }
         }

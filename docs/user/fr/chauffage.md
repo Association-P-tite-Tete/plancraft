@@ -27,7 +27,15 @@ Dans **{{t:panel-inspector-name}}** :
   isolant dépend de son épaisseur : saisissez aussi l'épaisseur qui lui correspond ;
 - une dalle sans couches connues demande d'abord son type de plancher, dans le même panneau ;
 - une fenêtre, de mur ou de toit, montre Uw et Sw, une porte Ud, le détalonnage et la grille de transfert ;
+- un mur dit ce qu'il touche là où aucune pièce n'est dessinée derrière lui : l'extérieur, un bâtiment
+  voisin chauffé ou non, ou la terre. PlanCraft ne le devine pas. Un mur mitoyen d'un bâtiment chauffé
+  ne compte aucune perte et n'est pas contrôlé. Si une partie seulement du mur est mitoyenne, coupez
+  d'abord le mur (`wall.split`) ;
 - une pièce porte la case **{{t:inspector-field-heated}}**.
+
+L'isolant posé sur un faux plafond se saisit au dessin du faux plafond ([structure](structure.md)) :
+il compte dans le plancher ou les combles au-dessus. Pour corriger son épaisseur ou donner le λ de la laine,
+choisissez la pièce, ou le plancher du dessus.
 
 L'isolant d'une toiture en pente ne se décrit pas encore : sa ligne le dit, et son U n'est pas calculé.
 

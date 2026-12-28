@@ -107,6 +107,7 @@ journal-done-issue-restore = Remarque rétablie
 journal-done-kitchen-appliance-delete = Électroménager supprimé
 journal-done-kitchen-appliance-place = Électroménager posé
 journal-done-kitchen-appliance-restore = Électroménager rétabli
+journal-done-kitchen-appliance-update = Électroménager modifié
 journal-done-kitchen-backsplash-create = Crédence créée
 journal-done-kitchen-backsplash-delete = Crédence supprimée
 journal-done-kitchen-cabinet-delete = Meuble de cuisine supprimé

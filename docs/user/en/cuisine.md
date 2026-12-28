@@ -36,6 +36,10 @@ dishwasher go into the unit. The fridge backs onto the wall or goes into a tall 
 When room is short, the hob or the sink is made smaller and the bottom bar says so: use a wider unit
 to keep the usual size. Two cutouts never go in the same place.
 
+For two sinks side by side, place both with this tool. A sink taken from the library, less than a
+metre from a kitchen sink with no water supply, counts as that supply: it does not appear in the
+list of sanitary fixtures.
+
 ## What goes through the assistant
 
 Some settings have no button yet: an [assistant](assistant.md) does them for you.
