@@ -17,6 +17,7 @@
   import ViewKeys from "../../../shared/ui/a11y/ViewKeys.svelte";
   import About from "../../../shared/ui/about/About.svelte";
   import ExportDialog from "../../../shared/ui/export/ExportDialog.svelte";
+  import PrintDialog from "../../../shared/ui/export/PrintDialog.svelte";
   import Side from "./Side.svelte";
   import StatusBar from "./StatusBar.svelte";
   import Preferences from "../../../shared/ui/prefs/Preferences.svelte";
@@ -108,8 +109,10 @@
 
 {#if state}
   <div class="panel {panel}" onwheel={wheel} bind:this={root} data-panel={panel} lang={state.lang}>
-    {#if panel === "export" || panel === "print"}
-      <ExportDialog {exporter} {t} mode={panel} />
+    {#if panel === "export"}
+      <ExportDialog {exporter} {t} />
+    {:else if panel === "print"}
+      <PrintDialog {exporter} {t} />
     {:else if panel === "about"}
       <About {t} />
     {:else if panel === "toolbar"}

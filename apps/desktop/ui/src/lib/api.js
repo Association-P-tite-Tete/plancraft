@@ -120,7 +120,7 @@ export const api = {
 };
 
 /**
- * Dialogue Exporter et imprimer (S24.16) : la coquille choisit le chemin (dialogue
+ * Fenêtres Imprimer et Exporter (S24.16) : la coquille choisit le chemin (dialogue
  * d'enregistrement du système, ou téléchargement dans le navigateur) et imprime.
  */
 export const exporter = {
@@ -128,6 +128,11 @@ export const exporter = {
   start: (request) => backend.call("ui_export", { request }),
   status: () => backend.call("ui_export_status"),
   cancel: () => backend.call("ui_export_cancel"),
+  /** `true` si le PDF s'ouvre dans le lecteur du système, qui l'imprime. */
   print: (sheetIds) => backend.call("ui_print", { sheetIds }),
+  /** Image d'une feuille de `width` pixels : `{ png_base64 }`. */
+  sheetImage: (id, width) => api.call("view.render", { view: id, width }),
+  /** Passe de la fenêtre Exporter à la fenêtre Imprimer. */
+  openPrint: () => api.action("print"),
   close: () => backend.call("ui_close_dialog"),
 };

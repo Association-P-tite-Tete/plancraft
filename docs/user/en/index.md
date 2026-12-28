@@ -25,7 +25,7 @@ The guide follows the tasks of a project, from creation to export. Each page nam
 15. [Furniture and objects](bibliotheque.md)
 16. [Sections, façades and 3D](vues.md)
 17. [Page layout](feuilles.md)
-18. [Exporting](export.md)
+18. [Printing and exporting](export.md)
 19. [Sharing for review](revue.md)
 20. [Starting from an existing plan](importer.md)
 21. [Takeoff and estimate](metres.md)

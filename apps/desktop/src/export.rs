@@ -1,10 +1,10 @@
-//! Dialogue Exporter et imprimer du bureau (S24.16) : fenêtre du dialogue, emplacement choisi
+//! Fenêtres Imprimer et Exporter du bureau (S24.16) : fenêtre du dialogue, emplacement choisi
 //! par le dialogue d'enregistrement du système (REQ-04), impression par le système (REQ-09).
 //! Formats, options, export et progression sont dans `plancraft_desktop::export`.
 
 use std::sync::Arc;
 
-use plancraft_desktop::export::{print_command, ExportRequest, ExportStatus};
+use plancraft_desktop::export::{print_command, ExportRequest, ExportState, ExportStatus};
 use plancraft_desktop::UiError;
 use serde_json::Value;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
@@ -24,11 +24,18 @@ fn bad_request() -> UiError {
     }
 }
 
-/// Ouvre (ou ramène devant) la fenêtre du dialogue `export` ou `print`.
+/// Ouvre (ou ramène devant) la fenêtre `export` ou `print`, à la place de l'autre, sauf si un export
+/// y est en cours.
 pub fn open_dialog(app: &AppHandle, mode: &str) {
     let s = shell(app);
     if s.desktop().doc().is_none() {
         return;
+    }
+    let other = if mode == "print" { "export" } else { "print" };
+    if s.desktop().export_status().state != ExportState::Running {
+        if let Some(w) = app.get_webview_window(other) {
+            let _ = w.close();
+        }
     }
     if let Some(w) = app.get_webview_window(mode) {
         let _ = w.set_focus();
@@ -45,7 +52,8 @@ pub fn open_dialog(app: &AppHandle, mode: &str) {
         WebviewUrl::App(format!("index.html#{mode}").into()),
     )
     .title(title)
-    .inner_size(640.0, 520.0)
+    .inner_size(800.0, 660.0)
+    .min_inner_size(420.0, 420.0)
     .resizable(true);
     if let Err(e) = crate::below_title_bar(built).build() {
         eprintln!("dialogue {mode} : {e}");
@@ -90,8 +98,8 @@ pub async fn start(app: &AppHandle, request: Value) -> Result<Option<ExportStatu
 }
 
 /// PDF des feuilles cochées dans le dossier temporaire, confié à l'impression du système
-/// (REQ-09).
-pub fn print(app: &AppHandle, sheet_ids: Option<Vec<String>>) -> Result<(), UiError> {
+/// (REQ-09). `true` : le PDF s'ouvre dans le lecteur, qui l'imprime ; `false` : il est imprimé.
+pub fn print(app: &AppHandle, sheet_ids: Option<Vec<String>>) -> Result<bool, UiError> {
     let s = shell(app);
     let stem = s.desktop().export_dialog()?.file_stem;
     let safe: String = stem
@@ -105,7 +113,7 @@ pub fn print(app: &AppHandle, sheet_ids: Option<Vec<String>>) -> Result<(), UiEr
     std::process::Command::new(program)
         .args(&args)
         .spawn()
-        .map(|_| ())
+        .map(|_| !cfg!(windows))
         .map_err(|e| UiError {
             code: "print_failed".into(),
             message: format!("{program} : {e}"),

@@ -159,7 +159,7 @@ pub fn run(app: &AppHandle, name: &str) {
             report(app, r);
             crate::export::open_dialog(app, "export");
         }
-        // Dialogue Exporter et imprimer (S24.16).
+        // Fenêtres Imprimer et Exporter (S24.16).
         "export" | "print" => crate::export::open_dialog(app, name),
         n if n.starts_with("theme:") => {
             let r = s.desktop().set_theme(&n["theme:".len()..]);

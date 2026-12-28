@@ -26,7 +26,7 @@ test("REQ-01, REQ-05 : exporter télécharge le fichier écrit par le cœur", as
   const dialog = page.locator("[data-export-dialog=export]");
   await expect(dialog).toBeVisible();
   // REQ-01 : seulement les formats dont la commande est dans le navigateur.
-  const formats = await dialog.locator("[data-format]").evaluateAll((els) => els.map((e) => e.dataset.format));
+  const formats = await page.evaluate(() => window.plancraft.backend.raw("ui_export_dialog").formats.map((f) => f.id));
   const commands = await page.evaluate(() =>
     JSON.parse(window.plancraft.app.call("web_execute", JSON.stringify({ name: "command.list", input: {} }))).commands.map((c) => c.name),
   );
@@ -35,7 +35,10 @@ test("REQ-01, REQ-05 : exporter télécharge le fichier écrit par le cœur", as
   expect(commands).toContain("export.pdf");
   for (const f of ["pdf", "dxf", "svg", "png_view"]) expect(formats).toContain(f);
   expect(formats).not.toContain("dwg");
-  await dialog.locator("[data-format=gltf]").click();
+  // REQ-13 : le PDF des feuilles est dans la fenêtre Imprimer.
+  await expect(dialog.locator("[data-family=image]")).toBeVisible();
+  await expect(dialog.locator("[data-action=print]")).toHaveCount(0);
+  await dialog.locator("[data-family=mesh]").click();
   const [download] = await Promise.all([page.waitForEvent("download"), dialog.locator("[data-action=export]").click()]);
   expect(download.suggestedFilename()).toBe("Nouveau projet.glb");
   const path = join(mkdtempSync(join(tmpdir(), "plancraft-export-")), "projet.glb");
@@ -65,13 +68,16 @@ test("S14.22 REQ-02 à REQ-04, REQ-09 : DXF, SVG et PNG téléchargés sans rés
     const own = new URL(r.url()).pathname.includes("/assets/");
     if (!/^(blob|data):/.test(r.url()) && !own) requests.push(r.url());
   });
-  for (const [format, ext, head] of [["dxf", "dxf", "SECTION"], ["svg", "svg", "<svg"], ["png_view", "png", "PNG"]]) {
-    await dialog.locator(`[data-format=${format}]`).click();
+  for (const [family, format, ext, head] of [["plan", null, "dxf", "SECTION"], ["image", "svg", "svg", "<svg"], ["image", "png_view", "png", "PNG"]]) {
+    await dialog.locator(`[data-family=${family}]`).click();
+    if (format) await dialog.locator(`[data-format=${format}]`).click();
     const [download] = await Promise.all([page.waitForEvent("download"), dialog.locator("[data-action=export]").click()]);
     expect(download.suggestedFilename()).toBe(`Nouveau projet.${ext}`);
     const path = join(mkdtempSync(join(tmpdir(), "plancraft-export-")), `plan.${ext}`);
     await download.saveAs(path);
     expect(readFileSync(path, "latin1")).toContain(head);
+    // REQ-14 : l'écran de fin ramène au choix.
+    await dialog.locator("[data-action=again]").click();
   }
   expect(requests).toEqual([]);
 });
@@ -93,9 +99,9 @@ test("S14.22 REQ-11 : un export long montre sa progression et s'annule sans rien
     }
     p.backend.changed();
   }, [...reference]);
-  await page.locator("[data-file=export]").click();
-  const dialog = page.locator("[data-export-dialog=export]");
-  await dialog.locator("[data-format=pdf]").click();
+  await page.locator("[data-file=print]").click();
+  const dialog = page.locator("[data-export-dialog=print]");
+  await dialog.locator("[data-print-target=pdf]").click();
   let downloads = 0;
   page.on("download", () => (downloads += 1));
 
@@ -152,9 +158,31 @@ test("Ctrl+P ouvre le dialogue Imprimer de PlanCraft", async ({ page }) => {
   await expect(dialog).toBeVisible();
   const canPrint = await page.evaluate(() => window.plancraft.backend.raw("ui_export_dialog").can_print);
   expect(canPrint).toBe(true);
-  // REQ-12 : la mention de la taille réelle accompagne le bouton Imprimer.
-  await expect(dialog.locator("[data-print-scale]")).toHaveCount(canPrint ? 1 : 0);
-  await expect(dialog.locator("[data-action=print]")).toHaveCount(canPrint ? 1 : 0);
+  // Projet sans feuille : la fenêtre dit d'en créer une, rien à imprimer.
+  await expect(dialog.locator("[data-export-hint]")).toBeVisible();
+  await expect(dialog.locator("[data-action=print]")).toBeDisabled();
+  await dialog.locator("[data-action=close]").click();
+
+  await page.evaluate(() => {
+    const p = window.plancraft;
+    const run = (name, input) => p.app.call("web_execute", JSON.stringify({ name, input }));
+    const doc = p.doc();
+    run("sheet.create", { doc, name: "Plan du rez-de-chaussée", format: "A3", orientation: "landscape" });
+    run("sheet.create", { doc, name: "Façades", format: "A3", orientation: "landscape" });
+    p.backend.changed();
+  });
+  await page.keyboard.press("Control+p");
+  await expect(dialog.locator("[data-sheet-image]")).toHaveCount(2);
+  await expect(dialog.locator("[data-print-scale]")).toBeVisible();
+  await expect(dialog.locator("[data-action=print]")).toContainText("2");
+  await dialog.locator("[data-sheet]").nth(1).uncheck();
+  await expect(dialog.locator("[data-action=print]")).toContainText("1");
+  // L'une mène à l'autre.
+  await dialog.locator("[data-action=close]").click();
+  await page.keyboard.press("Control+e");
+  await page.locator("[data-export-dialog=export] [data-action=to-print]").click();
+  await expect(dialog).toBeVisible();
+  await expect(page.locator("[data-export-dialog=export]")).toHaveCount(0);
 });
 
 test("#604 : les tableaux et le dossier annoncés par un panneau sont téléchargés", async ({ page }) => {
@@ -197,19 +225,19 @@ test("un nom de fichier très long n'élargit pas le dialogue", async ({ page })
   }, "renovation".repeat(16));
   await page.locator("[data-file=export]").click();
   const dialog = page.locator("[data-export-dialog=export]");
-  await dialog.locator("[data-format=gltf]").click();
-  const width = async () => (await dialog.boundingBox()).width;
-  const before = await width();
+  await dialog.locator("[data-family=mesh]").click();
+  const box = async () => {
+    const { width, height } = await dialog.boundingBox();
+    return { width, height };
+  };
+  const before = await box();
   await Promise.all([page.waitForEvent("download"), dialog.locator("[data-action=export]").click()]);
   await expect(dialog.locator("[data-written-text]")).toContainText("renovationrenovation");
   // Le navigateur ne sait pas où va le fichier : pas de bouton pour le montrer.
   await expect(dialog.locator("[data-written-reveal]")).toHaveCount(0);
-  expect(await width()).toBe(before);
-  // Fenêtre basse : le message reste entier, au-dessus des boutons.
-  await page.setViewportSize({ width: 1280, height: 520 });
-  await expect(dialog.locator("[data-written-text]")).toBeInViewport({ ratio: 1 });
-  const columns = dialog.locator(".columns");
-  expect(await columns.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+  expect(await box()).toEqual(before);
+  const done = dialog.locator("[data-export-done]");
+  expect(await done.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
 });
 
 test("À propos : version à copier, ouvert depuis l'accueil, fermé par Échap", async ({ page }) => {

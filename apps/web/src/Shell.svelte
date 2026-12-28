@@ -8,6 +8,7 @@
   import { modal } from "../../shared/ui/a11y/modal.js";
   import About from "../../shared/ui/about/About.svelte";
   import ExportDialog from "../../shared/ui/export/ExportDialog.svelte";
+  import PrintDialog from "../../shared/ui/export/PrintDialog.svelte";
   import { exporter } from "../../desktop/ui/src/lib/api.js";
   import { translator } from "../../desktop/ui/src/lib/i18n.js";
   import InlineText from "../../shared/ui/annotate/InlineText.svelte";
@@ -688,7 +689,7 @@
     </div>
   {:else if dialog}
     <div class="dialog-modal" role="dialog" aria-modal="true" tabindex="-1" use:modal>
-      {#key dialog}<ExportDialog {exporter} {t} mode={dialog} />{/key}
+      {#if dialog === "print"}<PrintDialog {exporter} {t} />{:else}<ExportDialog {exporter} {t} />{/if}
     </div>
   {/if}
 </div>
@@ -811,8 +812,8 @@
   .web[data-form="phone"].typing:not([data-sheet="none"]) { grid-template-columns: minmax(0, 1fr); grid-template-rows: 0 auto minmax(0, 1fr); grid-template-areas: "view" "head" "sheet"; }
   .web[data-form="phone"].typing :is(.top, .tools, .side) { height: auto; min-height: 0; }
   .dialog-modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 30%, transparent); }
-  /* Largeur fixe : un long nom de fichier passe à la ligne au lieu d'élargir la fenêtre. */
-  .dialog-modal > :global(*) { width: min(640px, 94vw); }
+  /* Taille fixe : ni le nom du fichier, ni un avertissement ne déforme la fenêtre. */
+  .dialog-modal > :global(*) { width: min(800px, 94vw); height: min(660px, 92vh); border: 1px solid var(--line); border-radius: var(--radius-card); overflow: hidden; }
   .web[data-form="phone"] .dialog-modal { grid-template-columns: minmax(0, 1fr); padding: var(--safe-top) var(--safe-right) calc(var(--safe-bottom) + var(--keyboard)) var(--safe-left); }
-  .web[data-form="phone"] .dialog-modal :global(> *) { box-sizing: border-box; width: 100%; min-width: 0; max-height: calc(var(--page) - var(--safe-top) - var(--safe-bottom)); }
+  .web[data-form="phone"] .dialog-modal :global(> *) { box-sizing: border-box; width: 100%; min-width: 0; height: calc(var(--page) - var(--safe-top) - var(--safe-bottom) - var(--keyboard)); border: 0; border-radius: 0; }
 </style>

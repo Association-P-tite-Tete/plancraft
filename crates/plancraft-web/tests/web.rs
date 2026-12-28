@@ -471,9 +471,9 @@ fn s14_22_req11_export_dans_une_autre_instance() {
         )
         .unwrap();
     assert_eq!(status["state"], "done");
-    // Le format est retenu pour ce projet, comme après un export du bureau.
+    // Le PDF est dans la fenêtre Imprimer : il ne change pas le format proposé par Exporter.
     let dialog = page.call("ui_export_dialog", &json!({})).unwrap();
-    assert_eq!(dialog["format"], "pdf");
+    assert_eq!(dialog["format"], json!(null));
 
     // Arrêt du worker lui-même : échec traduit, le dialogue peut relancer.
     page.call("web_export_detach", &args).unwrap();

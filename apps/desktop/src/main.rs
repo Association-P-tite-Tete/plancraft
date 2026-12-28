@@ -825,7 +825,7 @@ async fn ui_export(
 }
 
 #[tauri::command]
-async fn ui_print(app: tauri::AppHandle, sheet_ids: Option<Vec<String>>) -> Result<(), UiError> {
+async fn ui_print(app: tauri::AppHandle, sheet_ids: Option<Vec<String>>) -> Result<bool, UiError> {
     export::print(&app, sheet_ids)
 }
 

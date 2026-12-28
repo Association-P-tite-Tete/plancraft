@@ -94,6 +94,71 @@ fn req01_formats_de_l_application() {
     assert_eq!(gltf.extensions[0], ".glb");
 }
 
+/// REQ-13 : chaque format a une ligne et une seule dans la fenêtre Exporter, dite en français et en
+/// anglais ; le PDF des feuilles est dans la fenêtre Imprimer.
+#[test]
+fn req13_formats_ranges_par_usage() {
+    let dir = Dir::new("groupes");
+    let (mut d, ..) = app(&dir, 1);
+    let dialog = d.export_dialog().unwrap();
+    let mut listed: Vec<&str> = dialog
+        .groups
+        .iter()
+        .flat_map(|g| &g.families)
+        .flat_map(|f| &f.formats)
+        .map(String::as_str)
+        .collect();
+    let mut expected: Vec<&str> = dialog.formats.iter().map(|f| f.id.as_str()).collect();
+    expected.retain(|id| *id != "pdf");
+    listed.sort_unstable();
+    expected.sort_unstable();
+    assert_eq!(listed, expected);
+    let ids: Vec<&str> = dialog.groups.iter().map(|g| g.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        ["pro", "show", "solid"],
+        "un nouveau format attend son usage"
+    );
+    for lang in ["fr", "en"] {
+        let known = |key: String| {
+            assert!(
+                plancraft_commands::i18n::has_key(lang, &key),
+                "{lang} {key}"
+            );
+        };
+        for g in &dialog.groups {
+            known(format!("export-group-{}", g.id));
+            for f in &g.families {
+                for part in ["", "-hint", "-detail"] {
+                    known(format!("export-family-{}{part}", f.id));
+                }
+            }
+        }
+    }
+    let image = dialog.groups[1].families.iter().find(|f| f.id == "image");
+    assert_eq!(image.unwrap().extensions, [".png", ".svg"]);
+    let maquette = dialog.groups[2].families.last().unwrap();
+    assert_eq!(maquette.extensions, [".stl", ".3mf"]);
+    // Le réglage qui compte d'abord ; ceux d'un spécialiste sous « Plus de réglages ».
+    let dxf = dialog.formats.iter().find(|f| f.id == "dxf").unwrap();
+    let option = |name: &str| dxf.options.iter().find(|o| o.name == name).unwrap();
+    assert!(option("level_id").main && !option("version").main);
+    assert_eq!(option("level_id").empty, "Niveau affiché");
+}
+
+/// REQ-11 : enregistrer un PDF ne change pas le format que propose la fenêtre Exporter.
+#[test]
+fn req11_le_pdf_ne_change_pas_le_format_propose() {
+    let dir = Dir::new("memoire-pdf");
+    let (mut d, ..) = app(&dir, 1);
+    for (format, file) in [("dxf", "maison.dxf"), ("pdf", "maison.pdf")] {
+        d.export_start(request(format, &dir.file(file), json!({})))
+            .unwrap();
+        assert_eq!(d.export_wait(60_000).state, ExportState::Done);
+    }
+    assert_eq!(d.export_dialog().unwrap().format.as_deref(), Some("dxf"));
+}
+
 /// REQ-02 : options du schéma hors `doc` et `path` ; DXF : version, format, niveau ou feuille.
 #[test]
 fn req02_options_depuis_le_schema() {
@@ -390,6 +455,42 @@ fn s14_17_dossier_de_revue() {
     assert_eq!(s.state, ExportState::Done, "{:?}", s.error);
     let page = std::fs::read_to_string(dir.0.join("Maison - revue/index.html")).unwrap();
     assert!(page.contains("Maison") && page.contains("review-pdf"));
+}
+
+/// Page à faire relire : les feuilles dont le cartouche montre l'adresse du chantier sont connues
+/// avant l'envoi.
+#[test]
+fn s14_17_feuilles_avec_adresse() {
+    let dir = Dir::new("adresse");
+    let (mut d, doc, ids) = app(&dir, 2);
+    let template = d.execute("titleblock.list", json!({ "doc": doc })).unwrap()["titleblocks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| {
+            t["fields"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("site_address"))
+        })
+        .unwrap()["titleblock_id"]
+        .clone();
+    d.execute(
+        "titleblock.apply",
+        json!({ "doc": doc, "sheet_ids": [ids[0]], "titleblock_id": template }),
+    )
+    .unwrap();
+    let shown = |d: &mut Desktop| -> Vec<bool> {
+        let sheets = d.export_dialog().unwrap().sheets;
+        sheets.iter().map(|s| s.shows_address).collect()
+    };
+    assert_eq!(shown(&mut d), [false, false]);
+    d.execute(
+        "project.set_info",
+        json!({ "doc": doc, "site_address": { "lines": ["1 rue de l'Exemple"], "city": "Ville" } }),
+    )
+    .unwrap();
+    assert_eq!(shown(&mut d), [true, false]);
 }
 
 /// S14.17/REQ-06 : ouvrir des remarques reçues montre le panneau qui les liste.

@@ -1,0 +1,19 @@
+/* Fenêtres Imprimer et Exporter (S24.16) : titre, contenu qui défile, boutons toujours à l'écran. */
+.export-window { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; box-sizing: border-box; font-size: 1.077rem; color: var(--ink); background: var(--paper); }
+.export-window > header { padding: 20px 24px 12px; }
+.export-window h1 { margin: 0; font-family: var(--font-title); font-size: 1.846rem; line-height: 1.2; font-weight: 600; }
+.export-window > header p { margin: 4px 0 0; color: var(--muted); }
+.export-window > header p button { display: inline; padding: 2px 0; color: var(--accent); text-decoration: underline; }
+.export-window > main { flex: 1; min-height: 0; padding: 4px 24px 20px; overflow-y: auto; }
+.export-window > footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 24px; border-top: 1px solid var(--line); background: var(--surface-panel); }
+.export-window > footer button { min-height: 38px; padding: 0 16px; justify-content: center; font-weight: 600; }
+.export-window > footer button.plain { border-color: var(--line); }
+.export-window > footer button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface-panel); }
+@media (max-width: 560px) {
+  .export-window > header { padding: 16px 16px 10px; }
+  .export-window > main { padding: 4px 16px 16px; }
+  .export-window > footer { padding: 10px 16px; }
+}
+@media (pointer: coarse) {
+  .export-window button, .export-window select { min-height: 44px; }
+}

@@ -99,10 +99,10 @@ test("REQ-01 à REQ-08 : une maison dessinée à la souris jusqu'au PDF A3 coté
   expect(count("room")).toBe(2);
   expect(count("door", "window")).toBe(3);
 
-  // REQ-07 : PDF de la feuille A3 par le dialogue Exporter.
-  await page.locator("[data-file=export]").click();
-  const dialog = page.locator("[data-export-dialog=export]");
-  await dialog.locator("[data-format=pdf]").click();
+  // REQ-07 : PDF de la feuille A3 par la fenêtre Imprimer.
+  await page.locator("[data-file=print]").click();
+  const dialog = page.locator("[data-export-dialog=print]");
+  await dialog.locator("[data-print-target=pdf]").click();
   await expect(dialog.locator("[data-sheet]")).toHaveCount(1);
   await expect(dialog.locator("[data-sheet]")).toBeChecked();
   const [download] = await Promise.all([page.waitForEvent("download"), dialog.locator("[data-action=export]").click()]);
