@@ -1,6 +1,7 @@
 # English catalogue, domain "about". Fluent format: key = text, variables { $name }.
 
 about-menu = About PlanCraft
+about-short = About
 about-version = Version { $version }
 about-copy = Copy the version
 about-copied = Version copied

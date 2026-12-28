@@ -104,6 +104,8 @@
   }
 </script>
 
+<svelte:window onkeydown={(e) => panel === "about" && e.key === "Escape" && exporter.close()} />
+
 {#if state}
   <div class="panel {panel}" onwheel={wheel} bind:this={root} data-panel={panel} lang={state.lang}>
     {#if panel === "export" || panel === "print"}

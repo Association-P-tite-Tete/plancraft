@@ -115,6 +115,7 @@
     const input = { path: target, format };
     if (tab === "estimate" && marginPct !== null) input.margin_pct = marginPct;
     if (tab === "takeoff" && groupBy) input.group_by = [groupBy];
+    written = null;
     await run(
       api.call(command, input).then((out) => {
         written = { path: out.path };

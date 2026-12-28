@@ -148,3 +148,34 @@ fn req12_aller_aux_objets() {
     )
     .unwrap();
 }
+
+/// Un tableau donné sans dossier va à côté du projet, sinon dans les documents ; le chemin rendu
+/// est entier, et seuls les fichiers écrits ici se montrent dans le système.
+#[test]
+fn tableau_sans_dossier() {
+    let dir = Dir::new("dossier");
+    let (documents, beside) = (dir.0.join("documents"), dir.0.join("projets"));
+    std::fs::create_dir_all(&documents).unwrap();
+    std::fs::create_dir_all(&beside).unwrap();
+    let mut d = dir.app();
+    d.set_files_dir(documents.clone());
+    project(&mut d);
+    let export = |d: &mut Desktop| {
+        let out = d.ui_call(
+            "takeoff.export",
+            json!({ "path": "metres.csv", "format": "csv" }),
+        );
+        out.unwrap()["path"].as_str().unwrap().to_owned()
+    };
+    let path = export(&mut d);
+    assert_eq!(std::path::Path::new(&path), documents.join("metres.csv"));
+    assert!(std::path::Path::new(&path).exists());
+    assert!(d.wrote(&path));
+    assert!(!d.wrote(&documents.join("autre.csv").to_string_lossy()));
+
+    let saved = beside.join("maison.plancraft");
+    d.ui_call("project.save", json!({ "path": saved.to_string_lossy() }))
+        .unwrap();
+    let path = export(&mut d);
+    assert_eq!(std::path::Path::new(&path), beside.join("metres.csv"));
+}

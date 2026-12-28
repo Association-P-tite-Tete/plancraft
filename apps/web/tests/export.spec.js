@@ -222,6 +222,21 @@ test("À propos : version à copier, ouvert depuis l'accueil, fermé par Échap"
   );
   await expect(about.locator("[data-about-version]")).toContainText(version);
   await expect(about.locator("[data-about-copy]")).toBeVisible();
+  // Le clavier entre dans la fenêtre, y reste, et revient au bouton.
+  await expect(about).toBeFocused();
+  for (const key of ["Tab", "Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab"]) {
+    await page.keyboard.press(key);
+    expect(await about.evaluate((e) => e !== document.activeElement && e.contains(document.activeElement))).toBe(true);
+  }
   await page.keyboard.press("Escape");
   await expect(about).toHaveCount(0);
+  await expect(page.locator("[data-file=about]")).toBeFocused();
+});
+
+test("barre des fichiers sur une seule ligne à 1024 px", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("./");
+  await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+  const top = async (name) => (await page.locator(`[data-file=${name}]`).boundingBox()).y;
+  expect(await top("about")).toBe(await top("new"));
 });

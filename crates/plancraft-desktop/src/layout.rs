@@ -9,6 +9,14 @@ use crate::{Desktop, UiError};
 /// Variable d'environnement qui publie les commandes `test.*` (S02.6).
 const TEST_COMMANDS: &str = "PLANCRAFT_TEST_COMMANDS";
 
+/// Commandes de panneau qui écrivent le fichier `path` et rendent son chemin.
+const WRITERS: &[&str] = &[
+    "takeoff.export",
+    "estimate.export",
+    "shares.export",
+    "dossier.generate",
+];
+
 impl Desktop {
     /// Exécute la commande `command` du registre pour un panneau et rend sa sortie JSON
     /// (REQ-04). Le document ouvert est ajouté à l'entrée quand la commande en prend un et que
@@ -19,7 +27,13 @@ impl Desktop {
         if command == "view.3d.mode" && input.get("sun_preview").is_some() {
             return self.sun_gesture(input);
         }
-        self.execute(command, input)
+        let out = self.execute(command, input)?;
+        if WRITERS.contains(&command) {
+            if let Some(path) = out["path"].as_str() {
+                self.note_written(path);
+            }
+        }
+        Ok(out)
     }
 
     /// Entrée d'une commande demandée par un panneau, document ouvert ajouté.
@@ -32,6 +46,11 @@ impl Desktop {
             ));
         }
         let mut args = if args.is_null() { json!({}) } else { args };
+        if WRITERS.contains(&command) {
+            if let Some(path) = args["path"].as_str() {
+                args["path"] = json!(self.full_path(path));
+            }
+        }
         if let (Some(obj), Some(doc)) = (args.as_object_mut(), self.doc.clone()) {
             let takes_doc = self
                 .registry

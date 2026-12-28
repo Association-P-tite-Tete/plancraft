@@ -78,6 +78,7 @@
   }
 
   async function exportShares(format, path) {
+    written = null;
     await run(
       api.call("shares.export", { path: path || `tantiemes.${format}`, format, base }).then((out) => {
         written = { path: out.path };
