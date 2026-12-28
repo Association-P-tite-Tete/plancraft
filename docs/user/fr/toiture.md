@@ -79,6 +79,16 @@ Pour changer une lucarne posée, cliquez-la avec **{{t:tool-select}}** : **{{t:i
 ses formes et ses dimensions. Une autre forme repart de sa pente habituelle ; videz le champ
 **{{t:inspector-field-slope_deg}}** pour y revenir.
 
+Les parois d'une lucarne sont dessinées sans épaisseur tant que vous ne la donnez pas :
+**{{t:inspector-field-cheek_thickness_mm}}**, **{{t:inspector-field-front_thickness_mm}}** et
+**{{t:inspector-field-roof_thickness_mm}}**. Saisissez l'épaisseur réelle de votre ouvrage, isolant
+compris : PlanCraft n'en propose aucune. Elle est prise vers l'intérieur : la lucarne garde sa taille
+vue de dehors, et sa fenêtre dessinée d'office rétrécit s'il le faut, sans changer de forme, pour rester
+entière entre les joues et sous le toit. Des épaisseurs qui ne laissent plus la place à la fenêtre sont
+refusées. Une fenêtre dont vous avez choisi les dimensions n'est jamais modifiée. La 3D, les coupes, les
+métrés et l'impression 3D reprennent l'épaisseur ; l'export IFC, pas encore. Videz le champ pour la
+retirer.
+
 ## « Toit à vérifier » dans la barre du bas
 
 Ce message apparaît quand un toit n'est pas dessiné comme vous l'avez réglé (les murs ont une forme

@@ -1583,6 +1583,19 @@ pub struct Dormer {
     /// Terrasse d'une lucarne rentrante (S15.13).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recess: Option<Recess>,
+    /// Épaisseur des joues, en mm, prise vers l'intérieur de la lucarne (#761) ; absente : une
+    /// surface sans épaisseur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1.0, max = 1000.0))]
+    pub cheek_thickness: Option<f64>,
+    /// Épaisseur de la façade, en mm, prise vers l'intérieur (#761) ; absente : une surface.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1.0, max = 1000.0))]
+    pub front_thickness: Option<f64>,
+    /// Épaisseur du petit toit, en mm, perpendiculaire à ses pans (#761) ; absente : une surface.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1.0, max = 1000.0))]
+    pub roof_thickness: Option<f64>,
 }
 
 /// Ouverture d'une fenêtre de toit (S15.8).

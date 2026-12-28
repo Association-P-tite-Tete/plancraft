@@ -33,6 +33,7 @@
     {"category": "infill", "unit": "m3", "trade": "structure"},
     {"category": "roofing", "unit": "m2", "trade": "roofing"},
     {"category": "roof_window", "unit": "u", "trade": "roofing"},
+    {"category": "dormer_panel", "unit": "m2", "trade": "roofing"},
     {"category": "roof_terrace", "unit": "m2", "trade": "roofing"},
     {"category": "flashing", "unit": "ml", "trade": "roofing", "downpipe_every_m": 12},
     {"category": "framing", "unit": "ml", "trade": "framing"}

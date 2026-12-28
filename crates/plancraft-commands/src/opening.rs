@@ -7,7 +7,7 @@
 
 use plancraft_model::{
     Arch, HingeSide, Lintel, Opening, OpeningKind, Project, ProjectId, Shutter, ShutterBox, Wall,
-    WallSide, WindowSetting, MIN_POCKET_WALL,
+    WallSide, WallType, WindowSetting, MIN_POCKET_WALL,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -63,6 +63,21 @@ pub(crate) fn height_at(p: &Project, li: usize, wi: usize, o: &Opening) -> f64 {
     }
     let rises = crate::wall_roof::rises(p, level, w.id);
     crate::wall_roof::height_over(level.elevation, w, &rises, o.span())
+}
+
+/// Refuse une baie qui monte dans une lucarne pendante et que cacherait une de ses joues (#761), sauf
+/// si elle ne l'est pas plus que la baie d'avant.
+pub(crate) fn between_cheeks(
+    types: &[WallType],
+    cheeks: &[crate::wall_roof::Cheeks],
+    w: &Wall,
+    o: &Opening,
+    before: Option<&Opening>,
+) -> Result<(), CommandError> {
+    match crate::wall_roof::cut_by_cheek(types, cheeks, w, o, before.map(|b| (cheeks, b))) {
+        Some(id) => Err(CommandError::new("bay_out_of_dormer").param("dormer_id", id.to_string())),
+        None => Ok(()),
+    }
 }
 
 /// Haut de ce que l'ouverture occupe dans le mur, comme à la pose ([`too_high`], [`above_wall`]) :
@@ -249,6 +264,7 @@ impl CommandInfo for DoorPlace {
     const ERRORS: &'static [&'static str] = &[
         "doc_not_found",
         "wall_not_found",
+        "bay_out_of_dormer",
         "opening_out_of_wall",
         "opening_overlap",
         "wall_too_thin",
@@ -287,6 +303,14 @@ impl Mutation<Workspace> for DoorPlace {
             lintel: None,
         };
         same_family(Self::NAME, o.kind, OpeningKind::Swing)?;
+        let level = &p.levels[li];
+        between_cheeks(
+            &p.wall_types,
+            &crate::wall_roof::cheeks(p, level),
+            &level.walls[wi],
+            &o,
+            None,
+        )?;
         let height = height_at(p, li, wi, &o);
         let w = &mut p.levels[li].walls[wi];
         check(Self::NAME, w, &o, None, height)?;
@@ -379,6 +403,7 @@ impl CommandInfo for WindowPlace {
     const ERRORS: &'static [&'static str] = &[
         "doc_not_found",
         "wall_not_found",
+        "bay_out_of_dormer",
         "opening_out_of_wall",
         "opening_overlap",
         "opening_too_high",
@@ -422,6 +447,14 @@ impl Mutation<Workspace> for WindowPlace {
             arch: None,
             lintel: None,
         };
+        let level = &p.levels[li];
+        between_cheeks(
+            &p.wall_types,
+            &crate::wall_roof::cheeks(p, level),
+            &level.walls[wi],
+            &o,
+            None,
+        )?;
         let height = height_at(p, li, wi, &o);
         let w = &mut p.levels[li].walls[wi];
         check(Self::NAME, w, &o, None, height)?;
@@ -516,6 +549,7 @@ impl CommandInfo for OpeningFreePlace {
     const ERRORS: &'static [&'static str] = &[
         "doc_not_found",
         "wall_not_found",
+        "bay_out_of_dormer",
         "opening_out_of_wall",
         "opening_overlap",
         "invalid_input",
@@ -556,6 +590,14 @@ impl Mutation<Workspace> for OpeningFreePlace {
             },
             lintel: input.lintel,
         };
+        let level = &p.levels[li];
+        between_cheeks(
+            &p.wall_types,
+            &crate::wall_roof::cheeks(p, level),
+            &level.walls[wi],
+            &o,
+            None,
+        )?;
         let height = height_at(p, li, wi, &o);
         let w = &mut p.levels[li].walls[wi];
         check(Self::NAME, w, &o, None, height)?;
@@ -665,6 +707,7 @@ impl CommandInfo for OpeningUpdate {
     const ERRORS: &'static [&'static str] = &[
         "doc_not_found",
         "opening_not_found",
+        "bay_out_of_dormer",
         "opening_out_of_wall",
         "opening_overlap",
         "opening_too_high",
@@ -757,6 +800,15 @@ impl Mutation<Workspace> for OpeningUpdate {
             }
             None => {}
         }
+        let level = &p.levels[li];
+        let w = &level.walls[wi];
+        between_cheeks(
+            &p.wall_types,
+            &crate::wall_roof::cheeks(p, level),
+            w,
+            &o,
+            w.openings.get(k),
+        )?;
         let height = height_at(p, li, wi, &o);
         let w = &mut p.levels[li].walls[wi];
         check(Self::NAME, w, &o, Some(k), height)?;
@@ -845,6 +897,7 @@ impl CommandInfo for OpeningRestore {
     const ERRORS: &'static [&'static str] = &[
         "doc_not_found",
         "wall_not_found",
+        "bay_out_of_dormer",
         "opening_out_of_wall",
         "opening_overlap",
         "opening_too_high",
@@ -862,6 +915,16 @@ impl Mutation<Workspace> for OpeningRestore {
         let existing = find(p, id);
         if existing.is_some_and(|(l, w, _)| (l, w) != (li, wi)) {
             return Err(invalid(Self::NAME, "/opening/id"));
+        }
+        if !undoing {
+            let level = &p.levels[li];
+            between_cheeks(
+                &p.wall_types,
+                &crate::wall_roof::cheeks(p, level),
+                &level.walls[wi],
+                &input.opening,
+                existing.map(|(l, w, k)| &p.levels[l].walls[w].openings[k]),
+            )?;
         }
         let height = height_at(p, li, wi, &input.opening);
         let w = &mut p.levels[li].walls[wi];

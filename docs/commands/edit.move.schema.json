@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Déplace un ensemble d'éléments d'un niveau en une seule opération, sur place ou vers un autre niveau.",
   "errors": [
+    "bay_out_of_dormer",
     "command_not_found",
     "doc_not_found",
     "invalid_input",

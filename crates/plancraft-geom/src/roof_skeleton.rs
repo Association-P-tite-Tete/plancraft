@@ -76,6 +76,10 @@ pub enum ArcKind {
     Abutment,
     /// Raccord contre un mur où l'eau du pan arrive : il lui faut un chéneau.
     AbutmentEave,
+    /// Bord commun avec le toit d'une annexe voisine, à la même hauteur : ni rive, ni solin.
+    Party,
+    /// Chéneau le long du toit d'une annexe voisine.
+    PartyEave,
 }
 
 /// Ligne de toiture.

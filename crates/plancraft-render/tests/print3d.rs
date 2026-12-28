@@ -345,3 +345,70 @@ fn mur_attache_arase_et_eleve() {
         }
     }
 }
+
+/// #761 : les parois de lucarne dont l'épaisseur est réglée s'impriment ; sans réglage, la maquette
+/// ne change pas. Une paroi trop fine est épaissie et signalée.
+#[test]
+fn parois_de_lucarne_imprimees() {
+    let mut t = T::empty();
+    t.ok(
+        "wall.create",
+        json!({"level_id": t.rdc, "points": [[100, 100], [9900, 100], [9900, 9900], [100, 9900]], "closed": true, "thickness": 200, "height": 2500}),
+    );
+    let roof = t.ok(
+        "roof.generate",
+        json!({"level_id": t.rdc, "shape": "gable", "pitch_deg": 45, "ridge_direction_deg": 0, "thickness": 250}),
+    )["roof_id"]
+        .clone();
+    let volume = |t: &T| -> f64 {
+        let list = t.meshes(json!({"format": "stl", "scale": 1}));
+        for m in &list {
+            assert!(leaks(m).is_empty(), "{}", m.name);
+        }
+        list[1].volume() / 1e9
+    };
+    let bare = volume(&t);
+    let id = t.ok(
+        "dormer.create",
+        json!({"roof_id": roof, "plane_id": 0, "kind": "shed", "position": [5000, 800], "width_mm": 1200, "height_mm": 1000}),
+    )["dormer_id"]
+        .clone();
+    assert!((volume(&t) - bare).abs() < 1e-9);
+    // Deux joues de 120 mm au-dessus du pan : triangles de 1 m sur 1 / (1 − tan 15°).
+    t.ok(
+        "dormer.update",
+        json!({"dormer_id": id, "cheek_thickness_mm": 120}),
+    );
+    let cheeks = 0.12 / (1.0 - 15f64.to_radians().tan());
+    assert!((volume(&t) - bare - cheeks).abs() < 1e-4);
+    let out = t.ok(
+        "export.print3d",
+        json!({"path": "/tmp/lucarne.stl", "format": "stl", "scale": 200}),
+    );
+    assert_eq!(
+        out["warnings"],
+        json!([{"code": "thickened", "object_id": id, "from_mm": 0.6, "to_mm": 1.0}])
+    );
+}
+
+/// Maison d'exemple de cinq niveaux : l'avancement ne déborde plus, les maillages sont fermés.
+#[test]
+fn maison_de_cinq_niveaux_imprimee() {
+    let mut t = T::empty();
+    let bytes = include_bytes!("../../../assets/samples/maison-de-ville.plancraft");
+    t.env
+        .write_file_atomic("m.plancraft", bytes)
+        .expect("fichier en mémoire");
+    let opened = t
+        .reg
+        .execute("project.open", json!({"path": "m.plancraft"}), &mut t.ws)
+        .unwrap();
+    t.doc = opened.output["doc"].as_str().unwrap().to_owned();
+    assert!(t.ws.docs[&t.doc].project.levels.len() > 4);
+    let ms = t.meshes(json!({"format": "stl", "scale": 100}));
+    assert!(ms.len() > 4);
+    for m in &ms {
+        assert_eq!(leaks(m), Vec::new(), "{}", m.name);
+        assert!(m.volume() > 0.0, "{}", m.name);
+    }
+}

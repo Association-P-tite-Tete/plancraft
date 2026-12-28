@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Remet une ouverture telle qu'elle était (annulation).",
   "errors": [
+    "bay_out_of_dormer",
     "command_not_found",
     "doc_not_found",
     "invalid_input",
