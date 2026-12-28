@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use crate::material::{self, Holder};
 use crate::phase::WorkKind;
 use crate::project::Workspace;
+use crate::takeoff_name::{Item, Namer};
 use crate::{CommandError, CommandInfo, Query, Registry};
 
 /// Clé du stockage de l'application où l'utilisateur peut poser ses règles de métré.
@@ -195,6 +196,8 @@ pub struct Line {
     pub trade: String,
     /// Clé de traduction du libellé de la catégorie.
     pub description_key: String,
+    /// Nom lisible de l'ouvrage dans la langue demandée ; `kind` garde le code.
+    pub name: String,
     /// Nom saisi de l'ouvrage (forme de métré, S17.2).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
@@ -218,6 +221,19 @@ pub struct Line {
     pub phase: Option<String>,
     /// Objets qui produisent la ligne (REQ-09).
     pub object_ids: Vec<ProjectId>,
+}
+
+impl Line {
+    /// Ce qui nomme la ligne.
+    pub fn item(&self) -> Item<'_> {
+        Item {
+            category: &self.category,
+            label: self.label.as_deref(),
+            kind: self.kind.as_deref(),
+            material_id: self.material_id.as_deref(),
+            unit: &self.unit,
+        }
+    }
 }
 
 /// Cache des lignes par objet (REQ-10).
@@ -300,6 +316,7 @@ impl Ctx<'_> {
             category: category.to_owned(),
             trade: rule.trade.clone(),
             description_key: format!("takeoff-category-{}", category.replace('_', "-")),
+            name: String::new(),
             label: None,
             kind,
             material_id,
@@ -339,6 +356,7 @@ fn roof_line(
         category: category.to_owned(),
         trade: rule.trade.clone(),
         description_key: format!("takeoff-category-{category}"),
+        name: String::new(),
         label: None,
         kind: Some(kind),
         material_id: None,
@@ -917,6 +935,7 @@ fn shape_lines(c: &Ctx<'_>, level: &Level, sh: &TakeoffShape) -> Vec<Line> {
         category: sh.category.clone(),
         trade: trade.clone(),
         description_key: format!("takeoff-category-{}", sh.category.replace('_', "-")),
+        name: String::new(),
         label: Some(sh.name.clone()),
         kind: None,
         material_id: None,
@@ -1373,6 +1392,7 @@ fn railing_lines(c: &Ctx<'_>) -> Vec<Line> {
                 category: CATEGORY.to_owned(),
                 trade: rule.trade.clone(),
                 description_key: format!("takeoff-category-railing{}", part.replace(':', "-")),
+                name: String::new(),
                 label: None,
                 kind: kind.clone(),
                 material_id: None,
@@ -1410,6 +1430,7 @@ fn floor_layout_lines(c: &Ctx<'_>) -> Vec<Line> {
                 category: CATEGORY.to_owned(),
                 trade: rule.trade.clone(),
                 description_key: "takeoff-category-floor-layout".to_owned(),
+                name: String::new(),
                 label: None,
                 kind: Some(format!("{}x{}", l.tile[0], l.tile[1])),
                 material_id: Some(l.material_id.clone()),
@@ -1461,6 +1482,8 @@ pub struct Group {
 pub struct Total {
     pub group: Group,
     pub category: String,
+    /// Nom lisible de l'ouvrage dans la langue demandée ; `kind` garde le code.
+    pub name: String,
     /// Nom de l'ouvrage (formes de métré).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
@@ -1516,6 +1539,7 @@ pub fn totals(lines: &[Line], by: &[GroupBy]) -> Vec<Total> {
         .map(
             |((group, category, label, kind, material_id, unit), (q, object_ids))| Total {
                 quantity: round(q, &unit),
+                name: String::new(),
                 group,
                 category,
                 label,
@@ -1572,6 +1596,9 @@ pub struct ComputeInput {
     /// (pièce, finition) est écartée dès qu'un filtre est donné.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phase_filter: Option<Vec<LinePhase>>,
+    /// Langue des noms (`fr`, `en`…) ; absente : celle du projet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locale: Option<String>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -1625,7 +1652,21 @@ impl Query<Workspace> for TakeoffCompute {
                     .as_ref()
                     .is_none_or(|ps| ps.iter().any(|p| l.phase.as_deref() == Some(p.as_str())))
         });
-        let totals = totals(&lines, &input.group_by);
+        let mut totals = totals(&lines, &input.group_by);
+        let lang = crate::table_export::language(p, input.locale.as_deref());
+        let namer = Namer::new(p, &lang);
+        for l in &mut lines {
+            l.name = namer.name(l.item());
+        }
+        for t in &mut totals {
+            t.name = namer.name(Item {
+                category: &t.category,
+                label: t.label.as_deref(),
+                kind: t.kind.as_deref(),
+                material_id: t.material_id.as_deref(),
+                unit: &t.unit,
+            });
+        }
         Ok(ComputeOutput {
             lines,
             totals,

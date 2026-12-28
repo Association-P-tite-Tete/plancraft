@@ -788,6 +788,7 @@ impl Mutation<Workspace> for PricebookFreeze {
                         margin_pct: None,
                         overrides: Vec::new(),
                         group_by: Vec::new(),
+                        locale: None,
                     },
                     ws,
                 )?;

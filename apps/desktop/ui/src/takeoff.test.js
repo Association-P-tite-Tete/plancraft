@@ -10,8 +10,6 @@ import { money, cents, frozenInfo, toFreeze, priceInput } from "../../../shared/
 
 const texts = {
   ...strings,
-  "takeoff-category-partition": "Cloison",
-  "takeoff-category-floor-covering": "Revêtement de sol",
   "panel-takeoff-ungrouped": "Sans groupe",
   "panel-estimate-price-missing": "sans prix",
   "panel-estimate-frozen-on": "figé le { $date }",
@@ -27,18 +25,18 @@ const takeoffOut = (by) => ({
   totals:
     by === "room"
       ? [
-          { group: { room_id: "R1" }, category: "partition", quantity: 10, unit: "m2", object_ids: ["W1", "W2"] },
-          { group: { room_id: "R2" }, category: "floor_covering", quantity: 12.5, unit: "m2", object_ids: ["R2"] },
+          { group: { room_id: "R1" }, category: "partition", name: "Cloison · Plaque de plâtre", quantity: 10, unit: "m2", object_ids: ["W1", "W2"] },
+          { group: { room_id: "R2" }, category: "floor_covering", name: "Revêtement de sol · Parquet", quantity: 12.5, unit: "m2", object_ids: ["R2"] },
         ]
       : [
-          { group: { lot_id: "LOT1" }, category: "partition", quantity: 10, unit: "m2", object_ids: ["W1", "W2"] },
-          { group: {}, label: "Peinture murs séjour", category: "finish", quantity: 31.2, unit: "m2", object_ids: ["W3", "W4"] },
+          { group: { lot_id: "LOT1" }, category: "partition", name: "Cloison · Plaque de plâtre", quantity: 10, unit: "m2", object_ids: ["W1", "W2"] },
+          { group: {}, label: "Peinture murs séjour", name: "Peinture murs séjour", category: "finish", quantity: 31.2, unit: "m2", object_ids: ["W3", "W4"] },
         ],
   recomputed: 0,
 });
 
 const line = (id, extra) => ({
-  line_id: id, category: "partition", description_key: "takeoff-category-partition", quantity: 10, unit: "m2",
+  line_id: id, category: "partition", description_key: "takeoff-category-partition", name: "Cloison", kind: "code_interne", quantity: 10, unit: "m2",
   unit_price_cents: 0, margin_pct: 0, total_ht_cents: 0, vat_rate: 0, trade: "drywall", level_id: "L1", ...extra,
 });
 
@@ -48,7 +46,7 @@ function estimateOut(margin = 0) {
     lines: [
       line("l1", { code: "CLO-BA13", price_label: "Placo BA13", price_source: "user", unit_price_cents: 2500, total_ht_cents: Math.round(25000 * k), vat_rate: 10 }),
       line("l2", { code: "PEINT", price_label: "Peinture", price_source: "project", unit_price_cents: 1200, total_ht_cents: Math.round(12000 * k), vat_rate: 20 }),
-      line("l3", { category: "floor_covering", material_id: "parquet" }),
+      line("l3", { category: "floor_covering", kind: undefined, name: "Revêtement de sol · Parquet", material_id: "parquet" }),
     ],
     totals: {
       ht_cents: Math.round(37000 * k),
@@ -119,10 +117,12 @@ describe("panneau Métrés", () => {
     const b = backend();
     const { container } = mount(b);
     await waitFor(() => expect(container.querySelectorAll("[data-takeoff-row]")).toHaveLength(2));
-    expect(b.commands()).toContainEqual(["takeoff.compute", { group_by: ["lot"] }]);
+    expect(b.commands()).toContainEqual(["takeoff.compute", { locale: "fr", group_by: ["lot"] }]);
     const groups = [...container.querySelectorAll("caption")].map((c) => c.textContent);
     expect(groups).toEqual(["1 · Appartement", "Sans groupe"]);
-    expect(container.textContent).toContain("Peinture murs séjour");
+    // Le nom vient de la commande, jamais du code de la sorte (#743).
+    const rows = [...container.querySelectorAll("[data-takeoff-row] button")].map((n) => n.textContent.trim());
+    expect(rows).toEqual(["Cloison · Plaque de plâtre", "Peinture murs séjour"]);
   });
 
   it("change de regroupement en rappelant takeoff.compute (REQ-02)", async () => {
@@ -133,7 +133,7 @@ describe("panneau Métrés", () => {
     sel.value = "room";
     await fireEvent.change(sel);
     await waitFor(() => expect([...container.querySelectorAll("caption")].map((c) => c.textContent)).toEqual(["Séjour", "Cuisine"]));
-    expect(b.commands()).toContainEqual(["takeoff.compute", { group_by: ["room"] }]);
+    expect(b.commands()).toContainEqual(["takeoff.compute", { locale: "fr", group_by: ["room"] }]);
   });
 
   it("un clic sur une ligne sélectionne et cadre ses objets (REQ-12)", async () => {
@@ -161,7 +161,7 @@ describe("panneau Métrés", () => {
     const { container } = mount(b);
     await estimateTab(container);
     await fireEvent.input(container.querySelector("[data-margin]"), { target: { value: "15" } });
-    await waitFor(() => expect(b.commands()).toContainEqual(["estimate.build", { margin_pct: 15 }]));
+    await waitFor(() => expect(b.commands()).toContainEqual(["estimate.build", { locale: "fr", margin_pct: 15 }]));
     await waitFor(() =>
       expect(container.querySelector("[data-total-ht]").textContent).toContain(money(Math.round(37000 * 1.15))),
     );
@@ -175,6 +175,8 @@ describe("panneau Métrés", () => {
     await estimateTab(container);
     const l3 = container.querySelector("[data-estimate-line=l3]");
     expect(l3.querySelector("[data-price-missing]").textContent).toBe("sans prix");
+    expect(l3.textContent).toContain("Revêtement de sol · Parquet");
+    expect(container.textContent).not.toContain("code_interne");
     expect(container.querySelector("[data-estimate-line=l1] [data-price-missing]")).toBeNull();
     await fireEvent.input(l3.querySelector("[data-price-input]"), { target: { value: "42,50" } });
     await fireEvent.input(l3.querySelector("[data-vat-input]"), { target: { value: "20" } });
@@ -227,6 +229,6 @@ describe("panneau Métrés", () => {
     expect(cents("1,234")).toBeNull();
     expect(toFreeze(estimateOut())).toEqual(["CLO-BA13"]);
     expect(frozenInfo({ code: "X", price_source: "user" }, [], [])).toBeNull();
-    expect(priceInput(t, line("z", {}), 100, 10).code).toBe("PARTITION");
+    expect(priceInput(line("z", { kind: undefined }), 100, 10)).toMatchObject({ code: "PARTITION", label: "Cloison" });
   });
 });

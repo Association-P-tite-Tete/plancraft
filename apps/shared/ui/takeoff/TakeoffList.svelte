@@ -18,7 +18,7 @@
         <tr data-takeoff-row>
           <td>
             <button type="button" class="pick" title={t("panel-takeoff-pick-hint")} onclick={() => onPick(row.object_ids ?? [])}>
-              {designation(t, row)}
+              {designation(row)}
             </button>
           </td>
           <td class="num" data-takeoff-qty>{quantity(row.quantity, row.unit, lang)}</td>

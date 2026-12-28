@@ -160,6 +160,7 @@ impl Query<Workspace> for VariantCompare {
                     margin_pct: None,
                     overrides: Vec::new(),
                     group_by: Vec::new(),
+                    locale: None,
                 },
                 s,
             )?;

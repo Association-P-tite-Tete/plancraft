@@ -28,8 +28,9 @@ walls in grey ([roof](toiture.md)). Choose a level to go back to it.
 
 ## Set the heights
 
-Double-click a value in the table to change it: storey height, ceiling height, floor thickness. Keep
-**{{t:levels-propagate}}** ticked so that the floors above follow.
+Double-click a value in the table to change it: elevation, storey height, floor thickness.
+The ceiling height follows from them. Keep **{{t:levels-propagate}}** ticked so that the floors
+above follow.
 
 ## Layers
 
