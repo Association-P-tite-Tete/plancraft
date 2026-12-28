@@ -35,7 +35,8 @@ walls of a thinner type.
 
 ## Edit
 
-- Drag an end to move a corner: connected walls follow (`wall.update`).
+- Drag an end to move a corner, then the end of the next wall to close the room again
+  (`wall.update`).
 - Delete a wall with the Delete key (`wall.delete`); the doors and windows it carries go with it,
   and undo brings them back.
 

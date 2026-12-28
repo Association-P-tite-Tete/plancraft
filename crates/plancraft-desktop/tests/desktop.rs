@@ -754,6 +754,8 @@ fn barre_unite_des_champs_vides() {
         let mut d = app(&dir);
         d.create_project(json!({ "name": "Unités", "units": { "length": name } }))
             .unwrap();
+        // La création se lit en français dans le journal, pas sous le nom de sa commande.
+        assert_eq!(d.journal_rows(0, 1)[0].summary, "Projet créé");
         d.set_tool("wall").unwrap();
         let bar = d.status().command_bar.unwrap();
         assert_eq!(bar.placeholders["thickness"], thickness);

@@ -40,7 +40,10 @@ async function followTask(s, onstatus = () => {}) {
 
 export const api = {
   state: () => backend.call("ui_state"),
-  setTool: (name) => backend.call("ui_set_tool", { name }),
+  // `byKeyboard` : au bureau, la vue qui prend le clavier ne montre son cadre et ses touches
+  // qu'à qui a choisi l'outil sans souris.
+  setTool: (name) =>
+    backend.call("ui_set_tool", document.activeElement?.matches(":focus-visible") ? { name, byKeyboard: true } : { name }),
   setToolParam: (name, value) => backend.call("ui_set_tool_param", { name, value }),
   typeLength: (text) => backend.call("ui_type_length", { text }),
   /** Champ de texte en place (S24.10) : texte validé, ou abandon. */

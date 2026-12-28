@@ -9,6 +9,7 @@ journal-origin-agent = assistant
 journal-back-here = Go back here
 journal-back-here-hint = Undoes every operation more recent than this one.
 journal-undone = undone
+journal-created = Project created
 journal-empty = No operations yet.
 
 # Summary of an action once done, key: command name with "." and "_" as "-" (S24.25/REQ-08)

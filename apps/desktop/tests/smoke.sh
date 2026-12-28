@@ -5,7 +5,7 @@
 #
 # Sous Linux avec xdotool, un scénario pilote ensuite la souris et le clavier comme
 # l'utilisateur (REQ-04 à REQ-07) : outil Mur dans la barre d'outils, deux clics dans la vue,
-# Entrée, puis outil Sélection et clic sur le mur ; le rapport doit montrer `wall.create` et
+# Entrée, porte inversée par F puis posée, outil Sélection et clic sur le mur ; le rapport doit montrer `wall.create` et
 # `selection.set` dans le journal, et l'inspecteur du mur. Avant cela, deux pas de visite dans la 3D. Suppr et une lettre d'outil tapés ensuite
 # dans la fenêtre Préférences ne doivent rien changer au plan.
 #
@@ -77,8 +77,16 @@ if [ -n "$scenario" ]; then
   xdotool mousemove 400 420 click 1; sleep 0.3         # premier point
   xdotool mousemove 800 420 click 1; sleep 0.3         # second point
   xdotool key Return; sleep 0.5                         # fin du tracé : wall.create
+  # Porte (S03.4) : F aussitôt après le clic sur l'outil, sans clic préalable dans la vue.
+  xdotool mousemove 43 202 click 1; sleep 1              # métier Ouvertures
+  xdotool mousemove 145 138 click 1; sleep 1             # outil Porte
+  xdotool mousemove 590 420; sleep 0.3
+  xdotool mousemove 600 420; sleep 0.5                   # aperçu sur le nouveau mur
+  xdotool key f; sleep 0.5
+  import -window root "$out/porte.png" 2>/dev/null || true
+  xdotool click 1; sleep 0.5
   xdotool mousemove 287 744 click 1; sleep 0.5           # outil Sélection
-  xdotool mousemove 600 420 click 1; sleep 1           # clic sur le nouveau mur
+  xdotool mousemove 480 420 click 1; sleep 1           # clic sur le nouveau mur
   # Fenêtre Préférences (S25.2) : ce qu'on y tape reste chez elle. Le mur reste choisi : ni la
   # lettre d'un outil ni Suppr ne doivent atteindre le plan.
   xdotool key ctrl+comma

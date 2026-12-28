@@ -42,6 +42,10 @@ def problems(r):
         steps = ((x - 4000) ** 2 + (y - 3000) ** 2) ** 0.5
         if walk.get("mode") != "walk" or abs(steps - 600) > 5:
             out.append(f"visite de la 3D : 600 mm attendus, {steps:.0f} parcourus ({walk.get('mode')})")
+        # F tapé juste après le clic sur l'outil Porte : la porte s'ouvre de l'autre côté.
+        doors = (r.get("openings") or {}).get("openings", [])
+        if [d.get("opens_to") for d in doors] != ["right"]:
+            out.append(f"porte inversée par F attendue : {doors}")
         # Suppr et une lettre d'outil ont été tapés dans la fenêtre Préférences.
         if "edit.delete" in log:
             out.append("Suppr tapé dans les Préférences a supprimé la sélection du plan")
