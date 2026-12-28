@@ -401,7 +401,7 @@ fn drop_ceilings(
 /// de l'épaisseur du complexe ; chaque mur pignon traversé, sa partie au-dessus du mur.
 fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mut Cut) {
     for g in crate::roof::level_roofs(p, level) {
-        for f in &g.facets {
+        for f in g.facets.iter().chain(&g.tucked) {
             let vt = f.vt;
             let thickness = vt * g.outline[f.edge].slope_deg.to_radians().cos();
             let plan = f.plan();
@@ -422,7 +422,10 @@ fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mu
                 // Pas de trait au joint de deux morceaux (faîtage, arêtier, joint interne).
                 let dir = [(q1[0] - q0[0]) / (u1 - u0), (q1[1] - q0[1]) / (u1 - u0)];
                 let beyond = |q: Point, s: f64| [q[0] + dir[0] * s, q[1] + dir[1] * s];
-                let (j0, j1) = (g.covers(beyond(q0, -1.0)), g.covers(beyond(q1, 1.0)));
+                let (j0, j1) = (
+                    g.continues(beyond(q0, -1.0), t0),
+                    g.continues(beyond(q1, 1.0), t1),
+                );
                 for (k, (pa, pb)) in [(0, 1), (1, 2), (2, 3), (3, 0)].into_iter().enumerate() {
                     if (k == 1 && j1) || (k == 3 && j0) {
                         continue;
@@ -441,8 +444,8 @@ fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mu
         let ab = sub(b, a);
         let len = dot(ab, ab).sqrt();
         for d in &g.dormers {
-            for (kind, face) in &d.faces {
-                if *kind == crate::roof::DormerPart::Glass || len < 1e-9 {
+            for (_, face) in &d.volumes() {
+                if len < 1e-9 {
                     continue;
                 }
                 let side = |q: &[f64; 3]| (ab[0] * (q[1] - a[1]) - ab[1] * (q[0] - a[0])) / len;
@@ -479,7 +482,7 @@ fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mu
         for w in &g.windows {
             roof_window(w, a, b, frame, out);
         }
-        let gables = gables(level, &g, a, b, frame);
+        let gables = gables(&g, a, b, frame);
         // Murs prolongés jusqu'à leur lucarne (S15.6), autour de leurs baies.
         let mut raised: Vec<(ProjectId, f64, Vec<Point>)> = Vec::new();
         for piece in g.rises.iter().flat_map(|r| &r.pieces) {
@@ -585,22 +588,21 @@ fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mu
     }
 }
 
-/// Pignons coupés d'une toiture, en bandes `[u, z]` convexes et trigonométriques : une par pente
-/// du haut, pour une coupe dans l'épaisseur du mur.
+/// Pignons coupés d'une toiture, murs prolongés au-dessus d'un toit plus bas compris, en bandes
+/// `[u, z]` convexes et trigonométriques : une par pente du haut, pour une coupe dans l'épaisseur
+/// du mur.
 fn gables(
-    level: &Level,
     g: &crate::roof::RoofGeometry,
     a: Point,
     b: Point,
     frame: &Frame,
 ) -> Vec<(ProjectId, Vec<Point>)> {
     let mut out = Vec::new();
-    for gb in &g.gables {
+    for gb in g.gables.iter().chain(g.flanks.iter().map(|x| &x.piece)) {
         let f = &gb.frame;
-        let Some(w) = level.walls.iter().find(|w| w.id == gb.wall_id) else {
-            continue;
-        };
-        let body = f.rect(0.0, w.length(), f.lo, f.hi);
+        let (s0, s1) =
+            (gb.outline.iter()).fold((f64::MAX, f64::MIN), |(a, b), q| (a.min(q[0]), b.max(q[0])));
+        let body = gb.body();
         for iv in inside_intervals(a, b, std::slice::from_ref(&body)) {
             let (q0, q1) = (lerp2(a, b, iv[0]), lerp2(a, b, iv[1]));
             let t_of = |q: Point| dot(sub(q, f.origin), f.d);
@@ -612,23 +614,25 @@ fn gables(
             }
             cuts.sort_by(f64::total_cmp);
             for k in cuts.windows(2) {
-                // Haut juste à l'intérieur de la bande : le pignon peut y faire un ressaut.
+                // Hauteurs juste à l'intérieur de la bande : le pignon peut y faire un ressaut.
                 let end = |k: f64, near: f64| {
-                    let z = gb.top_at(t0 + (t1 - t0) * (k + near));
-                    let z = if z - gb.base < 0.1 { gb.base } else { z };
-                    (dot(lerp2(q0, q1, k), frame.r), z)
+                    let q = lerp2(q0, q1, k);
+                    let t = (t0 + (t1 - t0) * (k + near)).clamp(s0, s1);
+                    let [low, z] = gb.heights_at(t).unwrap_or([gb.base; 2]);
+                    let z = z + gb.across * dot(sub(q, f.origin), f.n);
+                    (dot(q, frame.r), low, if z - low < 0.1 { low } else { z })
                 };
                 let (mut x, mut y) = (end(k[0], 1e-7), end(k[1], -1e-7));
                 if y.0 < x.0 {
                     std::mem::swap(&mut x, &mut y);
                 }
-                if y.0 - x.0 < MIN_PART || x.1.max(y.1) <= gb.base + MIN_PART {
+                if y.0 - x.0 < MIN_PART || (x.2 - x.1).max(y.2 - y.1) <= MIN_PART {
                     continue;
                 }
-                let mut poly = vec![[x.0, gb.base], [y.0, gb.base], [y.0, y.1], [x.0, x.1]];
+                let mut poly = vec![[x.0, x.1], [y.0, y.1], [y.0, y.2], [x.0, x.2]];
                 // Pointe d'un pignon : un triangle.
                 poly.dedup_by(|p, q| (p[1] - q[1]).abs() < 1e-6 && (p[0] - q[0]).abs() < 1e-6);
-                if (x.1 - gb.base).abs() < 1e-6 && poly.len() > 3 {
+                if x.2 - x.1 < 1e-6 && poly.len() > 3 {
                     poly.pop();
                 }
                 out.push((gb.wall_id, poly));

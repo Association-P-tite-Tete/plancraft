@@ -1,14 +1,15 @@
 # English catalogue, domain "roof". Fluent format: key = text, variables { $name }.
 
 # Simple roofs (S15.4)
-roof-generate-summary = Generates a two- or four-slope roof over the exterior walls of a level: pitch in degrees or percent, eave and verge overhangs, build-up thickness; gable walls rise up to the slope.
-roof-update-summary = Changes a roof: shape, pitch, ridge direction, overhangs, thickness, base height.
+roof-generate-summary = Generates a roof with one, two or four slopes over the exterior walls of a level, or over the rooms of an annex against the house: pitch in degrees or percent, eave and verge overhangs, build-up thickness; gable walls rise up to the slope.
+roof-update-summary = Changes a roof: shape, pitch, slope direction of an annex, rooms covered, ridge direction, overhangs, thickness, base height.
 roof-delete-summary = Deletes a roof; gable walls return to their own height.
 roof-restore-summary = Restores the roofs of a level (undo).
 roof-list-summary = Lists roofs with their slopes, ridge, gables and the sloped ceiling planes derived from their underside.
 roof-check-summary = Lists openings taller than their wall, and wall dormers that no longer have a front wall.
 roof-shape-gable = Gable roof
 roof-shape-hip = Hip roof
+roof-shape-shed = Single slope
 
 # Roofs by planes (S15.1)
 roof-edge-set-summary = Makes a roof side an eave, a gable or a hip; the roof then follows the true wall outline.

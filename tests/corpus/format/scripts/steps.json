@@ -1981,6 +1981,210 @@
     "doc": "$ref:p.doc",
     "category": "hvac"
    }
+  },
+  {
+   "since": 84,
+   "id": "wb",
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "points": [
+     [
+      20000,
+      0
+     ],
+     [
+      28000,
+      0
+     ],
+     [
+      28000,
+      6000
+     ],
+     [
+      20000,
+      6000
+     ]
+    ],
+    "closed": true,
+    "thickness": 200,
+    "height": 2500
+   }
+  },
+  {
+   "since": 84,
+   "id": "ro2",
+   "command": "roof.generate",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "wall_ids": [
+     "$ref:wb.wall_ids.0"
+    ],
+    "shape": "gable",
+    "pitch_deg": 35
+   }
+  },
+  {
+   "since": 84,
+   "id": "trz",
+   "command": "dormer.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:ro2.roof_id",
+    "plane_id": 0,
+    "kind": "trapezoid",
+    "position": [
+     22000,
+     600
+    ],
+    "width_mm": 1000,
+    "height_mm": 700
+   }
+  },
+  {
+   "since": 84,
+   "id": "odb",
+   "command": "dormer.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:ro2.roof_id",
+    "plane_id": 0,
+    "kind": "oculus",
+    "position": [
+     24000,
+     600
+    ],
+    "width_mm": 1000,
+    "height_mm": 700
+   }
+  },
+  {
+   "since": 84,
+   "id": "out",
+   "command": "dormer.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:ro2.roof_id",
+    "plane_id": 0,
+    "kind": "vent",
+    "position": [
+     26000,
+     600
+    ],
+    "width_mm": 1000,
+    "height_mm": 500
+   }
+  },
+  {
+   "since": 84,
+   "id": "wp",
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "points": [
+     [
+      20000,
+      10000
+     ],
+     [
+      24000,
+      10000
+     ],
+     [
+      24000,
+      13000
+     ],
+     [
+      20000,
+      13000
+     ]
+    ],
+    "closed": true,
+    "thickness": 200,
+    "height": 2500
+   }
+  },
+  {
+   "since": 84,
+   "id": "ro3",
+   "command": "roof.generate",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "wall_ids": [
+     "$ref:wp.wall_ids.0"
+    ],
+    "shape": "gable",
+    "pitch_deg": 30
+   }
+  },
+  {
+   "since": 84,
+   "id": "wpd",
+   "command": "wall.delete",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_ids": [
+     "$ref:wp.wall_ids.0"
+    ]
+   }
+  },
+  {
+   "since": 84,
+   "id": "wax",
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "points": [
+     [
+      8000,
+      1000
+     ],
+     [
+      11000,
+      1000
+     ],
+     [
+      11000,
+      4000
+     ],
+     [
+      8000,
+      4000
+     ]
+    ],
+    "closed": false,
+    "thickness": 200,
+    "height": 2300
+   }
+  },
+  {
+   "since": 84,
+   "id": "rax",
+   "command": "room.detect",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id"
+   }
+  },
+  {
+   "since": 84,
+   "id": "rox",
+   "command": "roof.generate",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "room_ids": [
+     "$ref:rax.updated.2"
+    ],
+    "shape": "shed",
+    "pitch_deg": 10,
+    "fall": "inward"
+   }
   }
  ]
 }

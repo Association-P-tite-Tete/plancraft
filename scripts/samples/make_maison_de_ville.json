@@ -29,7 +29,7 @@
     "doc": "$ref:p.doc",
     "level_id": "$ref:niv.levels.0.level_id",
     "name": "Rez-de-chaussée",
-    "storey_height": 2800,
+    "storey_height": 3000,
     "floor_thickness": 200
    }
   },
@@ -468,7 +468,7 @@
     "wall_ids": [
      "8b210d34-a904-5038-9a1d-c8e5bd4c297f"
     ],
-    "height": 2480
+    "height": 1780
    }
   },
   {
@@ -514,7 +514,7 @@
     "wall_ids": [
      "14563182-6190-5b9e-accc-f275c35ec544"
     ],
-    "height": 2480
+    "height": 1780
    }
   },
   {
@@ -537,7 +537,7 @@
     "wall_ids": [
      "1530aa20-d5c2-5329-a1b8-a729f70b9f62"
     ],
-    "height": 2480
+    "height": 1780
    }
   },
   {
@@ -750,56 +750,6 @@
     "height": 2150,
     "kind": "swing",
     "opening_id": "35db34ec-db63-59e1-9926-3ee72c7ac982",
-    "hinge_side": "end",
-    "opens_to": "left"
-   }
-  },
-  {
-   "command": "window.place",
-   "input": {
-    "doc": "$ref:p.doc",
-    "wall_id": "14563182-6190-5b9e-accc-f275c35ec544",
-    "offset": 135,
-    "width": 930,
-    "height": 1770,
-    "sill": 530,
-    "kind": "double",
-    "opening_id": "f7e62951-4734-5f4f-8343-aac65bc16fab",
-    "shutter": {
-     "kind": "roller",
-     "box": "inside",
-     "box_height": 180
-    }
-   }
-  },
-  {
-   "command": "window.place",
-   "input": {
-    "doc": "$ref:p.doc",
-    "wall_id": "8b210d34-a904-5038-9a1d-c8e5bd4c297f",
-    "offset": 135,
-    "width": 930,
-    "height": 1770,
-    "sill": 530,
-    "kind": "double",
-    "opening_id": "636d6d65-3824-50e6-83f7-7e075bb985d3",
-    "shutter": {
-     "kind": "roller",
-     "box": "inside",
-     "box_height": 180
-    }
-   }
-  },
-  {
-   "command": "door.place",
-   "input": {
-    "doc": "$ref:p.doc",
-    "wall_id": "1530aa20-d5c2-5329-a1b8-a729f70b9f62",
-    "offset": 170,
-    "width": 880,
-    "height": 2110,
-    "kind": "swing",
-    "opening_id": "d666097f-00a6-5845-89c2-c0f7458cb239",
     "hinge_side": "end",
     "opens_to": "left"
    }
@@ -1784,7 +1734,8 @@
     "width_mm": 1000,
     "height_mm": 700,
     "slope_deg": 36,
-    "dormer_id": "eba0738c-3b7b-5bee-be9a-3810b092149b"
+    "dormer_id": "eba0738c-3b7b-5bee-be9a-3810b092149b",
+    "placement": "hanging"
    }
   },
   {
@@ -1801,7 +1752,8 @@
     "width_mm": 1130,
     "height_mm": 700,
     "slope_deg": 36,
-    "dormer_id": "2b97900b-0610-5633-92b8-ba7a50541100"
+    "dormer_id": "2b97900b-0610-5633-92b8-ba7a50541100",
+    "placement": "hanging"
    }
   },
   {
@@ -1818,7 +1770,58 @@
     "width_mm": 1130,
     "height_mm": 700,
     "slope_deg": 36,
-    "dormer_id": "17229411-6bfe-501e-b28e-ff51062dc4bf"
+    "dormer_id": "17229411-6bfe-501e-b28e-ff51062dc4bf",
+    "placement": "hanging"
+   }
+  },
+  {
+   "command": "window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "14563182-6190-5b9e-accc-f275c35ec544",
+    "offset": 135,
+    "width": 930,
+    "height": 1770,
+    "sill": 530,
+    "kind": "double",
+    "opening_id": "f7e62951-4734-5f4f-8343-aac65bc16fab",
+    "shutter": {
+     "kind": "roller",
+     "box": "inside",
+     "box_height": 180
+    }
+   }
+  },
+  {
+   "command": "window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "8b210d34-a904-5038-9a1d-c8e5bd4c297f",
+    "offset": 135,
+    "width": 930,
+    "height": 1770,
+    "sill": 530,
+    "kind": "double",
+    "opening_id": "636d6d65-3824-50e6-83f7-7e075bb985d3",
+    "shutter": {
+     "kind": "roller",
+     "box": "inside",
+     "box_height": 180
+    }
+   }
+  },
+  {
+   "command": "door.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "1530aa20-d5c2-5329-a1b8-a729f70b9f62",
+    "offset": 170,
+    "width": 880,
+    "height": 2110,
+    "kind": "swing",
+    "opening_id": "d666097f-00a6-5845-89c2-c0f7458cb239",
+    "hinge_side": "end",
+    "opens_to": "left"
    }
   },
   {
@@ -2943,6 +2946,98 @@
     "room_id": "$ref:pieces-r1.rooms.4.room_id",
     "name": "Salle d'eau",
     "usage": "shower_room"
+   }
+  },
+  {
+   "command": "ceiling.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-rdc.rooms.1.room_id",
+    "planes": [
+     {
+      "low_height": 2085,
+      "low_line": [
+       [
+        9010,
+        9603
+       ],
+       [
+        9010,
+        5400
+       ]
+      ],
+      "slope_deg": 14.16
+     }
+    ]
+   }
+  },
+  {
+   "command": "ceiling.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-rdc.rooms.3.room_id",
+    "planes": [
+     {
+      "low_height": 2085,
+      "low_line": [
+       [
+        9010,
+        9603
+       ],
+       [
+        9010,
+        5400
+       ]
+      ],
+      "slope_deg": 14.16
+     }
+    ]
+   }
+  },
+  {
+   "command": "ceiling.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-rdc.rooms.2.room_id",
+    "planes": [
+     {
+      "low_height": 2340,
+      "low_line": [
+       [
+        9010,
+        7530
+       ],
+       [
+        6600,
+        7530
+       ]
+      ],
+      "slope_deg": 5.94
+     }
+    ]
+   }
+  },
+  {
+   "command": "ceiling.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces-rdc.rooms.4.room_id",
+    "planes": [
+     {
+      "low_height": 2100,
+      "low_line": [
+       [
+        9010,
+        11960
+       ],
+       [
+        9010,
+        9603
+       ]
+      ],
+      "slope_deg": 0
+     }
+    ]
    }
   },
   {

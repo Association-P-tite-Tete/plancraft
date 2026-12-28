@@ -856,32 +856,6 @@ fn railings(p: &Project, level: &Level, parts: &mut Vec<Part>) {
     }
 }
 
-/// Demi-plan `a + bx·x + by·y ≤ 0` appliqué à un polygone convexe (Sutherland-Hodgman).
-fn clip(poly: &[Point], [a, bx, by]: [f64; 3]) -> Vec<Point> {
-    let g = |p: Point| a + bx * p[0] + by * p[1];
-    let mut out = Vec::new();
-    for i in 0..poly.len() {
-        let (p, q) = (poly[i], poly[(i + 1) % poly.len()]);
-        let (gp, gq) = (g(p), g(q));
-        if gp <= 0.0 {
-            out.push(p);
-        }
-        if (gp < 0.0) != (gq < 0.0) && (gp - gq).abs() > 1e-12 {
-            let t = gp / (gp - gq);
-            out.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
-        }
-    }
-    out
-}
-
-/// Coefficients `[c, cx, cy]` d'une hauteur affine `h(p) = c + cx·x + cy·y`.
-fn affine(h: impl Fn(Point) -> f64) -> [f64; 3] {
-    let c = h([0.0, 0.0]);
-    [c, h([1.0, 0.0]) - c, h([0.0, 1.0]) - c]
-}
-
-/// Plafonds des pièces (S04.4), vus d'en dessous : plats à la hauteur sous plafond du niveau, ou
-/// découpés en pans, chacun là où il est le plus bas (et la partie plate là où elle plafonne).
 /// Faux plafonds et coffrages (S04.6/REQ-05) : volumes sous le plafond porteur.
 fn drop_ceilings(p: &Project, level: &Level, parts: &mut Vec<Part>) {
     use plancraft_geom::dropceiling::{boxing_bands, boxing_z, polygon_of};
@@ -912,8 +886,16 @@ fn drop_ceilings(p: &Project, level: &Level, parts: &mut Vec<Part>) {
     }
 }
 
+/// Plafonds des pièces (S04.4), vus d'en dessous : plats à la hauteur sous plafond du niveau, ou
+/// découpés en pans, chacun là où il est le plus bas (et la partie plate là où elle plafonne) ;
+/// arrêtés au bord des lucarnes et des fenêtres de toit, avec l'habillage de leur trémie.
 fn ceilings(p: &Project, level: &Level, parts: &mut Vec<Part>) {
     let flat = plancraft_model::clear_height(level, &p.levels);
+    // La toiture ne se calcule que si un plafond en pente peut y être percé.
+    let roofs = match level.rooms.iter().any(|r| r.ceiling.is_some()) {
+        true => plancraft_geom::roof::level_roofs(p, level),
+        false => Vec::new(),
+    };
     for room in &level.rooms {
         if room.polygon.is_empty() {
             continue;
@@ -925,55 +907,17 @@ fn ceilings(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             part.rgba = Some(rgba);
             part.look = Some(look);
         }
-        let z = |q: Point| {
-            level.elevation + plancraft_geom::ceiling::height_at(room.ceiling.as_ref(), flat, q)
-        };
-        match &room.ceiling {
-            None => part.surface(&room.polygon, z, true),
-            Some(c) => {
-                let Some(b) = plancraft_geom::bbox(room.polygon.iter().flatten()) else {
-                    continue;
-                };
-                let big = vec![
-                    [b[0] - 1000.0, b[1] - 1000.0],
-                    [b[2] + 1000.0, b[1] - 1000.0],
-                    [b[2] + 1000.0, b[3] + 1000.0],
-                    [b[0] - 1000.0, b[3] + 1000.0],
-                ];
-                let planes: Vec<[f64; 3]> = c
-                    .planes
-                    .iter()
-                    .map(|pl| affine(|q| pl.height_at(q)))
-                    .collect();
-                let max = c.max_height.map(|m| [m, 0.0, 0.0]);
-                let sub = |a: [f64; 3], b: [f64; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-                let mut pieces: Vec<Vec<Point>> = Vec::new();
-                for (i, hi) in planes.iter().enumerate() {
-                    let mut k = big.clone();
-                    for (j, hj) in planes.iter().enumerate() {
-                        if i != j {
-                            k = clip(&k, sub(*hi, *hj));
-                        }
-                    }
-                    if let Some(m) = max {
-                        k = clip(&k, sub(*hi, m));
-                    }
-                    pieces.push(k);
-                }
-                if let Some(m) = max {
-                    let mut k = big.clone();
-                    for hi in &planes {
-                        k = clip(&k, sub(m, *hi));
-                    }
-                    pieces.push(k);
-                }
-                for k in pieces.into_iter().filter(|k| k.len() >= 3) {
-                    // Pièce ∩ zone du pan = pièce − (pièce − zone).
-                    let zone = ring_region(&k);
-                    let piece = difference(&room.polygon, &difference(&room.polygon, &zone));
-                    part.surface(&piece, z, true);
-                }
-            }
+        let shape = plancraft_geom::ceiling_roof::shape(level, room, flat, &roofs);
+        for piece in &shape.pieces {
+            let z = |q: Point| level.elevation + piece.height_at(q);
+            part.surface(&piece.region, z, true);
+        }
+        for face in &shape.reveals {
+            let up: Vec<P3> = face
+                .iter()
+                .map(|q| [q[0], q[1], q[2] + level.elevation])
+                .collect();
+            polygon(&mut part, &up);
         }
         parts.push(part);
     }
@@ -1499,7 +1443,7 @@ fn facade_finish(
     Some((finish_rgba(p, Holder::Wall(level, w), face)?, motif))
 }
 
-/// Partie d'un mur au-dessus de son haut, sous le rampant : les couches du mur, et la pellicule de finition
+/// Partie d'un mur au-dessus de son haut, sous le rampant : ses couches, et la pellicule de finition
 /// de chaque face comme sur le reste du mur.
 fn gable_parts(
     p: &Project,
@@ -1510,12 +1454,18 @@ fn gable_parts(
     let Some(w) = level.walls.iter().find(|w| w.id == gable.wall_id) else {
         return;
     };
-    // Une épaisseur par couche, avec son matériau, comme sous le haut du mur (#567).
-    for band in w.bands(&p.wall_types) {
+    // Mêmes couches et mêmes matériaux que le reste du mur.
+    let bands = w.bands(&p.wall_types);
+    let last = bands.len() - 1;
+    for (k, band) in bands.iter().enumerate() {
         let mut layer = gable.clone();
-        layer.frame.lo = band.lo;
-        layer.frame.hi = band.hi;
-        let mut part = Part::new(w.id, level.id, "wall", band.material_id);
+        if k > 0 {
+            layer.frame.lo = band.lo;
+        }
+        if k < last {
+            layer.frame.hi = band.hi;
+        }
+        let mut part = Part::new(w.id, level.id, "wall", band.material_id.clone());
         for face in layer.faces() {
             polygon(&mut part, &face);
         }
@@ -1568,11 +1518,12 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
         }
         parts.push(part);
         // Lucarnes (S15.1/REQ-05) : façade et jouées comme des murs, toit comme la toiture,
-        // vitrage vu des deux côtés.
+        // baie percée avec son cadre et sa vitre.
         for d in &g.dormers {
             let mut walls = Part::new(d.id, level.id, "wall", None);
             let mut roof = Part::new(d.id, level.id, "roof", None);
             let mut glass = Part::new(d.id, level.id, "glass", None);
+            let mut frame = Part::new(d.id, level.id, "frame", None);
             // Terrasse rentrante (S15.13).
             let mut floor = Part::new(d.id, level.id, "slab", None);
             let mut rail = Part::new(d.id, level.id, "railing", None);
@@ -1591,7 +1542,7 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
                 origin: 0.0,
             });
             roof.finished(covering.clone());
-            for (kind, face) in &d.faces {
+            for (kind, face) in &d.volumes() {
                 match kind {
                     DormerPart::Wall => polygon(&mut walls, face),
                     DormerPart::Roof => polygon(&mut roof, face),
@@ -1601,15 +1552,12 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
                         let up: Vec<P3> = face.iter().map(|q| [q[0], q[1], q[2] + 2.0]).collect();
                         polygon(&mut floor, &up);
                     }
-                    DormerPart::Glass => {
-                        polygon(&mut glass, face);
-                        let back: Vec<P3> = face.iter().rev().copied().collect();
-                        polygon(&mut glass, &back);
-                    }
+                    DormerPart::Glass => polygon(&mut glass, face),
+                    DormerPart::Frame => polygon(&mut frame, face),
                 }
             }
             parts.extend([walls, roof, glass]);
-            for part in [floor, rail] {
+            for part in [frame, floor, rail] {
                 if !part.positions.is_empty() {
                     parts.push(part);
                 }
@@ -1620,7 +1568,7 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
         for group in g.windows.chunk_by(|a, b| a.id == b.id) {
             let mut frame = Part::new(group[0].id, level.id, "frame", None);
             let mut glass = Part::new(group[0].id, level.id, "glass", None);
-            for (part, face) in group.iter().flat_map(|w| &w.faces) {
+            for (part, face) in group.iter().flat_map(|w| outer_faces(&w.faces)) {
                 match part {
                     WindowPart::Glass => polygon(&mut glass, face),
                     WindowPart::Frame | WindowPart::Sash => polygon(&mut frame, face),
@@ -1631,7 +1579,37 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
         for gable in &g.gables {
             gable_parts(p, level, gable, parts);
         }
+        // Marches entre pans (#661, #662) : mur prolongé, ou panneau de la couleur du toit.
+        for x in g.flanks.iter().filter(|x| !x.taken) {
+            if x.wall {
+                gable_parts(p, level, &x.piece, parts);
+                continue;
+            }
+            let mut part = Part::new(g.roof_id, level.id, "roof", None);
+            part.finished(covering.clone());
+            for face in x.piece.faces() {
+                polygon(&mut part, &face);
+            }
+            parts.push(part);
+        }
     }
+}
+
+/// Faces de boîtes posées bout à bout, sans celles où deux boîtes de même nature se touchent en
+/// entier : elles sont à l'intérieur de la pièce.
+fn outer_faces(faces: &[(WindowPart, Vec<P3>)]) -> impl Iterator<Item = &(WindowPart, Vec<P3>)> {
+    let same = |a: &[P3], b: &[P3]| {
+        let on = |p: &P3| b.iter().any(|q| (0..3).all(|k| (p[k] - q[k]).abs() < 1e-3));
+        a.len() == b.len() && a.iter().all(on)
+    };
+    let inner = move |k: usize| {
+        let (part, f) = &faces[k];
+        let mut others = faces.iter().enumerate();
+        others.any(|(j, (p, g))| j != k && p == part && same(f, g))
+    };
+    (0..faces.len())
+        .filter(move |k| !inner(*k))
+        .map(|k| &faces[k])
 }
 
 /// Murs qui suivent la toiture (S03.10) : leurs morceaux sont arasés à la sous-face des pans,
@@ -1650,27 +1628,170 @@ fn roof_walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             continue;
         }
         for part in parts.iter_mut().filter(|q| q.object_id == w.id) {
-            for v in &mut part.positions {
-                if let Some(z) = g.underside_at([v[0], v[1]]) {
-                    v[2] = v[2].min(z);
-                }
-            }
+            under(part, &g.surface);
         }
+        let outline = plancraft_geom::wall_roof::outline(level, w, &g);
+        wall_ends(p, level, w, &outline, &mut extra);
         if g.gables.iter().any(|gb| gb.wall_id == w.id) {
             continue;
         }
-        let outline = plancraft_geom::wall_roof::outline(level, w, &g);
         for ring in plancraft_geom::wall_roof::above(level, w, &outline) {
             let gable = plancraft_geom::roof::Gable {
                 wall_id: w.id,
                 frame: plancraft_geom::WallFrame::of(w, &p.wall_types),
                 outline: ring,
                 base: level.elevation + w.height,
+                across: 0.0,
+                miters: Default::default(),
             };
             gable_parts(p, level, &gable, &mut extra);
         }
     }
     parts.extend(extra);
+}
+
+/// Arase un volume sous la sous-face des pans : chaque triangle est coupé au bord des pans et à leur
+/// sous-face, puis ce qui dépasse est rabattu dessus. Hors des pans, rien ne change.
+fn under(part: &mut Part, surface: &[plancraft_geom::roof::RoofFacet]) {
+    let pans: Vec<(Vec<Point>, [f64; 3])> = surface
+        .iter()
+        .map(|f| {
+            let [a, b, c] = plancraft_geom::roof_skeleton::plane_of(&f.pts);
+            (f.plan(), [a, b, c - f.vt])
+        })
+        .collect();
+    let old = (
+        std::mem::take(&mut part.positions),
+        std::mem::take(&mut part.triangles),
+    );
+    for t in old.1 {
+        let whole = t.map(|k| old.0[k as usize]);
+        let mut left = vec![whole.to_vec()];
+        let mut done: Vec<Vec<P3>> = Vec::new();
+        let mut cut = false;
+        for (plan, z) in &pans {
+            let over = |q: &P3| q[2] - (z[0] * q[0] + z[1] * q[1] + z[2]);
+            // Un morceau, si haut soit-il, reste entier quand rien n'y dépasse.
+            if whole.iter().all(|q| over(q) <= 1e-6) {
+                continue;
+            }
+            let mut outside = Vec::new();
+            for mut piece in left {
+                for k in 0..plan.len() {
+                    let (a, b) = (plan[k], plan[(k + 1) % plan.len()]);
+                    let side = |q: &P3| {
+                        let d = [b[0] - a[0], b[1] - a[1]];
+                        let l = d[0].hypot(d[1]).max(1e-9);
+                        (d[0] * (q[1] - a[1]) - d[1] * (q[0] - a[0])) / l
+                    };
+                    let (inside, out) = halves(&piece, side);
+                    outside.extend(out);
+                    piece = inside.unwrap_or_default();
+                    if piece.is_empty() {
+                        break;
+                    }
+                }
+                if piece.is_empty() {
+                    continue;
+                }
+                let (high, low) = halves(&piece, over);
+                done.extend(low);
+                if let Some(mut high) = high {
+                    cut = true;
+                    for q in &mut high {
+                        q[2] -= over(q);
+                    }
+                    done.push(high);
+                }
+            }
+            left = outside;
+        }
+        if !cut {
+            part.push(whole[0], whole[1], whole[2]);
+            continue;
+        }
+        done.extend(left);
+        for f in done {
+            for k in 1..f.len() - 1 {
+                let (a, b, c) = (f[0], f[k], f[k + 1]);
+                // Un côté vertical rabattu n'a plus d'aire.
+                if v3::length(v3::cross(v3::sub(b, a), v3::sub(c, a))) > 1e-3 {
+                    part.push(a, b, c);
+                }
+            }
+        }
+    }
+}
+
+/// Polygone convexe coupé en deux là où `side` s'annule : partie positive, partie négative.
+fn halves(pts: &[P3], side: impl Fn(&P3) -> f64) -> (Option<Vec<P3>>, Option<Vec<P3>>) {
+    const FLAT: f64 = 1e-6;
+    let (mut plus, mut minus) = (Vec::new(), Vec::new());
+    for (k, a) in pts.iter().enumerate() {
+        let b = &pts[(k + 1) % pts.len()];
+        let (u, v) = (side(a), side(b));
+        if u >= -FLAT {
+            plus.push(*a);
+        }
+        if u <= FLAT {
+            minus.push(*a);
+        }
+        if (u > FLAT && v < -FLAT) || (u < -FLAT && v > FLAT) {
+            let t = u / (u - v);
+            let q = [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t);
+            plus.push(q);
+            minus.push(q);
+        }
+    }
+    // Une pièce tout entière sur la limite va d'un seul côté.
+    let some = |x: Vec<P3>, far: bool| (x.len() > 2 && far).then_some(x);
+    let far = |sign: f64| pts.iter().any(|q| side(q) * sign > FLAT);
+    let (p, m) = (far(1.0), far(-1.0));
+    (some(plus, p || !m), some(minus, m))
+}
+
+/// Bouts verticaux d'un mur attaché là où son haut fait une marche (bord d'un pan), sous son haut
+/// propre ; au-dessus, les morceaux ajoutés portent le leur.
+fn wall_ends(
+    p: &Project,
+    level: &Level,
+    w: &plancraft_model::Wall,
+    outline: &[Point],
+    parts: &mut Vec<Part>,
+) {
+    let f = WallFrame::of(w, &p.wall_types);
+    let own = level.elevation + w.height;
+    for k in 2..outline.len() - 1 {
+        // Le haut du contour va de la fin du mur vers son début.
+        let (a, b) = (outline[k], outline[k + 1]);
+        if (a[0] - b[0]).abs() > 1e-6 || a[0] < 1.0 || a[0] > w.length() - 1.0 {
+            continue;
+        }
+        let (z0, z1) = (a[1].min(b[1]), a[1].max(b[1]).min(own));
+        if z1 - z0 < 1.0
+            || w.openings
+                .iter()
+                .any(|o| (o.span()[0]..=o.span()[1]).contains(&a[0]))
+        {
+            continue;
+        }
+        for band in w.bands(&p.wall_types) {
+            let mut part = Part::new(w.id, level.id, "wall", band.material_id.clone());
+            let (q, r) = (f.at(a[0], band.lo), f.at(a[0], band.hi));
+            let mut face = vec![
+                [q[0], q[1], z0],
+                [r[0], r[1], z0],
+                [r[0], r[1], z1],
+                [q[0], q[1], z1],
+            ];
+            // Tourné vers la partie basse ; `a` est du côté de la fin du mur.
+            if a[1] > b[1] {
+                face.reverse();
+            }
+            polygon(&mut part, &face);
+            parts.push(part);
+        }
+    }
 }
 
 /// Faces d'une poutre d'axe `a → b`, de largeur horizontale `w` et de hauteur `h`, sommets dans

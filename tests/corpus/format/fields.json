@@ -295,6 +295,12 @@
   ],
   "v83": [
    "levels[].appliances[].power_w"
+  ],
+  "v84": [
+   "levels[].roofs[].fall",
+   "levels[].roofs[].place",
+   "levels[].roofs[].rooms",
+   "levels[].roofs[].walls"
   ]
  },
  "exempt": {

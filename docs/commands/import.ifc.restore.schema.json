@@ -2771,6 +2771,10 @@
             },
             "type": "array"
           },
+          "fall": {
+            "$ref": "#/$defs/RoofFall",
+            "description": "Sens de la pente d'un toit d'annexe à une pente (`shape: \"shed\"`)."
+          },
           "framing": {
             "anyOf": [
               {
@@ -2794,6 +2798,19 @@
             "minimum": 1.0,
             "type": "number"
           },
+          "place": {
+            "description": "Point du bâtiment couvert, en plan, retenu quand ses murs ne le ferment plus : s'ils sont\nsupprimés, la toiture n'est plus dessinée et attend une maison refermée à cet endroit.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "ridge_direction_deg": {
             "description": "Direction du faîtage en degrés (trigonométrique depuis +x) ; absente : parallèle au plus\ngrand côté.",
             "format": "double",
@@ -2801,6 +2818,14 @@
               "number",
               "null"
             ]
+          },
+          "rooms": {
+            "description": "Pièces couvertes par un toit d'annexe (S15.15) : le toit s'arrête contre le reste du niveau.\nVide : la toiture couvre le bâtiment de `walls`.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
           },
           "shape": {
             "$ref": "#/$defs/RoofShape"
@@ -2816,6 +2841,14 @@
             "format": "double",
             "minimum": 0.0,
             "type": "number"
+          },
+          "walls": {
+            "description": "Murs du bâtiment couvert, retenus à la pose pour que la toiture le garde ; vide (projets\nd'avant) : tous les murs extérieurs du niveau.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
           },
           "windows": {
             "description": "Fenêtres de toit (S15.1).",
@@ -2912,6 +2945,21 @@
           }
         ]
       },
+      "RoofFall": {
+        "description": "Sens de la pente d'un toit d'annexe à une pente (S15.15).",
+        "oneOf": [
+          {
+            "const": "outward",
+            "description": "L'eau s'éloigne de la maison : le toit est haut contre elle.",
+            "type": "string"
+          },
+          {
+            "const": "inward",
+            "description": "L'eau coule vers la maison : la façade est plus haute que le raccord.",
+            "type": "string"
+          }
+        ]
+      },
       "RoofShape": {
         "description": "Forme d'une toiture simple (S15.4).",
         "oneOf": [
@@ -2923,6 +2971,11 @@
           {
             "const": "hip",
             "description": "Quatre pans (croupes aux deux bouts), sans pignon.",
+            "type": "string"
+          },
+          {
+            "const": "shed",
+            "description": "Une seule pente, sur le vrai contour des murs : appentis, garage accolé (S15.15).",
             "type": "string"
           }
         ]

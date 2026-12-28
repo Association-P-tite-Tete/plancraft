@@ -18,6 +18,7 @@ icon-railing-name = Garde-corps
 icon-shaft-name = Trémie
 icon-stair-name = Escalier
 icon-roof-name = Toiture
+icon-roof-annex-name = Toit d'annexe
 icon-dormer-name = Lucarne
 icon-dormer-gable-name = Lucarne jacobine
 icon-dormer-hip-name = Lucarne capucine

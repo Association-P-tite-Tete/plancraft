@@ -270,3 +270,78 @@ fn niveaux_choisis_et_erreurs() {
     let h = t.ok("history.list", json!({}));
     assert!(!h.to_string().contains("export.print3d"));
 }
+
+/// #757 : un mur attaché à la toiture la suit aussi dans la maquette, plus bas ou plus haut qu'elle,
+/// percé ou non ; un mur sans attache garde sa hauteur.
+#[test]
+fn mur_attache_arase_et_eleve() {
+    let volume = |t: &T| -> f64 {
+        let input: Print3dInput = serde_json::from_value(
+            json!({"doc": t.doc, "path": "/m.stl", "format": "stl", "scale": 1}),
+        )
+        .unwrap();
+        let (items, _) = meshes(&t.ws, &input).unwrap();
+        let (m, _) = items.iter().find(|(_, o)| o.kind == "level").unwrap();
+        assert!(leaks(m).is_empty());
+        let six: f64 = (m.triangles.iter())
+            .map(|k| {
+                let [a, b, c] = k.map(|i| m.vertices[i as usize]);
+                a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
+                    + a[2] * (b[0] * c[1] - b[1] * c[0])
+            })
+            .sum();
+        six / 6e9
+    };
+    let lines = [
+        json!([[3000, 200], [3000, 5800]]),
+        json!([[1000, 1000], [7000, 5000]]),
+        json!([[300, 1500], [9700, 1500]]),
+    ];
+    for (k, line) in lines.iter().enumerate() {
+        for height in [2000, 2500, 3000, 4000, 9000] {
+            for hole in [false, true] {
+                let mut t = T::empty();
+                t.ok(
+                    "wall.create",
+                    json!({"level_id": t.rdc, "points": [[100, 100], [9900, 100], [9900, 5900], [100, 5900]], "closed": true, "thickness": 200, "height": 2500}),
+                );
+                t.ok(
+                    "roof.generate",
+                    json!({"level_id": t.rdc, "shape": "hip", "pitch_deg": 45, "base_height": 2500, "eave_overhang": 300}),
+                );
+                let empty = volume(&t);
+                let id = t.ok(
+                    "wall.create",
+                    json!({"level_id": t.rdc, "points": line, "thickness": 200, "height": height}),
+                )["wall_ids"][0]
+                    .clone();
+                if hole {
+                    t.ok(
+                        "window.place",
+                        json!({"wall_id": id, "offset": 1500, "width": 900, "height": 800, "sill": 900, "kind": "double"}),
+                    );
+                }
+                let hole = if hole { 0.9 * 0.8 * 0.2 } else { 0.0 };
+                let p = &t.ws.docs[&t.doc].project;
+                let l = p.levels[0].walls.last().unwrap().length() / 1e3;
+                let free = l * f64::from(height) / 1e3 * 0.2 - hole;
+                let got = volume(&t) - empty;
+                assert!(
+                    (got - free).abs() < 1e-3,
+                    "libre {k} {height} : {got} {free}"
+                );
+                t.ok("wall.attach_to_roof", json!({"wall_ids": [id]}));
+                let p = &t.ws.docs[&t.doc].project;
+                let (level, w) = (&p.levels[0], p.levels[0].walls.last().unwrap());
+                let ring = plancraft_commands::wall_roof::outline(p, level, w).unwrap();
+                let want = plancraft_geom::wall_roof::area(&ring) / 1e6 * 0.2 - hole;
+                let got = volume(&t) - empty;
+                // Le contour se lit sur l'axe du mur, d'où l'écart d'un millième à un arêtier.
+                assert!(
+                    (got / want - 1.0).abs() < 1e-3,
+                    "attaché {k} {height} : {got} au lieu de {want}"
+                );
+            }
+        }
+    }
+}

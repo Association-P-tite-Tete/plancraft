@@ -34,6 +34,7 @@
     "carrez.certificate": "simple",
     "carrez.report": "simple",
     "ceiling.below": "simple",
+    "ceiling.check": "simple",
     "ceiling.height_at": "simple",
     "ceiling.set": "simple",
     "checks.run": "simple",

@@ -239,7 +239,12 @@ fn s24_1_req01_chaque_outil_a_un_geste() {
             } else {
                 // Position le long de l'hôte, ou côté visé (doublage, élévation d'un mur), facultatifs.
                 // Mur cible d'un autre mur (`to_wall_id`), point de coupe `at` (S03.11).
-                let ids = [format!("{host}_id"), format!("to_{host}_id")];
+                // Liste où entre l'objet visé (`room_ids`, S15.15).
+                let ids = [
+                    format!("{host}_id"),
+                    format!("to_{host}_id"),
+                    format!("{host}_ids"),
+                ];
                 assert!(ids.contains(&t.fills[0]), "{}", t.id);
                 assert!(
                     t.fills.len() == 1

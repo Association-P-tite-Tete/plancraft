@@ -163,6 +163,18 @@ describe("types par petits dessins (S15.10)", () => {
     expect(show(null)).toBeNull();
   });
 
+  it("propose l'autre emprise du toit choisi (ticket 726)", async () => {
+    const calls = [];
+    setBackend({ call: async (cmd, args) => void calls.push([cmd, args]), listen: async () => () => {} });
+    const state = withBar(null);
+    state.levels = { ...state.levels, roof: { notices: [], choices: [{ roof_id: "R1", key: "follow", wall_ids: ["W1", "W2"] }] } };
+    const { container } = render(InspectorPanel, { state, t: (k) => k, run: (p) => p });
+    const box = container.querySelector("[data-roof-choice=follow]");
+    expect(box.textContent).toContain("levels-choice-roof-follow");
+    await fireEvent.click(box.querySelector("button"));
+    expect(calls.filter(([, a]) => a?.command === "roof.update")).toEqual([["ui_call", { command: "roof.update", args: { roof_id: "R1", wall_ids: ["W1", "W2"] } }]]);
+  });
+
   it("choisir l'outil montre l'inspecteur, une seule fois (REQ-02)", () => {
     const shown = [{ id: "inspector" }, { id: "rooms" }];
     const [off, on] = [withBar(null), withBar(bar)];

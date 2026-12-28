@@ -204,7 +204,7 @@ fn req06_hors_toit() {
 /// découpé par la toiture, à sa hauteur inclinée réelle.
 #[test]
 fn req05_face_inclinee_sous_toiture() {
-    use plancraft_commands::material::{face_area, faces, Holder};
+    use plancraft_commands::material::{face_area, faces, roofs, Holder};
     let mut t = T::new();
     let south = t.walls[0].clone();
     t.run(
@@ -220,7 +220,7 @@ fn req05_face_inclinee_sous_toiture() {
                 r.face == side
                     && matches!(r.holder, Holder::Wall(_, w) if w.id.to_string() == south)
             })
-            .map(|r| face_area(p, r))
+            .map(|r| face_area(p, r, &roofs(p)))
             .unwrap()
     };
     let cut = 9800.0 * 2600.0 / 1e6;

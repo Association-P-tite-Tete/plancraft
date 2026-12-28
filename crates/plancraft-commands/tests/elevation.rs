@@ -519,6 +519,73 @@ fn facade_cave_masquee_sauf_porte() {
         .all(|q| q[1] > -1.0));
 }
 
+/// Façade d'une lucarne : la vitre a la couleur du vitrage, le devant celle du mur ou de sa propre
+/// finition, et seul le dessus celle de la toiture.
+#[test]
+fn facade_lucarne_couleurs() {
+    use plancraft_geom::elevation::SurfaceKind;
+    let (mut t, _) = roofed();
+    let roof = p_roof(&t);
+    let d = t.ok(
+        "dormer.create",
+        json!({"roof_id": roof, "plane_id": 0, "kind": "shed", "position": [4000, 0], "width_mm": 1200, "height_mm": 900}),
+    )["dormer_id"]
+        .clone();
+    let mut made = Vec::new();
+    for (name, color) in [("Tuile rouge", "#b5533c"), ("Zinc", "#8a9299")] {
+        let input = json!({"name": name, "family": "tile", "color": color});
+        made.push(t.ok("material.create", input)["material_id"].clone());
+    }
+    t.ok(
+        "material.apply",
+        json!({"target": {"kind": "object", "id": roof}, "material_id": made[0]}),
+    );
+    // Couleur à mi-hauteur de la vitre, à `side` mm de son milieu.
+    let seen = |t: &mut T, side: f64| {
+        let drawing = facade(t, "south");
+        let p = &t.ws.docs[&t.doc].project;
+        let all = plancraft_commands::elevation::claddings(p, &drawing);
+        // Repère pris sur la vitre de la lucarne, la seule rattachée à la toiture.
+        let pane: Vec<[f64; 2]> = drawing
+            .fills
+            .iter()
+            .filter(|f| f.surface.kind == SurfaceKind::Glass && json!(f.surface.object_id) == roof)
+            .flat_map(|f| f.polygons.iter().flatten().copied())
+            .collect();
+        let range = |k: usize| {
+            let v = pane.iter().map(|q| q[k]);
+            (
+                v.clone().fold(f64::MAX, f64::min),
+                v.fold(f64::MIN, f64::max),
+            )
+        };
+        let ((u0, u1), (z0, z1)) = (range(0), range(1));
+        assert!(u1 > u0 && z1 > z0);
+        let (u, z) = ((u0 + u1) / 2.0 + side, (z0 + z1) / 2.0);
+        let inside = |r: &[[f64; 2]]| {
+            (0..r.len()).fold(false, |odd, k| {
+                let (a, b) = (r[k], r[(k + 1) % r.len()]);
+                let cross = (a[1] > z) != (b[1] > z)
+                    && u < a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]);
+                odd != cross
+            })
+        };
+        let hit = all
+            .iter()
+            .filter(|c| c.polygons.iter().filter(|r| inside(r)).count() % 2 == 1);
+        hit.map(|c| c.color.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(seen(&mut t, 0.0), ["#b9d6e6"]);
+    assert_eq!(seen(&mut t, 500.0), ["#f3efe6"]);
+    assert_eq!(seen(&mut t, 1500.0), ["#b5533c"]);
+    t.ok(
+        "material.apply",
+        json!({"target": {"kind": "object", "id": d}, "material_id": made[1]}),
+    );
+    assert_eq!(seen(&mut t, 0.0), ["#b9d6e6"]);
+    assert_eq!(seen(&mut t, 500.0), ["#8a9299"]);
+}
+
 #[test]
 fn facade_parements_et_legende() {
     let (mut t, _) = roofed();

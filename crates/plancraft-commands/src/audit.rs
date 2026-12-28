@@ -179,6 +179,17 @@ pub fn example_workspace(
                 )?;
             }
         }
+        // Toiture à poser : les murs d'une maison.
+        if input.get("high_side").is_some() && input.get("roof_id").is_none() {
+            let level_id = ws.docs[EXAMPLE_DOC].project.levels[0].id;
+            let points = json!([[0, 0], [8000, 0], [8000, 6000], [0, 6000]]);
+            reg.execute_from(
+                "wall.create",
+                json!({ "doc": EXAMPLE_DOC, "level_id": level_id, "points": points, "closed": true }),
+                &mut ws,
+                Origin::Cli,
+            )?;
+        }
         // Menuiserie ou pièce à renseigner : une pièce fermée et sa fenêtre, dont l'exemple vise
         // l'identifiant.
         if input.get("uw").is_some() || input.get("heated").is_some() {

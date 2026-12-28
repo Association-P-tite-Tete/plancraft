@@ -41,7 +41,7 @@ pub fn contains(region: &Region, p: Point) -> bool {
 }
 
 /// Coupe un polygone par le demi-plan `f(p) ≤ 0`, `f` affine (Sutherland-Hodgman).
-fn clip(poly: &[Point], f: impl Fn(Point) -> f64) -> Vec<Point> {
+pub(crate) fn clip(poly: &[Point], f: impl Fn(Point) -> f64) -> Vec<Point> {
     let n = poly.len();
     let mut out = Vec::new();
     for i in 0..n {

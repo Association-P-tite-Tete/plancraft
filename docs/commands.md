@@ -55,7 +55,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Coffrages (`boxing.*`) | [`boxing.create`](#boxingcreate), [`boxing.delete`](#boxingdelete), [`boxing.list`](#boxinglist), [`boxing.restore`](#boxingrestore), [`boxing.update`](#boxingupdate) |
 | Cadastre (`cadastre.*`) | [`cadastre.search`](#cadastresearch) |
 | Surface privative (loi Carrez) (`carrez.*`) | [`carrez.certificate`](#carrezcertificate), [`carrez.report`](#carrezreport) |
-| Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
+| Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.check`](#ceilingcheck), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
 | Contrôles réunis (`checks.*`) | [`checks.run`](#checksrun) |
 | Registre (`command.*`) | [`command.audit`](#commandaudit), [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Rapports d'incident (`crash.*`) | [`crash.report`](#crashreport) |
@@ -1311,6 +1311,7 @@ seuil (pointillés) dans les pièces à plafond incliné.
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `ceiling.below` | read | Renvoie la partie d'une pièce sous un seuil de hauteur (par défaut celui du référentiel) et sa surface. |
+| `ceiling.check` | read | Liste les fenêtres, portes, lucarnes et fenêtres de toit coupées par le plafond de leur pièce, avec la hauteur de plafond qui les dégage. |
 | `ceiling.height_at` | read | Renvoie la hauteur sous plafond d'une pièce en un point. |
 | `ceiling.set` | write | Définit le plafond d'une pièce : pans inclinés (ligne basse, hauteur basse, pente ou hauteur haute) et hauteur maximale. |
 
@@ -1344,6 +1345,46 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `room_not_found`, `rule_missing_for_country`.
 
 Schéma : [`commands/ceiling.below.schema.json`](commands/ceiling.below.schema.json)
+
+### `ceiling.check`
+
+**read** : Liste les fenêtres, portes, lucarnes et fenêtres de toit coupées par le plafond de leur pièce, avec la hauteur de plafond qui les dégage.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{kind, value, limit, object_ids, room_id, level_id}]}` ; `opening_cut` : le plafond de la pièce `room_id`, ou son faux plafond, passe à `limit` mm devant l'ouverture (`object_ids`), dont le haut est à `value` mm, la plus petite hauteur qui la dégage ; `above_roof` : le plafond de la pièce monte à `value` mm là où le dessous du toit (`object_ids`), rangé dans ce niveau ou un autre, n'est qu'à `limit` mm, lucarnes à part ; repris par `checks.run`
+- Le plafond n'est jamais déplacé : c'est à l'utilisateur de le monter ou de baisser l'ouverture. En 3D, un plafond en pente s'arrête de lui-même au bord des lucarnes et des fenêtres de toit
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S04.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Seulement ce niveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `issues` | tableau de Issue | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command ceiling.check '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "issues": []
+}
+```
+
+Schéma : [`commands/ceiling.check.schema.json`](commands/ceiling.check.schema.json)
 
 ### `ceiling.height_at`
 
@@ -2648,8 +2689,9 @@ mur de façade et y reste si le mur bouge ; le mur monte jusqu'à la lucarne sur
 celle-ci, sans que sa hauteur enregistrée change ; il est compté dans les métrés de mur. La baie
 (`bay`) est une vraie ouverture du mur : elle se règle par `opening.update`, suit la lucarne et
 disparaît avec elle. Quand le mur bouge, la lucarne suit sa baie. Une façade en plusieurs murs
-alignés à 10 mm près monte tout entière jusqu'à la lucarne. Une porte (`kind: "door"`) part du plancher : `sill_mm` y est
-refusé (`invalid_input`).
+alignés à 10 mm près monte tout entière jusqu'à la lucarne. Sans `bay` et sans baie qui y monte, le
+mur reste plein derrière la lucarne : sa fenêtre est posée devant lui et n'éclaire rien. Une porte
+(`kind: "door"`) part du plancher : `sill_mm` y est refusé (`invalid_input`).
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
@@ -4763,7 +4805,7 @@ Schéma : [`commands/export.pdf.schema.json`](commands/export.pdf.schema.json)
 **read** : Exporte une maquette imprimable de la maison en STL binaire ou en 3MF, à l'échelle choisie : un objet fermé par niveau et par toiture, parois trop fines épaissies et signalées.
 
 - En bref : entrée `{doc, path, format: "stl"|"3mf", scale, min_wall_mm?, levels?}` ; sortie `{path, objects: [{name, level_id, kind, triangles, size_mm}], warnings?}` ; lecture seule, tâche longue par MCP
-- Un objet par niveau (murs percés de leurs baies et niches, planchers sans leurs trémies) et un par toiture (pans et pignons) : `kind` vaut `level` ou `roof` ; chaque objet est un maillage fermé et orienté, uni par booléens 3D (Manifold)
+- Un objet par niveau (murs percés de leurs baies et niches, planchers sans leurs trémies) et un par toiture (pans et pignons) : `kind` vaut `level` ou `roof` ; un mur qui suit la toiture (`wall.attach_to_roof`) monte jusqu'à sa sous-face et s'y arrête ; chaque objet est un maillage fermé et orienté, uni par booléens 3D (Manifold)
 - `scale` : dénominateur de l'échelle (100 pour le 1:100) ; coordonnées en mm de maquette depuis le coin bas de l'ensemble, les niveaux restent superposables
 - `min_wall_mm` (1 mm par défaut) : un mur ou un plancher plus fin à l'échelle est épaissi ; avertissement `{code: "thickened", object_id, from_mm, to_mm}`
 - STL binaire : tous les objets dans un même fichier ; 3MF : un objet nommé par élément, unité millimètre
@@ -8642,7 +8684,7 @@ Schéma : [`commands/material.apply.schema.json`](commands/material.apply.schema
 **read** : Renvoie la surface couverte par chaque matériau de finition (murs, sols, plafonds, planchers), pour les métrés.
 
 - En bref : entrée `{doc, level_id?}` ; sortie `{materials: [{material_id, area_m2, faces}]}` ; requête
-- Surface couverte par chaque matériau de finition, pour les métrés : face de mur = longueur du tracé × hauteur moins les baies ; sol et plafond = aire de la pièce ; plancher = aire nette
+- Surface couverte par chaque matériau de finition, pour les métrés : face de mur = longueur du tracé × hauteur moins les baies, plus, dehors, le pignon et la suite du mur au-dessus d'un toit plus bas ; sol et plafond = aire de la pièce ; plancher = aire nette
 - Erreurs : `level_not_found`
 - Story : S06.7
 
@@ -12029,7 +12071,7 @@ Schéma : [`commands/revision_table.place.schema.json`](commands/revision_table.
 
 ## Toitures (`roof.*`)
 
-Toitures simples à deux ou quatre pans posées sur les murs extérieurs (hors cloisons) d'un niveau.
+Toitures simples à une, deux ou quatre pentes posées sur les murs extérieurs (hors cloisons) d'un niveau.
 Seuls les paramètres sont enregistrés (`Level.roofs`) ; pans, faîtage et pignons sont recalculés
 depuis les murs à chaque lecture : la toiture suit les murs qui bougent et la hauteur des pignons
 n'est jamais écrite dans les murs. Rendu en 3D (catégorie `roof`), en façade, en coupe et en plan
@@ -12042,18 +12084,23 @@ façon en toiture simple ; le pan `plane_id` est celui que porte le côté de m�
 est le squelette droit pondéré du contour élargi des débords (une vitesse par pente, les pignons
 immobiles) : faîtages, arêtiers et noues en découlent.
 
+Toit d'annexe (S15.15) : `Roof.rooms` nomme les pièces couvertes (garage accolé, véranda, appentis).
+Le contour est celui de leurs murs, arrêté à la face extérieure des murs communs avec le reste du
+niveau. Ces côtés (`against_house`) n'ont ni débord, ni rive, ni gouttière, et ne portent jamais de
+croupe.
+
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `roof.check` | read | Liste les ouvertures plus hautes que leur mur, et les lucarnes pendantes qui n'ont plus de mur de façade. |
 | `roof.delete` | write | Supprime une toiture ; les murs pignons reprennent leur hauteur. |
 | `roof.edge.set` | write | Fait d'un côté de la toiture un égout, un pignon ou une croupe ; la toiture suit alors le vrai contour des murs. |
-| `roof.generate` | write | Génère une toiture à deux ou quatre pans sur les murs extérieurs d'un niveau : pente en degrés ou en pourcentage, débords d'égout et de rive, épaisseur du complexe ; les murs pignons montent jusqu'au rampant. |
+| `roof.generate` | write | Génère une toiture à une, deux ou quatre pentes sur les murs extérieurs d'un niveau, ou sur les pièces d'une annexe contre la maison : pente en degrés ou en pourcentage, débords d'égout et de rive, épaisseur du complexe ; les murs pignons montent jusqu'au rampant. |
 | `roof.handles` | read | Renvoie les poignées de la toiture en vue plan : pente de chaque pan, débord de chaque côté et direction du faîtage, avec la commande et le champ que chacune règle. |
 | `roof.list` | read | Liste les toitures avec leurs pans, leur faîtage, leurs pignons et les plans de plafond rampant dérivés de leur sous-face. |
 | `roof.pick` | read | Renvoie la toiture et le pan sous un point du plan d'un niveau, ou de tout le projet. |
 | `roof.plane.update` | write | Règle un pan de toiture : pente (plus de 0 à 75°), débord d'égout et débord de rive ; faîtages, arêtiers et noues sont recalculés. |
 | `roof.restore` | write | Rétablit les toitures d'un niveau (annulation). |
-| `roof.update` | write | Modifie une toiture : forme, pente, direction du faîtage, débords, épaisseur, hauteur de base. |
+| `roof.update` | write | Modifie une toiture : forme, pente, sens de la pente d'une annexe, pièces couvertes, direction du faîtage, débords, épaisseur, hauteur de base. |
 
 ### `roof.check`
 
@@ -12122,6 +12169,7 @@ Schéma : [`commands/roof.delete.schema.json`](commands/roof.delete.schema.json)
 **write** : Fait d'un côté de la toiture un égout, un pignon ou une croupe ; la toiture suit alors le vrai contour des murs.
 
 - En bref : entrée `{doc, roof_id, edge_index, kind: "eave"|"gable"|"hip"}` ; fait du côté un égout, un pignon (vertical, mur prolongé) ou une croupe ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
+- Un pignon plus haut qu'une aile voisine continue au-dessus du toit de l'aile, qui passe sous son débord jusqu'au mur ; une autre marche entre deux pans (pentes différentes sur une façade brisée) est fermée par un panneau de la couleur du toit. En 3D, façade, coupe et impression 3D ; la bande de toit sous le débord compte dans la surface de couverture (`takeoff.compute`) et figure dans `roof.list` (`tucked`), son bout d'égout n'est pas compté ; les surfaces de mur ne comptent ni le mur prolongé ni les pignons
 - Erreurs : `doc_not_found`, `roof_not_found`, `edge_not_found`, `no_exterior_walls`
 - Story : S15.1
 
@@ -12138,8 +12186,10 @@ Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `hidden_openings` | tableau de HiddenOpening | non | Ouvertures de la maison que cache un toit d'annexe. |
 | `roof_id` | texte | oui |  |
-| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ; `terrace_below_level` : terrasse rentrante au plancher d'un étage plein. |
+| `wall_ids` | tableau de texte | non | À la pose ou au changement de bâtiment : murs du bâtiment couvert. |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `roof_overlap` : ce bâtiment a déjà une toiture ; `roof_building_open` : ses murs ne se referment pas ; `roof_small_part` : elle ne couvre qu'une petite pièce fermée d'un bâtiment resté ouvert ; `roof_walls_uncovered` : un bâtiment fermé du niveau n'a pas de toiture ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ; `terrace_below_level` : terrasse rentrante au plancher d'un étage plein ; `roof_hides_opening` : ce toit d'annexe passe devant une fenêtre de la maison ; `roof_drains_to_house` : son eau arrive contre la maison, il lui faut un chéneau. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `edge_not_found`, `invalid_input`, `no_exterior_walls`, `roof_not_found`.
 
@@ -12147,38 +12197,78 @@ Schéma : [`commands/roof.edge.set.schema.json`](commands/roof.edge.set.schema.j
 
 ### `roof.generate`
 
-**write** : Génère une toiture à deux ou quatre pans sur les murs extérieurs d'un niveau : pente en degrés ou en pourcentage, débords d'égout et de rive, épaisseur du complexe ; les murs pignons montent jusqu'au rampant.
+**write** : Génère une toiture à une, deux ou quatre pentes sur les murs extérieurs d'un niveau, ou sur les pièces d'une annexe contre la maison : pente en degrés ou en pourcentage, débords d'égout et de rive, épaisseur du complexe ; les murs pignons montent jusqu'au rampant.
 
-- En bref : entrée `{doc, level_id, shape: "gable"|"hip", pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, roof_id?}` (défauts : 35°, égout 400, rive 200, complexe 250 mm, base = haut du plus haut mur extérieur) ; contour non rectangulaire : toiture sur le rectangle englobant orienté et avertissement `roof_simplified`, avec `roof_sides_ignored` si des réglages par côté ne s'appliquent pas ; deux pans : faîtage parallèle au plus grand côté sauf direction donnée, murs pignons prolongés jusqu'à la sous-face ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, level_id, shape: "gable"|"hip"|"shed", pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, wall_ids? | room_ids?, fall? | high_side?, roof_id?}` (défauts : 35°, ou 15° pour `shed`, égout 400, rive 200, complexe 250 mm, base = haut du plus haut mur extérieur du bâtiment couvert) ; contour non rectangulaire : toiture sur le rectangle englobant orienté et avertissement `roof_simplified`, avec `roof_sides_ignored` si des réglages par côté ne s'appliquent pas ; deux pans : faîtage parallèle au plus grand côté sauf direction donnée, murs pignons prolongés jusqu'à la sous-face ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
+- `shed` : un seul pan (S15.15). `high_side` choisit son côté haut ; sans lui, c'est le côté contre la maison, à défaut le plus long. La hauteur de base est celle du côté bas
+- `room_ids` : pièces fermées d'une annexe, qui se touchent toutes. Le toit s'arrête contre la maison. À une pente, `fall` donne le sens de l'eau : `outward` (vers l'extérieur, d'office) ou `inward` (vers la maison, la façade de l'annexe est alors plus haute que le raccord). À deux pentes, le faîtage part de la maison à angle droit
+- `roof_hides_opening` : le toit d'annexe passe devant une ouverture de la maison, nommée dans `hidden_openings` ; rien n'est bloqué. `roof_drains_to_house` : l'eau arrive contre la maison, conseil de prévoir un chéneau. `roof_rooms_apart` : les pièces ne se touchent plus ou ne sont plus fermées, le toit n'est plus dessiné
+- Hors périmètre : un toit d'annexe qui entre dans le toit de la maison, avec des noues entre les deux
+- Bâtiment couvert : celui des murs `wall_ids` s'ils sont donnés (un seul suffit ; ni un muret, ni des murs de deux bâtiments), sinon le plus grand bâtiment fermé du niveau encore sans toiture ; à surface égale, le plus à gauche, puis le plus bas. S'ils sont tous couverts, le plus grand, avec l'avertissement `roof_overlap`. Sans bâtiment fermé (deux pignons seuls, un auvent), tous les murs extérieurs portent le toit. Un muret, un mur ou une annexe détachés ne l'agrandissent pas, un mur de jardin accolé non plus : un mur qui ne borde aucune pièce fermée n'est pas du bâtiment
+- La toiture retient les murs de son bâtiment (`walls`, rendus à la pose dans `wall_ids`) : elle le garde quand un autre devient plus grand. Un jeu entre murs d'au plus 50 mm, l'accrochage par défaut du dessin, n'ouvre pas le bâtiment ; au-delà, ou après la suppression d'un mur, la toiture reste en place avec `roof_building_open`
+- Murs du bâtiment tous supprimés : la toiture n'est plus calculée (`no_exterior_walls` dans `roof.list`, avis `roof_walls_missing` dans l'interface). Elle ne va jamais d'elle-même sur un autre bâtiment ; elle revient, avec ses lucarnes, quand une maison se referme à l'endroit retenu dans `Roof.place`
+- `roof_walls_uncovered`, sur la toiture la plus récente du niveau : un bâtiment fermé n'est sous aucune toiture, ou une maison ouverte plus grande que ce qui est couvert ; un muret ou un mur isolé ne donne pas d'avis
+- Un mur mitoyen qui continue derrière la maison s'arrête à la dernière pièce : la toiture ne couvre pas la cour. Une petite pièce dans une maison ouverte bien plus grande n'est qu'un placard (moins de 6 m²) ou un bureau dans l'angle d'un hangar (moins de 12 m², si ses murs vont bien plus loin) ; ces seuils sont un choix du projet
+- Murs accolés qui ne ferment aucune pièce (porche, auvent) : ils sont couverts s'ils sont nommés dans `wall_ids` avec un mur de la maison, à la pose ou par `roof.update`
+- `roof_small_part` : la toiture ne couvre qu'une petite pièce fermée, quand les murs accolés, aussi hauts qu'elle, entourent une fois refermés un bâtiment dont elle fait moins de 40 %, et moins de 40 m² ; le bâtiment refermé, elle le couvre en entier
+- L'inspecteur propose de couvrir un porche ou un auvent (« Les couvrir aussi ») si ses murs ont au moins 1,80 m et entourent avec la maison une surface qui ne dépasse pas la sienne, ou 40 m² ; un mur de jardin seul n'est pas proposé, mais reste accepté dans `wall_ids`
+- Projets d'avant ce choix : une toiture qui ne retient aucun mur (`walls` vide) couvre tous les murs extérieurs du niveau, comme avant, à l'ouverture et quand un mur change. `roof.update` avec `wall_ids` lui donne un bâtiment ; l'inspecteur le propose (« Suivre ce bâtiment »), sauf si une maison ouverte plus grande attend un toit
 - La pente se donne en degrés ou en pourcentage, jamais les deux ; l'épaisseur se mesure perpendiculairement au pan ; la sous-face passe par la face extérieure des murs à la hauteur de base
-- Erreurs : `doc_not_found`, `level_not_found`, `no_exterior_walls`, `invalid_input` (pente hors de 1 à 80°, deux pentes, débord négatif, épaisseur sous 1 mm, hauteur de base non positive)
-- Bureau : outil « Toiture » de la palette Structure, sur le niveau actif (forme, pente et débords dans la barre de commande)
-- Story : S15.4
+- Erreurs : `doc_not_found`, `level_not_found`, `no_exterior_walls`, `invalid_input` (pente hors de 1 à 80°, deux pentes, débord négatif, épaisseur sous 1 mm, hauteur de base non positive, pièces inconnues, ouvertes ou séparées, `fall` sans une pente ni maison à côté, `high_side` inconnu)
+- Bureau : outil « Toit d'annexe », un clic dans la pièce à couvrir ; outil « Toiture » de la palette Structure, sur le niveau actif (forme, pente et débords dans la barre de commande)
+- Story : S15.4, S15.15
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `base_height` | nombre ou `null` | non | Hauteur de la sous-face au droit de la face extérieure des murs, en mm depuis le dessus du plancher ; par défaut le haut du plus haut mur extérieur. |
+| `base_height` | nombre ou `null` | non | Hauteur de la sous-face au droit de la face extérieure des murs, en mm depuis le dessus du plancher ; par défaut le haut du plus haut mur extérieur du bâtiment couvert. |
 | `doc` | texte | oui | Document visé. |
 | `eave_overhang` | nombre ou `null` | non | Débord d'égout en mm (400 par défaut). |
+| `fall` | `outward`, `inward` ou `null` | non | Toit d'annexe à une pente : `outward` (l'eau s'éloigne de la maison, par défaut) ou `inward` (elle coule vers la maison, dont la façade est alors plus basse que l'annexe). |
+| `high_side` | entier ou `null` (min 0) | non | Toit à une pente : numéro du côté haut (`roof.list` : `edges`), à la place de `fall` ; par défaut contre la maison, sinon le plus long côté. |
 | `level_id` | texte | oui | Niveau dont les murs extérieurs portent la toiture. |
-| `pitch_deg` | nombre ou `null` | non | Pente en degrés (35 par défaut). |
+| `pitch_deg` | nombre ou `null` | non | Pente en degrés (35 par défaut, 15 pour `shed`). |
 | `pitch_pct` | nombre ou `null` | non | Pente en pourcentage, à la place de `pitch_deg`. |
 | `ridge_direction_deg` | nombre ou `null` | non | Direction du faîtage en degrés (trigonométrique depuis +x) ; par défaut parallèle au plus grand côté. |
 | `roof_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
-| `shape` | `gable`, `hip` | oui | `gable` (deux pans) ou `hip` (quatre pans). |
+| `room_ids` | tableau de texte ou `null` | non | Pièces d'une annexe à couvrir (garage accolé, véranda, appentis), voisines entre elles : le toit s'arrête contre le reste du niveau. À la place de `wall_ids`. |
+| `shape` | `gable`, `hip`, `shed` | oui | `gable` (deux pans), `hip` (quatre pans) ou `shed` (une pente). |
 | `thickness` | nombre ou `null` | non | Épaisseur du complexe en mm, perpendiculaire au pan (250 par défaut). |
 | `verge_overhang` | nombre ou `null` | non | Débord de rive en mm (200 par défaut ; deux pans seulement). |
+| `wall_ids` | tableau de texte ou `null` | non | Murs du bâtiment à couvrir (un seul suffit) ; par défaut ceux du plus grand bâtiment fermé encore découvert. Des murs accolés qui ne ferment aucune pièce (porche, auvent) s'y ajoutent s'ils sont nommés avec un mur de la maison. |
 
 Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `hidden_openings` | tableau de HiddenOpening | non | Ouvertures de la maison que cache un toit d'annexe. |
 | `roof_id` | texte | oui |  |
-| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ; `terrace_below_level` : terrasse rentrante au plancher d'un étage plein. |
+| `wall_ids` | tableau de texte | non | À la pose ou au changement de bâtiment : murs du bâtiment couvert. |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `roof_overlap` : ce bâtiment a déjà une toiture ; `roof_building_open` : ses murs ne se referment pas ; `roof_small_part` : elle ne couvre qu'une petite pièce fermée d'un bâtiment resté ouvert ; `roof_walls_uncovered` : un bâtiment fermé du niveau n'a pas de toiture ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ; `terrace_below_level` : terrasse rentrante au plancher d'un étage plein ; `roof_hides_opening` : ce toit d'annexe passe devant une fenêtre de la maison ; `roof_drains_to_house` : son eau arrive contre la maison, il lui faut un chéneau. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `no_exterior_walls`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command roof.generate '{"high_side":1,"level_id":"01a24f84-4c00-7000-8000-000000000002","pitch_deg":12,"shape":"shed"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "roof_id": "01a24f84-4c00-7000-8000-000000000008",
+  "wall_ids": [
+    "01a24f84-4c00-7000-8000-000000000003",
+    "01a24f84-4c00-7000-8000-000000000004",
+    "01a24f84-4c00-7000-8000-000000000005",
+    "01a24f84-4c00-7000-8000-000000000006"
+  ],
+  "warnings": []
+}
+```
 
 Schéma : [`commands/roof.generate.schema.json`](commands/roof.generate.schema.json)
 
@@ -12214,7 +12304,7 @@ Schéma : [`commands/roof.handles.schema.json`](commands/roof.handles.schema.jso
 
 **read** : Liste les toitures avec leurs pans, leur faîtage, leurs pignons et les plans de plafond rampant dérivés de leur sous-face.
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{roofs: [{roof_id, level_id, roof, computed?, error?}]}` ; `computed` = `{rectangle, edges: [{segment, kind, slope_deg, eave_overhang, verge_overhang}], pans: [{plane_id, slope_deg, pieces: [{outline, heights}]}], lines: [{kind, a, b}], dormers: [{id, footprint}], windows: [{id, footprint}], ridge, eave_z, vertical_thickness, gables: [{wall_id, base, top}], ceiling_planes, warnings}` ; `error` = `no_exterior_walls` quand les murs extérieurs ont disparu
+- En bref : entrée `{doc, level_id?}` ; sortie `{roofs: [{roof_id, level_id, roof, computed?, error?}]}` ; `computed` = `{rectangle, edges: [{segment, kind, slope_deg, eave_overhang, verge_overhang}], pans: [{plane_id, slope_deg, pieces: [{outline, heights}], tucked?: [{outline, heights}]}], lines: [{kind, a, b}], dormers: [{id, footprint}], windows: [{id, footprint}], ridge, eave_z, vertical_thickness, gables: [{wall_id, base, top}], ceiling_planes, warnings}` ; `error` = `no_exterior_walls` quand les murs extérieurs ont disparu
 - `lines.kind` : `ridge` (faîtage), `hip` (arêtier), `valley` (noue), `rake` (rive), `eave` (égout) ; avertissements `dormer_out_of_plane` et `opening_out_of_plane` quand une lucarne ou une fenêtre sort de son pan après un changement (elle n'est plus dessinée) ; `dormer_wall_missing` quand une lucarne pendante n'a plus de mur de façade sous elle (elle reste dessinée), `terrace_below_level` quand le sol d'une terrasse rentrante est à 1,80 m ou plus sous le haut du mur de façade : elle descend au plancher d'un étage plein
 - `ceiling_planes` se passe tel quel à `ceiling.set` (`planes`) pour dériver le plafond rampant des combles de la sous-face (S04.4)
 - Erreurs : `doc_not_found`, `level_not_found`
@@ -12302,8 +12392,10 @@ Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `hidden_openings` | tableau de HiddenOpening | non | Ouvertures de la maison que cache un toit d'annexe. |
 | `roof_id` | texte | oui |  |
-| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ; `terrace_below_level` : terrasse rentrante au plancher d'un étage plein. |
+| `wall_ids` | tableau de texte | non | À la pose ou au changement de bâtiment : murs du bâtiment couvert. |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `roof_overlap` : ce bâtiment a déjà une toiture ; `roof_building_open` : ses murs ne se referment pas ; `roof_small_part` : elle ne couvre qu'une petite pièce fermée d'un bâtiment resté ouvert ; `roof_walls_uncovered` : un bâtiment fermé du niveau n'a pas de toiture ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ; `terrace_below_level` : terrasse rentrante au plancher d'un étage plein ; `roof_hides_opening` : ce toit d'annexe passe devant une fenêtre de la maison ; `roof_drains_to_house` : son eau arrive contre la maison, il lui faut un chéneau. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `edge_not_found`, `invalid_input`, `invalid_slope`, `no_exterior_walls`, `roof_not_found`.
 
@@ -12336,9 +12428,13 @@ Schéma : [`commands/roof.restore.schema.json`](commands/roof.restore.schema.jso
 
 ### `roof.update`
 
-**write** : Modifie une toiture : forme, pente, direction du faîtage, débords, épaisseur, hauteur de base.
+**write** : Modifie une toiture : forme, pente, sens de la pente d'une annexe, pièces couvertes, direction du faîtage, débords, épaisseur, hauteur de base.
 
-- En bref : entrée `{doc, roof_id, shape?, pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, reset?: ["ridge_direction"|"base_height"]}` ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, roof_id, shape?, pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, wall_ids? | room_ids?, fall? | high_side?, reset?: ["ridge_direction"|"base_height"]}` ; sortie `{roof_id, warnings, wall_ids?}` ; inverse : `roof.restore`
+- Avec `wall_ids`, le contour change : chaque côté reprend les réglages de l'ancien côté le plus proche qui regarde du même côté, et les lucarnes et fenêtres de toit restent sur leur pan. Il en va de même quand les murs du bâtiment changent, par exemple un auvent supprimé
+- Une maison tournée se comporte comme une maison d'aplomb. Limites connues : deux bâtiments d'orientations différentes dont les rectangles englobants se touchent, et une façade arrière en biais ou des mitoyens inclinés (ticket #751)
+- `wall_ids` change le bâtiment couvert, avec les mêmes règles que `roof.generate`
+- `room_ids` change les pièces couvertes ; une liste vide rend à la toiture tout son bâtiment. `fall` et `high_side` tournent un toit à une pente (S15.15). Passer d'une pente à plusieurs, ou l'inverse, oublie les réglages par côté
 - Erreurs : `doc_not_found`, `roof_not_found`, `no_exterior_walls`, `invalid_input`
 - Story : S15.4
 
@@ -12349,23 +12445,44 @@ Entrée :
 | `base_height` | nombre ou `null` | non |  |
 | `doc` | texte | oui | Document visé. |
 | `eave_overhang` | nombre ou `null` | non |  |
+| `fall` | `outward`, `inward` ou `null` | non | Toit d'annexe à une pente : `outward` (l'eau s'éloigne de la maison) ou `inward` (elle coule vers la maison, dont la façade est alors plus basse que l'annexe). |
+| `high_side` | entier ou `null` (min 0) | non | Toit à une pente : numéro du côté haut (`roof.list` : `edges`), à la place de `fall`. |
 | `pitch_deg` | nombre ou `null` | non |  |
 | `pitch_pct` | nombre ou `null` | non |  |
 | `reset` | tableau de `ridge_direction`, `base_height` | non | Paramètres à rendre automatiques : `ridge_direction`, `base_height`. |
 | `ridge_direction_deg` | nombre ou `null` | non |  |
 | `roof_id` | texte | oui |  |
-| `shape` | `gable`, `hip` ou `null` | non |  |
+| `room_ids` | tableau de texte ou `null` | non | Pièces d'une annexe à couvrir (garage accolé, véranda, appentis), voisines entre elles : le toit s'arrête contre le reste du niveau. Une liste vide rend à la toiture tout son bâtiment. |
+| `shape` | `gable`, `hip`, `shed` ou `null` | non |  |
 | `thickness` | nombre ou `null` | non |  |
 | `verge_overhang` | nombre ou `null` | non |  |
+| `wall_ids` | tableau de texte ou `null` | non | Murs du bâtiment à couvrir désormais, comme pour `roof.generate`. |
 
 Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `hidden_openings` | tableau de HiddenOpening | non | Ouvertures de la maison que cache un toit d'annexe. |
 | `roof_id` | texte | oui |  |
-| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ; `terrace_below_level` : terrasse rentrante au plancher d'un étage plein. |
+| `wall_ids` | tableau de texte | non | À la pose ou au changement de bâtiment : murs du bâtiment couvert. |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ; `roof_overlap` : ce bâtiment a déjà une toiture ; `roof_building_open` : ses murs ne se referment pas ; `roof_small_part` : elle ne couvre qu'une petite pièce fermée d'un bâtiment resté ouvert ; `roof_walls_uncovered` : un bâtiment fermé du niveau n'a pas de toiture ; `dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas dessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ; `terrace_below_level` : terrasse rentrante au plancher d'un étage plein ; `roof_hides_opening` : ce toit d'annexe passe devant une fenêtre de la maison ; `roof_drains_to_house` : son eau arrive contre la maison, il lui faut un chéneau. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_exterior_walls`, `roof_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command roof.update '{"pitch_deg":12,"roof_id":"01a24f84-4c00-7000-8000-000000000008","shape":"shed"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "roof_id": "01a24f84-4c00-7000-8000-000000000008",
+  "warnings": []
+}
+```
 
 Schéma : [`commands/roof.update.schema.json`](commands/roof.update.schema.json)
 
@@ -15604,16 +15721,16 @@ Schéma : [`commands/surface.report.schema.json`](commands/surface.report.schema
 - En bref : entrée `{doc, group_by?, categories?, level_ids?, rules?, phase_filter?, locale?}` ; sortie `{lines, totals, recomputed}` ; requête
 - Lignes : `line_id`, catégorie, lot de travaux (`trade`), clé de libellé, nom lisible (`name`), code de la sorte (`kind`) et matériau éventuels, quantité, unité, pièce, lot, niveau, phase, objets d'origine (`object_ids`)
 - `name` (lignes et totaux) : ouvrage, sorte et matériau dans la langue `locale`, à défaut celle du projet (« Appareil électrique · Prise 16 A ») ; c'est ce texte que montrent le panneau et les tableaux exportés, `kind` garde le code qui sert aux prix
-- Catégories : `wall_layer` et `partition` (une ligne par couche, m² de face = longueur du tracé × hauteur, vides déduits au-delà du seuil), `lining` (une ligne par couche hors lame d'air, dans la pièce bordée), `floor_covering` et `ceiling` (m² de la pièce, matériau de finition s'il y en a un), `skirting` (ml : périmètre de la pièce moins les portes qui y donnent), `slab` (m³ net), `door`, `window`, `stair`, `electrical` (u, par sorte ; un bloc de n postes compte n), `finish` (m² par face finie, S06.7), `partial_demolition` (m³ de mur démoli pour une baie neuve dans un mur conservé, lot `demolition`, état `demolished`) et `infill` (m³ de rebouchage d'une baie existante démolie, état `new`), S16.3 ; volumes arrondis au millième
+- Catégories : `wall_layer` et `partition` (une ligne par couche, m² de face = longueur du tracé × hauteur, avec le pignon jusqu'au rampant et la suite du mur qui dépasse d'un toit plus bas, même sans `wall.attach_to_roof` ; vides déduits au-delà du seuil), `lining` (une ligne par couche hors lame d'air, dans la pièce bordée), `floor_covering` et `ceiling` (m² de la pièce, matériau de finition s'il y en a un), `skirting` (ml : périmètre de la pièce moins les portes qui y donnent), `slab` (m³ net), `door`, `window`, `stair`, `electrical` (u, par sorte ; un bloc de n postes compte n), `finish` (m² par face finie, S06.7 ; le pignon ne compte que sur la face extérieure, et sur les deux faces si le mur est attaché à la toiture ; la suite du mur au-dessus d'un toit plus bas, toujours sur la seule face extérieure), `partial_demolition` (m³ de mur démoli pour une baie neuve dans un mur conservé, lot `demolition`, état `demolished`) et `infill` (m³ de rebouchage d'une baie existante démolie, état `new`), S16.3 ; volumes arrondis au millième
 - Phase (S16.3) : chaque ligne d'un objet à phase porte `kept`, `demolished`, `new`, ou `temporary` pour un objet provisoire (étaiement, protection), compté à part ; `phase_filter` ne garde que les lignes des états donnés (les lignes sans phase, pièces et finitions, sont alors écartées)
 - `group_by` : `level`, `room`, `lot`, `phase`, `trade`, combinables ; `totals` additionne par groupe et par ouvrage (catégorie, sorte, matériau, unité) ; sans `group_by`, totaux du projet
 - Règles : `data/takeoff/rules.fr.json`, puis la copie de l'utilisateur dans le stockage de l'application (`takeoff/rules.json`, même forme, champs partiels), puis `rules` de l'appel, catégorie par catégorie
 - Cache par objet : seules les lignes des objets touchés sont recalculées (`recomputed`) ; les finitions sont recalculées à chaque appel
 - Formes de métré (S17.2) : une ligne par forme, nommée (`label`), dans sa catégorie, en m² (surface) ou ml (longueur), plus une ligne m² de surface verticale pour une longueur qui a une hauteur ; unité de la forme, lot de travaux de la forme, sinon de la règle de la catégorie, sinon `other` ; les totaux séparent les ouvrages par nom
-- Toitures (S15.3) : `roofing` (lot `roofing`) : une ligne m² par pan (`kind` `pan`, surface rampante dessus compris débords, lucarnes et fenêtres de toit déduites au-delà de `deduct_openings_over_m2`), une ligne m² par lucarne, de toute forme (`kind` `pan`, surface rampante de son toit, seulement si son percement est déduit du pan), une ligne ml par sorte de ligne de toiture (`ridge`, `hip`, `valley`, `rake`, `eave`, longueurs sur la pente ; lucarnes comprises : `valley` compte aussi leur raccord avec le pan, `rake` le bord haut d'un chien-assis) et, si la règle donne `units_per_m2` (produit de couverture choisi), une ligne `element` en u (surface nette × éléments par m², arrondi à l'unité supérieure) ; `flashing` (lot `roofing`) : gouttières `gutter` (ml d'égout) et descentes `downpipe` (u : une par tranche commencée de `downpipe_every_m` mètres de chaque longueur continue d'égout, 12 par défaut ; un tronçon de moins de 3 m coupé par une lucarne se raccorde à son voisin) ; une lucarne qui atteint l'égout interrompt l'égout et la gouttière sur sa largeur ; `framing` (lot `framing`) : bois de charpente S15.2 en ml et en m³ par type et section (`kind` `rafter:63x175`)
+- Toitures (S15.3) : `roofing` (lot `roofing`) : une ligne m² par pan (`kind` `pan`, surface rampante dessus compris débords, lucarnes et fenêtres de toit déduites au-delà de `deduct_openings_over_m2`), une ligne m² par lucarne, de toute forme (`kind` `pan`, surface rampante de son toit, seulement si son percement est déduit du pan), une ligne ml par sorte de ligne de toiture (`ridge`, `hip`, `valley`, `rake`, `eave`, longueurs sur la pente ; lucarnes comprises : `valley` compte aussi leur raccord avec le pan, `rake` le bord haut d'un chien-assis) et, si la règle donne `units_per_m2` (produit de couverture choisi), une ligne `element` en u (surface nette × éléments par m², arrondi à l'unité supérieure) ; `flashing` (lot `roofing`) : gouttières `gutter` (ml d'égout) et descentes `downpipe` (u : une par tranche commencée de `downpipe_every_m` mètres de chaque longueur continue d'égout, 12 par défaut ; un tronçon de moins de 3 m coupé par une lucarne se raccorde à son voisin), et pour un toit d'annexe (S15.15) le solin `wall_flashing` (ml, tout le raccord contre la maison) et, là où l'eau y arrive, le chéneau `box_gutter` (ml), avec ses descentes ; une lucarne qui atteint l'égout interrompt l'égout et la gouttière sur sa largeur ; `framing` (lot `framing`) : bois de charpente S15.2 en ml et en m³ par type et section (`kind` `rafter:63x175`)
 - Sanitaires et meubles : comptés quand ils existeront dans le modèle (E09, S14.4)
 - Erreurs : `level_not_found`, `invalid_input` (unité inconnue, seuil négatif, `downpipe_every_m` ou `units_per_m2` non positif)
-- Story : S17.1, S17.2, S16.3, S15.3, S15.7
+- Story : S17.1, S17.2, S16.3, S15.3, S15.7, S15.15
 
 Entrée :
 

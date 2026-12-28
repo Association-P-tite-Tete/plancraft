@@ -67,6 +67,10 @@ fn gable(pitch: f64) -> Roof {
         edges: Vec::new(),
         dormers: Vec::new(),
         windows: Vec::new(),
+        walls: Vec::new(),
+        place: None,
+        rooms: Vec::new(),
+        fall: Default::default(),
         framing: None,
     }
 }
@@ -272,6 +276,82 @@ fn req08_contour_en_l_simplifie() {
     let g = compute(&p, &p.levels[0], &gable(35.0)).unwrap();
     assert!(g.simplified);
     assert!((g.rect.area() - 80_000_000.0).abs() < 1.0);
+}
+
+/// Seul le bâtiment retenu est couvert (#726) : ni un muret de jardin, même plus haut, ni une annexe
+/// détachée ne changent le toit, avec ou sans réglage par côté. Sans mur retenu (projets d'avant), le
+/// toit s'étend toujours à tous les murs.
+#[test]
+fn murs_detaches_non_couverts() {
+    let house = rect_walls(12_000.0, 8_000.0);
+    let alone = project(house.clone());
+    let mut fence = wall(50, [42_000.0, 0.0], [42_000.0, 6000.0]);
+    fence.height = 4000.0;
+    // Tracé sur sa face : le milieu de la ligne est au bord de l'emprise.
+    fence.alignment = WallAlignment::Left;
+    let shed = rect_walls(3000.0, 2000.0).into_iter().enumerate();
+    let shed = shed.map(|(k, mut w)| {
+        w.id = id(60 + k as u128);
+        for q in [&mut w.start, &mut w.end] {
+            q[0] += 20_000.0;
+        }
+        w.height = 3200.0;
+        w
+    });
+    let mut around = house.clone();
+    around.push(fence);
+    around.extend(shed);
+    let around = project(around);
+    for by_side in [false, true] {
+        let mut r = gable(35.0);
+        if by_side {
+            let sides = roof::default_edges(&alone, &alone.levels[0], &r).unwrap();
+            r.edges = (sides.into_iter())
+                .map(|(_, kind)| plancraft_model::RoofEdge {
+                    kind,
+                    slope_deg: None,
+                    eave_overhang: None,
+                    verge_overhang: None,
+                })
+                .collect();
+        }
+        let whole = compute(&around, &around.levels[0], &r).unwrap();
+        r.walls = house.iter().map(|w| w.id).collect();
+        let a = compute(&alone, &alone.levels[0], &r).unwrap();
+        let b = compute(&around, &around.levels[0], &r).unwrap();
+        assert!(!b.simplified && (by_side || whole.simplified));
+        assert!(whole.rect.area() > 2.0 * b.rect.area(), "{by_side}");
+        assert_eq!((a.rect, a.eave_z), (b.rect, b.eave_z), "{by_side}");
+        assert_eq!(a.pans, b.pans, "{by_side}");
+    }
+}
+
+/// Sans pièce fermée, tous les murs portent le toit (#726) : deux pignons seuls, auvent sur trois
+/// murets séparés.
+#[test]
+fn murs_separes_couverts() {
+    let house = rect_walls(12_000.0, 8_000.0);
+    let gables = vec![house[1].clone(), house[3].clone()];
+    let p = project(gables);
+    let g = compute(&p, &p.levels[0], &gable(35.0)).unwrap();
+    assert!(
+        (g.rect.area() - 12_000.0 * 7800.0).abs() < 1e4,
+        "{}",
+        g.rect.area()
+    );
+    let posts = [[0.0, 0.0], [5000.0, 0.0], [0.0, 4000.0]];
+    let posts = posts.iter().enumerate();
+    let p = project(
+        posts
+            .map(|(k, q)| wall(70 + k as u128, *q, [q[0] + 1000.0, q[1]]))
+            .collect(),
+    );
+    let g = compute(&p, &p.levels[0], &gable(35.0)).unwrap();
+    assert!(
+        (g.rect.area() - 6000.0 * 4200.0).abs() < 1e4,
+        "{}",
+        g.rect.area()
+    );
 }
 
 /// Sans mur extérieur : erreur ; cloisons seules ignorées.

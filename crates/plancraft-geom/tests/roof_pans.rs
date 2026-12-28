@@ -99,6 +99,10 @@ fn roof(shape: RoofShape) -> Roof {
         edges: Vec::new(),
         dormers: Vec::new(),
         windows: Vec::new(),
+        walls: Vec::new(),
+        place: None,
+        rooms: Vec::new(),
+        fall: Default::default(),
         framing: None,
     }
 }
@@ -636,6 +640,79 @@ fn s15_12_bombee() {
             (a[1] - b[1]).abs() > 1.0 && (a[2] - b[2]).abs() < 1e-6 && (a[0] - b[0]).abs() < 1e-6
         });
         assert_eq!(runs.count(), 4);
+    }
+}
+
+/// En volume, la baie de chaque lucarne est percée, avec un cadre et une vitre en retrait ; aucune
+/// face n'en recouvre une autre, et la façade perd exactement la surface de la baie.
+#[test]
+fn baie_percee_et_vitree_en_volume() {
+    use plancraft_geom::roof::DormerPart;
+    let area = |f: &[[f64; 3]]| normal(f).iter().map(|v| v * v).sum::<f64>().sqrt() / 2.0;
+    for kind in [
+        DormerKind::Shed,
+        DormerKind::Reverse,
+        DormerKind::Gable,
+        DormerKind::Hip,
+        DormerKind::HalfHip,
+        DormerKind::Pediment,
+        DormerKind::Trapezoid,
+        DormerKind::Arched,
+        DormerKind::Oculus,
+    ] {
+        let (_, d) = placed(dormer(kind, 0, [5000.0, 800.0], 1200.0, 900.0));
+        let solid = d.volumes();
+        let of = |list: &[(DormerPart, Vec<[f64; 3]>)], k: DormerPart| {
+            let kept = list.iter().filter(move |(x, _)| *x == k);
+            kept.map(|(_, f)| f.clone()).collect::<Vec<_>>()
+        };
+        let front = |list: &[(DormerPart, Vec<[f64; 3]>)]| {
+            let walls = of(list, DormerPart::Wall).into_iter();
+            let flat = walls.filter(|f| f.iter().all(|q| (q[1] - 800.0).abs() < 1e-6));
+            flat.map(|f| area(&f)).sum::<f64>()
+        };
+        let bay = area(&of(&d.faces, DormerPart::Glass)[0]);
+        let lost = front(&d.faces) - front(&solid);
+        assert!((lost - bay).abs() < 1.0, "{kind:?} {lost} {bay}");
+        let panes = of(&solid, DormerPart::Glass);
+        assert_eq!(panes.len(), 2, "{kind:?}");
+        assert!(panes.iter().flatten().all(|q| q[1] > 860.0 && q[1] < 910.0));
+        assert!(!of(&solid, DormerPart::Frame).is_empty());
+        // Deux faces dans un même plan ne se recouvrent pas.
+        let unit = |f: &[[f64; 3]]| {
+            let n = normal(f);
+            let l = n.iter().map(|v| v * v).sum::<f64>().sqrt();
+            assert!(l > 1.0, "{kind:?} {f:?}");
+            n.map(|v| v / l)
+        };
+        let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        for (i, (_, a)) in solid.iter().enumerate() {
+            let na = unit(a);
+            let c = [0, 1, 2].map(|k| a.iter().map(|q| q[k]).sum::<f64>() / a.len() as f64);
+            for (j, (_, b)) in solid.iter().enumerate() {
+                let nb = unit(b);
+                if i == j
+                    || dot(na, nb).abs() < 1.0 - 1e-9
+                    || (dot(nb, c) - dot(nb, b[0])).abs() > 0.5
+                {
+                    continue;
+                }
+                let inside = (0..b.len()).all(|k| {
+                    let (p, q) = (b[k], b[(k + 1) % b.len()]);
+                    let (u, v) = (
+                        [0, 1, 2].map(|k| q[k] - p[k]),
+                        [0, 1, 2].map(|k| c[k] - p[k]),
+                    );
+                    let x = [
+                        u[1] * v[2] - u[2] * v[1],
+                        u[2] * v[0] - u[0] * v[2],
+                        u[0] * v[1] - u[1] * v[0],
+                    ];
+                    dot(x, nb) > 1e-6
+                });
+                assert!(!inside, "{kind:?} : la face {i} est sur la face {j}");
+            }
+        }
     }
 }
 
@@ -1484,4 +1561,124 @@ fn coupe_dans_un_mur_d_angle() {
         });
         assert_eq!(crossing.count(), 0, "{x}");
     }
+}
+
+/// Corps haut entre deux ailes basses : au sud, un seul mur ; pignons aux bouts des ailes et du
+/// corps (côtés 1, 3, 5 et 7).
+fn high_body() -> (Project, Roof) {
+    let p = project(ring(&[
+        [100.0, 100.0],
+        [13_900.0, 100.0],
+        [13_900.0, 3900.0],
+        [9900.0, 3900.0],
+        [9900.0, 7900.0],
+        [4100.0, 7900.0],
+        [4100.0, 3900.0],
+        [100.0, 3900.0],
+    ]));
+    let mut r = by_sides(&p, RoofShape::Hip);
+    r.eave_overhang = 300.0;
+    r.verge_overhang = 200.0;
+    for k in [1, 3, 5, 7] {
+        r.edges[k].kind = RoofEdgeKind::Gable;
+    }
+    (p, r)
+}
+
+/// #662 : le mur du corps haut monte au-dessus du toit des ailes, jusqu'au rampant, et ce toit
+/// continue sous le débord jusqu'à lui.
+#[test]
+fn corps_haut_ferme_au_dessus_des_ailes() {
+    let (p, r) = high_body();
+    let g = compute(&p, &p.levels[0], &r).unwrap();
+    assert_eq!(g.flanks.len(), 2);
+    for (x, wall) in [(9950.0, 13), (4050.0, 15)] {
+        let f = g.flanks.iter().find(|f| f.piece.wall_id == id(wall));
+        let f = f.expect("mur prolongé");
+        assert!(f.wall);
+        // Du mur au croisement des deux toits : du dessous du toit bas au dessous du toit haut.
+        let out = if x > 7000.0 { 10_150.0 } else { 3850.0 };
+        for y in [3800.0, 3000.0, 2300.0] {
+            let t = (y - f.piece.frame.origin[1]) * f.piece.frame.d[1];
+            let [low, high] = f.piece.heights_at(t).expect("fermé");
+            assert!((high - g.underside_at([x, y]).unwrap()).abs() < 1e-6);
+            let wing = [if x > 7000.0 { 11_000.0 } else { 3000.0 }, y];
+            assert!((low - g.underside_at(wing).unwrap()).abs() < 1e-6);
+            let under = g.tucked.iter().filter(|f| {
+                let top = plancraft_geom::roof_skeleton::plane_of(&f.pts);
+                plancraft_geom::roof_skeleton::inside_convex(&f.plan(), [out, y])
+                    && (top[0] * out + top[1] * y + top[2] - g.top_at(wing).unwrap()).abs() < 1e-6
+            });
+            assert_eq!(under.count(), 1, "{x} {y}");
+        }
+    }
+    // Le dessus de la toiture ne change pas : mêmes pans, mêmes surfaces.
+    assert_eq!(g.surface, g.facets);
+}
+
+/// #661 : façade brisée, pentes et débords différents. Où le pan haut laisse voir plus que son
+/// épaisseur au-dessus de son voisin, un panneau ou un mur ferme la marche.
+#[test]
+fn marches_au_hasard_fermees() {
+    use plancraft_geom::roof_skeleton::{inside_convex, plane_of};
+    let mut seed = 7u64;
+    let mut rnd = |a: f64, b: f64| {
+        seed = seed
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        a + (b - a) * ((seed >> 33) as f64 / (1u64 << 31) as f64)
+    };
+    let mut open = 0;
+    for it in 0..600 {
+        let amp = [40.0, 200.0, 1500.0][it % 3];
+        let n = 2 + it / 3 % 4;
+        let mut pts = vec![[0.0, 0.0]];
+        for k in 1..=n {
+            let x = 10_000.0 * k as f64 / (n + 1) as f64 + rnd(-600.0, 600.0);
+            if rnd(0.0, 1.0) < 0.3 {
+                pts.push([x, pts[pts.len() - 1][1]]);
+            }
+            pts.push([x, rnd(-amp, amp)]);
+        }
+        pts.extend([[10_000.0, 0.0], [10_000.0, 8000.0], [0.0, 8000.0]]);
+        let p = project(ring(&pts));
+        let mut r = by_sides(&p, RoofShape::Hip);
+        r.eave_overhang = 600.0;
+        for e in &mut r.edges {
+            if rnd(0.0, 1.0) < 0.4 {
+                e.slope_deg = Some(rnd(20.0, 60.0));
+            }
+        }
+        let g = compute(&p, &p.levels[0], &r).unwrap();
+        for f in &g.surface {
+            let (plan, high) = (f.plan(), plane_of(&f.pts));
+            let z = |pl: [f64; 3], q: Point| pl[0] * q[0] + pl[1] * q[1] + pl[2];
+            for k in 0..plan.len() {
+                let (a, b) = (plan[k], plan[(k + 1) % plan.len()]);
+                let l = (b[0] - a[0]).hypot(b[1] - a[1]);
+                if l < 5.0 {
+                    continue;
+                }
+                let m = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+                let out = [m[0] + (b[1] - a[1]) / l, m[1] - (b[0] - a[0]) / l];
+                let Some(o) = g.surface.iter().find(|o| inside_convex(&o.plan(), out)) else {
+                    continue;
+                };
+                let (low, top) = (z(plane_of(&o.pts), m), z(high, m) - f.vt);
+                if top - low < 5.0 {
+                    continue;
+                }
+                open += 1;
+                let closed = g.flanks.iter().any(|x| {
+                    let w = &x.piece.frame;
+                    let v = [m[0] - w.origin[0], m[1] - w.origin[1]];
+                    let (t, off) = (v[0] * w.d[0] + v[1] * w.d[1], v[0] * w.n[0] + v[1] * w.n[1]);
+                    let z = x.piece.heights_at(t);
+                    off.abs() < 1.0 && z.is_some_and(|[z0, z1]| z0 <= low && (z1 - top).abs() < 0.1)
+                });
+                assert!(closed, "essai {it}, {m:?} : {low} {top}");
+            }
+        }
+    }
+    assert!(open > 100, "{open}");
 }

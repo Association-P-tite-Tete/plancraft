@@ -261,6 +261,11 @@ fn window_properties(w: &RoofWindow) -> Value {
 pub fn applies(command: &str, field: &str, object: &Value) -> bool {
     let recessed = object["placement"] == "recessed";
     match (command, field) {
+        // Emprise, côtés et doublons d'un toit : par la vue, l'arborescence ou l'assistant.
+        ("roof.update", "wall_ids" | "room_ids" | "high_side" | "reset" | "pitch_pct") => false,
+        // Une pente n'a pas de faîtage, et seul un toit d'annexe a un sens à choisir.
+        ("roof.update", "ridge_direction_deg") => object["shape"] != "shed",
+        ("roof.update", "fall") => object["shape"] == "shed" && object["rooms"].is_array(),
         ("dormer.update" | "roof_window.update", "plane_id") => false,
         ("roof_window.update", "open_deg") => {
             object["operation"] != "fixed" && object["operation"] != "glazed_roof"

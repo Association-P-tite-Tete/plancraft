@@ -15,6 +15,7 @@ use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{Hash, Hasher};
 
+use plancraft_geom::roof::RoofGeometry;
 use plancraft_model::{
     Level, Project, ProjectId, Room, TakeoffShape, Wall, WallCategory, WallSide,
 };
@@ -337,6 +338,20 @@ fn snake<T: Serialize>(v: &T) -> Option<String> {
         .and_then(|v| v.as_str().map(str::to_owned))
 }
 
+/// Sortes de lignes de la toiture dont le nom vient des textes `takeoff-kind-…` : toute sorte
+/// comptée y figure, et l'essai des noms la parcourt.
+pub const ROOF_KINDS: [(&str, &[&str]); 3] = [
+    (
+        "roofing",
+        &["pan", "element", "ridge", "hip", "valley", "rake", "eave"],
+    ),
+    ("roof_terrace", &["floor", "cheek"]),
+    (
+        "flashing",
+        &["gutter", "downpipe", "wall_flashing", "box_gutter"],
+    ),
+];
+
 /// Ligne d'une toiture dans l'unité donnée (une catégorie de toiture mêle surfaces, longueurs,
 /// volumes et nombres) ; `None` sans règle pour la catégorie.
 #[allow(clippy::too_many_arguments)]
@@ -350,6 +365,12 @@ fn roof_line(
     unit: &str,
     object: ProjectId,
 ) -> Option<Line> {
+    debug_assert!(
+        ROOF_KINDS
+            .iter()
+            .all(|(c, kinds)| *c != category || kinds.contains(&kind.as_str())),
+        "ROOF_KINDS: {category}/{kind}"
+    );
     let rule = c.rule(category)?;
     Some(Line {
         line_id: format!("{category}:{object}:{part}"),
@@ -427,7 +448,11 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
     let mut pierced = Vec::new();
     for pan in &g.pans {
         let cos = pan.slope_deg.to_radians().cos();
-        let gross: f64 = pan.pieces.iter().map(|x| ring_area(x)).sum::<f64>() / cos / 1e6;
+        let pieces = pan.pieces.iter().map(|x| ring_area(x)).sum::<f64>();
+        // Bande qui continue sous le débord d'un corps plus haut, jusqu'à son mur (#748).
+        let tucked = g.tucked.iter().filter(|f| f.edge == pan.edge);
+        let tucked = tucked.map(|f| ring_area(&f.plan())).sum::<f64>();
+        let gross = (pieces + tucked) / cos / 1e6;
         let mut net = gross;
         for d in g.dormers.iter().filter(|d| d.plane == pan.edge) {
             let a = d.openings().map(|x| pan.covered_area(x)).sum::<f64>() / cos / 1e6;
@@ -603,22 +628,42 @@ fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line
         .flat_map(|runs| drained_runs(runs))
         .map(|l| l / 1000.0)
         .collect();
-    if !eaves.is_empty() {
-        out.extend(roof_line(
-            c,
-            level,
-            "flashing",
-            "gutter",
-            "gutter".into(),
-            eaves.iter().sum(),
-            "ml",
-            id,
-        ));
+    // Toit d'annexe (S15.15) : solin le long de la maison, et chéneau là où l'eau du pan y arrive.
+    let joints = |kinds: &[ArcKind]| -> Vec<f64> {
+        let lines = g.lines.iter().filter(|l| kinds.contains(&l.kind));
+        lines.map(|l| len3(&l.a, &l.b) / 1000.0).collect()
+    };
+    let valleys = joints(&[ArcKind::AbutmentEave]);
+    for (kind, ml) in [
+        ("gutter", eaves.iter().sum::<f64>()),
+        (
+            "wall_flashing",
+            joints(&[ArcKind::Abutment, ArcKind::AbutmentEave])
+                .iter()
+                .sum(),
+        ),
+        ("box_gutter", valleys.iter().sum()),
+    ] {
+        if ml > 0.0 {
+            out.extend(roof_line(
+                c,
+                level,
+                "flashing",
+                kind,
+                kind.into(),
+                ml,
+                "ml",
+                id,
+            ));
+        }
+    }
+    let drained: Vec<f64> = eaves.into_iter().chain(valleys).collect();
+    if !drained.is_empty() {
         let every = c
             .rule("flashing")
             .and_then(|x| x.downpipe_every_m)
             .unwrap_or(12.0);
-        let n: f64 = eaves
+        let n: f64 = drained
             .iter()
             .map(|l| (l / every - 1e-9).ceil().max(1.0))
             .sum();
@@ -704,7 +749,7 @@ fn deducted(
 }
 
 /// Lignes d'un mur : couches (REQ-03), doublages, ouvertures (REQ-05).
-fn wall_lines(c: &Ctx<'_>, level: &Level, w: &Wall) -> Vec<Line> {
+fn wall_lines(c: &Ctx<'_>, level: &Level, w: &Wall, roofs: &[RoofGeometry]) -> Vec<Line> {
     let p = c.p;
     let mut out = Vec::new();
     let len = w.length();
@@ -714,7 +759,9 @@ fn wall_lines(c: &Ctx<'_>, level: &Level, w: &Wall) -> Vec<Line> {
     };
     let threshold = c.rule(category).and_then(|r| r.deduct_openings_over_m2);
     // Contour découpé ou élevé par la toiture pour un mur attaché (S03.10/REQ-05).
-    let gross = crate::wall_roof::face_area(p, level, w) / 1e6;
+    // S'y ajoute ce que la toiture prolonge : pignon, et suite du mur au-dessus d'un pan plus bas.
+    let more = crate::wall_roof::prolonged(p, level, w, roofs);
+    let gross = (crate::wall_roof::face_area(p, level, w) + more.area) / 1e6;
     // Une baie qui monte dans une lucarne pendante perce aussi le mur prolongé (S15.6/REQ-05).
     let rises = crate::wall_roof::rises(p, level, w.id);
     let raised = |o: &plancraft_model::Opening| {
@@ -890,7 +937,7 @@ fn room_at(level: &Level, at: [f64; 2]) -> Option<ProjectId> {
 }
 
 /// Lignes des surfaces de finition (REQ-06) : une par face finie, dans sa pièce.
-fn finish_lines(c: &Ctx<'_>) -> Vec<Line> {
+fn finish_lines(c: &Ctx<'_>, roofs: &HashMap<ProjectId, Vec<RoofGeometry>>) -> Vec<Line> {
     let p = c.p;
     let mut out = Vec::new();
     for f in material::faces(p) {
@@ -912,7 +959,7 @@ fn finish_lines(c: &Ctx<'_>) -> Vec<Line> {
             &format!(":{}", f.face),
             None,
             Some(m),
-            material::face_area(p, &f),
+            material::face_area(p, &f, roofs),
             room,
             f.holder.id(),
         ));
@@ -1008,9 +1055,23 @@ fn wall_roofs_hash(p: &Project, level: &Level) -> Option<u64> {
     any.then(|| h.finish())
 }
 
+/// Empreinte de ce que les toitures du niveau prolongent du mur : seuls les murs dont le pignon
+/// change sont recalculés.
+fn prolonged_hash(w: &Wall, roofs: &[RoofGeometry], h: &mut DefaultHasher) {
+    for g in roofs {
+        for x in g.gables.iter().filter(|x| x.wall_id == w.id) {
+            hash_of(&x.outline, h);
+        }
+        for x in g.flanks.iter().filter(|x| x.piece.wall_id == w.id) {
+            hash_of(&(&x.piece.outline, x.foot, x.taken), h);
+        }
+    }
+}
+
 /// Toutes les lignes du projet, par le cache.
 pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     let c = Ctx { p, rules };
+    let roofs = material::roofs(p);
     // Ce dont dépendent toutes les lignes, hors géométrie.
     let mut g = DefaultHasher::new();
     hash_of(rules, &mut g);
@@ -1045,6 +1106,7 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
         let rooms = rooms_hash(level);
         let plan = walls_plan_hash(level);
         let wall_roofs = wall_roofs_hash(p, level);
+        let roofs = roofs.get(&level.id).map_or(&[][..], Vec::as_slice);
         let lvl = |h: &mut DefaultHasher| hash_of(&(level.id, level.elevation), h);
         for w in &level.walls {
             let k = key(&|h| {
@@ -1052,9 +1114,10 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
                 hash_of(w, h);
                 rooms.hash(h);
                 wall_roofs.hash(h);
+                prolonged_hash(w, roofs, h);
                 hash_of(&p.lots, h);
             });
-            cached(w.id, k, &|| wall_lines(&c, level, w), &mut out);
+            cached(w.id, k, &|| wall_lines(&c, level, w, roofs), &mut out);
         }
         for r in &level.rooms {
             let k = key(&|h| {
@@ -1251,7 +1314,7 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     cache.entries.retain(|id, _| seen.contains(id));
     cache.recomputed = recomputed;
     // Finitions : rapides, recalculées à chaque appel.
-    out.extend(finish_lines(&c));
+    out.extend(finish_lines(&c, &roofs));
     // Plomberie (S09.3/REQ-05) : tubes par tronçon et par pièce (chute par défaut), raccords
     // par tronçon, appareils sanitaires ; recalculés à chaque appel.
     out.extend(plumbing_lines(&c));

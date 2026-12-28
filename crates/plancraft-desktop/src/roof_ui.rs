@@ -128,6 +128,20 @@ impl Desktop {
 
     /// Traits de l'emprise (mm) et leur couleur.
     pub fn roof_strokes(&mut self) -> Option<(Strokes, [u8; 4])> {
+        // Toit d'annexe (S15.15) : la pièce sous le pointeur, que le clic couvrira.
+        if matches!(&self.tool, Tool::Gesture(t) if t.host == Some("room")) {
+            let room = self.room_at(self.cursor?)?;
+            let rings = self.project_of_doc(|p| {
+                let mut rooms = p.levels.iter().flat_map(|l| &l.rooms);
+                rooms.find(|r| r.id == room).map(|r| r.polygon.clone())
+            })??;
+            let rings = rings.iter();
+            let closed = rings.map(|r| r.iter().chain(r.first()).copied().collect());
+            return Some((
+                closed.collect(),
+                plancraft_render::opening_preview::rgba(false),
+            ));
+        }
         let p = &self.roof_preview()?.aim;
         let closed = p
             .outlines

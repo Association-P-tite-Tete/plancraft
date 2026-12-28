@@ -73,6 +73,7 @@ fn req01_req09_req10_parcours() {
     assert_eq!(
         ran,
         [
+            "ceiling.check",
             "elec.check",
             "kitchen.check",
             "lining.check",

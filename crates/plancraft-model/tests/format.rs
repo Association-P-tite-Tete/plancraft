@@ -1902,6 +1902,10 @@ fn s15_4_toitures_v44() {
         edges: Vec::new(),
         dormers: Vec::new(),
         windows: Vec::new(),
+        walls: Vec::new(),
+        place: None,
+        rooms: Vec::new(),
+        fall: Default::default(),
         framing: None,
     });
     let bytes = write_project(&p);
@@ -2161,6 +2165,10 @@ fn s15_1_toitures_par_pans_v49() {
         edges: Vec::new(),
         dormers: Vec::new(),
         windows: Vec::new(),
+        walls: Vec::new(),
+        place: None,
+        rooms: Vec::new(),
+        fall: Default::default(),
         framing: None,
     };
     p.levels[0].roofs.push(simple.clone());
@@ -2364,6 +2372,10 @@ fn s15_2_charpente_v53() {
         edges: Vec::new(),
         dormers: Vec::new(),
         windows: Vec::new(),
+        walls: Vec::new(),
+        place: None,
+        rooms: Vec::new(),
+        fall: Default::default(),
         framing: None,
     };
     p.levels[0].roofs.push(roof.clone());
@@ -3076,4 +3088,36 @@ fn s17_9_nomenclatures_objets_v83() {
         ScheduleCategory::parse("hvac"),
         Some(ScheduleCategory::Hvac)
     );
+}
+
+/// #726 et S15.15 : murs et endroit du bâtiment couvert, toit d'annexe à une pente (format v84),
+/// relus à l'identique ; un fichier v83 n'a rien à réécrire.
+#[test]
+fn s15_15_batiment_couvert_et_annexe_v84() {
+    use plancraft_model::{Roof, RoofFall, RoofShape};
+    let old = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001", "shape": "gable", "pitch_deg": 35.0,
+        "eave_overhang": 400.0, "verge_overhang": 200.0, "thickness": 250.0,
+    });
+    let r: Roof = serde_json::from_value(old.clone()).unwrap();
+    assert!(r.walls.is_empty() && r.rooms.is_empty() && r.place.is_none());
+    assert_eq!(r.fall, RoofFall::Outward);
+    assert_eq!(serde_json::to_value(&r).unwrap(), old);
+    let mut new = old.clone();
+    new["walls"] = json!(["01a24f84-4c00-7000-8000-000000000002"]);
+    new["place"] = json!([4000.0, 3000.0]);
+    let r: Roof = serde_json::from_value(new.clone()).unwrap();
+    assert_eq!(r.place, Some([4000.0, 3000.0]));
+    assert_eq!(serde_json::to_value(&r).unwrap(), new);
+    let mut new = old;
+    new["shape"] = json!("shed");
+    new["rooms"] = json!(["01a24f84-4c00-7000-8000-000000000003"]);
+    new["fall"] = json!("inward");
+    let r: Roof = serde_json::from_value(new.clone()).unwrap();
+    assert_eq!((r.shape, r.fall), (RoofShape::Shed, RoofFall::Inward));
+    assert_eq!(serde_json::to_value(&r).unwrap(), new);
+    new["fall"] = json!("sideways");
+    assert!(serde_json::from_value::<Roof>(new).is_err());
+    let v83 = json!({"levels": []});
+    assert_eq!(plancraft_model::v83_to_v84(v83.clone()).unwrap(), v83);
 }

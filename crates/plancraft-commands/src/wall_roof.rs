@@ -8,7 +8,7 @@
 
 use plancraft_geom::roof::{self as roof_geom, RoofGeometry, WallRise};
 use plancraft_geom::wall_roof;
-use plancraft_model::{Level, Project, ProjectId, RoofAttachment, Wall};
+use plancraft_model::{Level, Project, ProjectId, RoofAttachment, Wall, WallSide};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -101,7 +101,53 @@ pub fn drawn_height(
         .max(top(span[0]).min(top(span[1])))
 }
 
-/// Surface d'une face du mur en mm², contour découpé et prolongements compris (REQ-05).
+/// Toitures posées sur le niveau, calculées.
+pub fn level_roofs(p: &Project, level: &Level) -> Vec<RoofGeometry> {
+    let roofs = level.roofs.iter();
+    roofs
+        .filter_map(|r| roof_geom::compute(p, level, r).ok())
+        .collect()
+}
+
+/// Ce que la toiture ajoute à la face extérieure du mur : pignon sous le rampant, et suite du mur
+/// au-dessus d'un pan plus bas.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Prolonged {
+    /// Face extérieure ; `None` si aucune rive ne longe le mur.
+    pub outer: Option<WallSide>,
+    /// Surface ajoutée, en mm².
+    pub area: f64,
+}
+
+/// Prolongement du mur `w` par les toitures `roofs` de son niveau. Le pignon d'un mur attaché est
+/// déjà dans son contour ([`outline`]).
+pub fn prolonged(p: &Project, level: &Level, w: &Wall, roofs: &[RoofGeometry]) -> Prolonged {
+    let mut out = Prolonged {
+        outer: None,
+        area: 0.0,
+    };
+    for g in roofs {
+        let mut add = |piece, area| {
+            out.outer = out.outer.or_else(|| g.outer_side(piece));
+            out.area += area;
+        };
+        let mine = |x: &&roof_geom::Gable| x.wall_id == w.id;
+        for x in g.gables.iter().filter(mine) {
+            if outline(p, level, w).is_none() {
+                add(x, wall_roof::area(&x.outline));
+            }
+        }
+        for x in g.flanks.iter().filter(|x| x.wall && !x.taken) {
+            if x.piece.wall_id == w.id {
+                add(&x.piece, x.seen_area());
+            }
+        }
+    }
+    out
+}
+
+/// Surface d'une face du mur en mm², contour découpé et prolongements compris (REQ-05), sans ce que
+/// [`prolonged`] ajoute à la seule face extérieure.
 pub fn face_area(p: &Project, level: &Level, w: &Wall) -> f64 {
     let own = outline(p, level, w).map_or(w.length() * w.height, |o| wall_roof::area(&o));
     let roof = attached_roof(p, level, w.id).filter(|g| wall_roof::covered(w, g));

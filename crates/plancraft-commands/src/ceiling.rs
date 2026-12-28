@@ -1,5 +1,5 @@
 //! Plafonds rampants et hauteur variable par pièce (S04.4) : `ceiling.set`, `ceiling.height_at`,
-//! `ceiling.below`.
+//! `ceiling.below`, `ceiling.check`.
 //!
 //! Un plafond a un ou plusieurs pans, chacun donné par une ligne basse, une hauteur basse et soit
 //! une pente, soit une hauteur haute à une distance de la ligne basse ; il monte du côté gauche de
@@ -11,14 +11,16 @@
 //! du projet.
 
 use plancraft_geom::ceiling::{below, contains, height_range};
+use plancraft_geom::roof::RoofGeometry;
 use plancraft_model::{clear_height, Ceiling, CeilingPlane, Level, Project, ProjectId, Room};
 use plancraft_rules::{Referential, RuleError, RuleWarning};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::command::Example;
 use crate::project::Workspace;
 use crate::room::{RestoreInput, RoomRestore};
-use crate::wall::invalid;
+use crate::wall::{invalid, level_not_found};
 use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry};
 
 /// Pente maximale d'un pan, en degrés (REQ-10).
@@ -345,9 +347,104 @@ pub fn below_with_drops(
     union(&parts)
 }
 
+// --- ceiling.check ---------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(extend("x-plancraft-check" = {"output": "issues", "severity": "warning"}))]
+pub struct CheckInput {
+    /// Document visé.
+    pub doc: String,
+    /// Seulement ce niveau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level_id: Option<ProjectId>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum IssueKind {
+    /// Le plafond d'une pièce passe devant une de ses ouvertures.
+    OpeningCut,
+    /// Le plafond d'une pièce passe au-dessus du toit.
+    AboveRoof,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct Issue {
+    pub kind: IssueKind,
+    /// `opening_cut` : hauteur du haut de l'ouverture, en mm, le plafond le plus bas qui la dégage.
+    /// `above_roof` : hauteur du plafond là où il dépasse le plus.
+    pub value: f64,
+    /// `opening_cut` : hauteur du plafond au droit de l'ouverture, en mm. `above_roof` : hauteur du
+    /// dessous du toit au même endroit, le plafond plat le plus haut qui passe dessous.
+    pub limit: f64,
+    /// Fenêtre, porte, lucarne ou fenêtre de toit coupée ; ou toit dépassé.
+    pub object_ids: Vec<ProjectId>,
+    pub room_id: ProjectId,
+    pub level_id: ProjectId,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct CheckOutput {
+    pub issues: Vec<Issue>,
+}
+
+pub struct CeilingCheck;
+impl CommandInfo for CeilingCheck {
+    type Input = CheckInput;
+    type Output = CheckOutput;
+    const NAME: &'static str = "ceiling.check";
+    const SUMMARY_KEY: &'static str = "ceiling-check-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1"}"#,
+        output: r#"{"issues": []}"#,
+    }];
+}
+
+impl Query<Workspace> for CeilingCheck {
+    fn run(&self, input: CheckInput, ws: &Workspace) -> Result<CheckOutput, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        if let Some(id) = input.level_id {
+            if !p.levels.iter().any(|l| l.id == id) {
+                return Err(level_not_found(id));
+            }
+        }
+        let mut issues = Vec::new();
+        let wanted = |l: &&Level| input.level_id.is_none_or(|id| id == l.id);
+        let of_level = |l| plancraft_geom::roof::level_roofs(p, l);
+        let all: Vec<_> = p.levels.iter().flat_map(of_level).collect();
+        for level in p.levels.iter().filter(wanted) {
+            let flat = clear_height(level, &p.levels);
+            let here = |g: &&RoofGeometry| g.level_id == level.id;
+            let roofs: Vec<_> = all.iter().filter(here).cloned().collect();
+            let cuts = plancraft_geom::ceiling_roof::cuts(p, level, flat, &roofs);
+            issues.extend(cuts.into_iter().map(|c| Issue {
+                kind: IssueKind::OpeningCut,
+                value: (c.needed - 1e-6).ceil(),
+                limit: c.ceiling.round(),
+                object_ids: vec![c.object_id],
+                room_id: c.room_id,
+                level_id: level.id,
+            }));
+            let above = plancraft_geom::ceiling_roof::above_roof(level, flat, &all);
+            issues.extend(above.into_iter().map(|a| Issue {
+                kind: IssueKind::AboveRoof,
+                value: a.ceiling.round(),
+                limit: (a.roof + 1e-6).floor(),
+                object_ids: vec![a.roof_id],
+                room_id: a.room_id,
+                level_id: level.id,
+            }));
+        }
+        Ok(CheckOutput { issues })
+    }
+}
+
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(CeilingSet)?;
     reg.register_query(CeilingHeightAt)?;
     reg.register_query(CeilingBelow)?;
+    reg.register_query(CeilingCheck)?;
     crate::dropceiling::register(reg)
 }

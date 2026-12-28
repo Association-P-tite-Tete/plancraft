@@ -42,6 +42,7 @@ tool-boxing = Coffrage
 tool-railing = Garde-corps
 tool-stair = Escalier
 tool-roof = Toit
+tool-roof-annex = Toit d'annexe
 tool-roof-window = Fenêtre de toit
 tool-dormer = Lucarne
 tool-renovation-demolish = Démolir

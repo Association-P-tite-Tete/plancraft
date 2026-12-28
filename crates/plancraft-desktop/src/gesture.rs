@@ -176,6 +176,7 @@ impl GestureTool {
             Gesture::Host if self.command == "lining.create" => "gesture-hint-side",
             // La façade se montre toujours de dehors : le côté cliqué ne compte pas.
             Gesture::Host if self.reads_side() && self.id != "facade" => "gesture-hint-elevation",
+            Gesture::Host if self.host == Some("room") => "gesture-hint-room",
             Gesture::Host => "gesture-hint-host",
             Gesture::Point | Gesture::Apply => "gesture-hint-point",
             Gesture::Polygon if self.points.len() >= 3 => "gesture-hint-close",
@@ -368,6 +369,7 @@ impl GestureTool {
                 Some(h) => self.call(vec![p], Some(h)),
                 // S24.14/REQ-04 : pinceau ou pipette hors de toute face.
                 None if self.host == Some("face") => Step::Refused("material-brush-no-face"),
+                None if self.host == Some("room") => Step::Refused("gesture-room-missing"),
                 None => Step::Refused("gesture-host-missing"),
             },
             Gesture::Polygon
@@ -496,6 +498,11 @@ pub fn fill(
                 if let Some(face) = h.face {
                     out.insert("face".into(), json!(face));
                 }
+            }
+        }
+        (Gesture::Host, [ids]) if ids.ends_with("_ids") => {
+            if let Some(h) = host {
+                out.insert((*ids).to_owned(), json!([h.id]));
             }
         }
         (Gesture::Host, [id]) => {

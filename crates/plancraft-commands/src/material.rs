@@ -14,8 +14,9 @@
 //! son plafond et les faces des murs tournées vers elle. Les faces d'un plancher ne prennent
 //! une finition que par la face ou l'objet.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
+use plancraft_geom::roof::RoofGeometry;
 use plancraft_model::{
     Finishes, Level, MaterialLicense, Project, ProjectId, ProjectMaterial, TextureTransform, Wall,
     WallSide,
@@ -599,12 +600,28 @@ pub fn finish(p: &Project, h: Holder<'_>, face: &str) -> Option<String> {
     }
 }
 
-/// Surface d'une face, en m² : mur = longueur × hauteur moins les baies ; pièce = aire du
-/// polygone ; plancher = aire nette (trémies déduites).
-pub fn face_area(p: &Project, f: &FaceRef<'_>) -> f64 {
+/// Toitures calculées de chaque niveau, dans l'ordre du projet, pour [`face_area`].
+pub fn roofs(p: &Project) -> HashMap<ProjectId, Vec<RoofGeometry>> {
+    let levels = p.levels.iter();
+    levels
+        .map(|l| (l.id, crate::wall_roof::level_roofs(p, l)))
+        .collect()
+}
+
+/// Surface d'une face, en m² : mur = longueur × hauteur moins les baies, et sur sa face extérieure
+/// ce que la toiture prolonge ; pièce = aire du polygone ; plancher = aire nette (trémies déduites).
+/// `roofs` : toitures du projet ([`roofs`]).
+pub fn face_area(
+    p: &Project,
+    f: &FaceRef<'_>,
+    roofs: &HashMap<ProjectId, Vec<RoofGeometry>>,
+) -> f64 {
     let mm2 = match f.holder {
         Holder::Wall(l, w) => {
             let rises = crate::wall_roof::rises(p, l, w.id);
+            let roofs = roofs.get(&l.id).map_or(&[][..], Vec::as_slice);
+            let more = crate::wall_roof::prolonged(p, l, w, roofs);
+            let outer = more.outer.is_some() && more.outer == side(f.face);
             let holes: f64 = w
                 .openings
                 .iter()
@@ -622,7 +639,8 @@ pub fn face_area(p: &Project, f: &FaceRef<'_>) -> f64 {
                 ratio(w.face_length(&p.wall_types, s), w.length())
                     * ratio(w.face_height(s), w.height)
             });
-            (crate::wall_roof::face_area(p, l, w) * k - holes).max(0.0)
+            let more = if outer { more.area } else { 0.0 };
+            ((crate::wall_roof::face_area(p, l, w) + more) * k - holes).max(0.0)
         }
         Holder::Room(l, id) => l
             .rooms
@@ -1275,13 +1293,14 @@ pub struct AreasOutput {
 /// Surfaces couvertes par matériau de finition (REQ-09), par ordre d'identifiant.
 pub fn areas(p: &Project, level: Option<ProjectId>) -> Vec<MaterialArea> {
     let mut acc: BTreeMap<String, (f64, usize)> = BTreeMap::new();
+    let roofs = roofs(p);
     for f in faces(p) {
         if level.is_some_and(|l| l != f.holder.level_id()) {
             continue;
         }
         if let Some(m) = finish(p, f.holder, f.face) {
             let e = acc.entry(m).or_default();
-            e.0 += face_area(p, &f);
+            e.0 += face_area(p, &f, &roofs);
             e.1 += 1;
         }
     }

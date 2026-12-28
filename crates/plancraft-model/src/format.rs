@@ -6,7 +6,12 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 83;
+pub const SCHEMA_VERSION: u32 = 84;
+
+/// Version 83 → 84 (#726, S15.15) : bâtiment que couvre une toiture (`walls`, `place`), toit d'annexe à une pente (`rooms`, `fall`, `shape: shed`) ; un fichier v83 n'a rien à réécrire.
+pub fn v83_to_v84(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
 
 /// Version 82 → 83 (S17.9) : nomenclatures de l'électroménager et du chauffage, puissance d'un
 /// appareil de cuisine (`power_w`), facultative ; un fichier v82 n'a rien à réécrire.
@@ -554,7 +559,7 @@ pub const MIGRATIONS: &[Migration] = &[
     v58_to_v59, v59_to_v60, v60_to_v61, v61_to_v62, v62_to_v63, v63_to_v64, v64_to_v65, v65_to_v66,
     v66_to_v67, v67_to_v68, v68_to_v69, v69_to_v70, v70_to_v71, v71_to_v72, v72_to_v73, v73_to_v74,
     v74_to_v75, v75_to_v76, v76_to_v77, v77_to_v78, v78_to_v79, v79_to_v80, v80_to_v81, v81_to_v82,
-    v82_to_v83,
+    v82_to_v83, v83_to_v84,
 ];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et

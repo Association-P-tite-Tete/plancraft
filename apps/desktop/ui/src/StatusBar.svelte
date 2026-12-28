@@ -7,7 +7,7 @@
   let { state, t, run } = $props();
   // Toitures dessinées autrement que réglées : un clic les montre et ouvre leurs propriétés, où
   // le texte dit quoi faire.
-  let roofs = $derived(state.levels?.roof?.notices ?? []);
+  let roofs = $derived((state.levels?.roof?.notices ?? []).filter((n) => !n.advice));
   async function showRoof(id) {
     await api.call("selection.set", { object_ids: [id], mode: "replace" });
     await api.setLevel("roof");
