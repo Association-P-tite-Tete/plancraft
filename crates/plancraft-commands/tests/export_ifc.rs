@@ -1944,31 +1944,47 @@ fn under_hanging(wall_mm: i64, height: i64) {
 #[test]
 fn s12_20_mur_entre_deux_annexes() {
     let mut steps = 0;
-    for (deep, fall, attached) in [
-        (13_900, "outward", false),
-        (13_900, "inward", false),
-        (13_900, "inward", true),
-        (12_000, "outward", false),
-        (12_000, "outward", true),
-        (12_000, "inward", false),
+    for (deep, fall, attached, category) in [
+        (13_900, "outward", None, "wall"),
+        (13_900, "outward", Some(1), "wall"),
+        (13_900, "inward", None, "wall"),
+        (13_900, "inward", Some(0), "wall"),
+        (13_900, "inward", Some(1), "wall"),
+        (12_000, "outward", None, "wall"),
+        (12_000, "outward", Some(0), "wall"),
+        (12_000, "outward", Some(1), "wall"),
+        (12_000, "inward", None, "wall"),
+        (12_000, "inward", Some(0), "wall"),
+        (13_900, "inward", Some(0), "partition"),
+        (13_900, "outward", Some(1), "partition"),
     ] {
-        let of = format!("annexes {deep} {fall} {attached}");
+        let of = format!("annexes {deep} {fall} {attached:?} {category}");
         let mut t = T::new();
         let l0 = t.level(0);
-        let mut draw = |points: Value, closed: bool| {
-            t.ok(
-                "wall.create",
-                json!({"level_id": l0, "points": points, "closed": closed, "thickness": 200, "height": 2500}),
-            )["wall_ids"]
-                .clone()
+        let mut draw = |points: Value, closed: bool, category: &str| {
+            let mut input =
+                json!({"level_id": l0, "points": points, "closed": closed, "height": 2500});
+            if category == "wall" {
+                input["thickness"] = json!(200);
+            }
+            t.ok(&format!("{category}.create"), input)["wall_ids"].clone()
         };
         draw(
             json!([[100, 100], [9900, 100], [9900, 7900], [100, 7900]]),
             true,
+            "wall",
         );
-        draw(json!([[9900, 1100], [13_900, 1100], [13_900, 4000]]), false);
-        let shared = draw(json!([[9900, 4000], [13_900, 4000]]), false)[0].clone();
-        draw(json!([[deep, 4000], [deep, 6900], [9900, 6900]]), false);
+        draw(
+            json!([[9900, 1100], [13_900, 1100], [13_900, 4000]]),
+            false,
+            "wall",
+        );
+        let shared = draw(json!([[9900, 4000], [13_900, 4000]]), false, category)[0].clone();
+        draw(
+            json!([[deep, 4000], [deep, 6900], [9900, 6900]]),
+            false,
+            "wall",
+        );
         let rooms = [2500.0, 5500.0].map(|y| {
             let level = &t.ws.docs[&t.doc].project.levels[0];
             let mut rooms = level.rooms.iter();
@@ -1980,25 +1996,87 @@ fn s12_20_mur_entre_deux_annexes() {
             let input = json!({"level_id": l0, "shape": "shed", "pitch_deg": pitch, "fall": fall, "eave_overhang": 0, "verge_overhang": 0, "room_ids": [room]});
             roofs.push(t.ok("roof.generate", input)["roof_id"].clone());
         }
-        if attached {
+        let roof_ids = roofs.clone();
+        if let Some(k) = attached {
             t.ok(
                 "wall.attach_to_roof",
-                json!({"wall_ids": [shared], "roof_id": roofs[0]}),
+                json!({"wall_ids": [shared], "roof_id": roofs[k]}),
             );
         }
         let (_, text) = t.export(json!({}));
         unique_ids(&text, &of);
         let e = entities(&text);
-        assert!(
-            !breps(&e, entity_of(&e, shared.as_str().unwrap())).is_empty(),
-            "{of}"
-        );
+        let solids = breps(&e, entity_of(&e, shared.as_str().unwrap()));
+        assert!(!solids.is_empty(), "{of}");
+        let lines = t.ok("takeoff.compute", json!({}))["lines"].clone();
+        let mut lines = lines.as_array().unwrap().iter();
+        let own = lines.find(|l| {
+            ["wall_layer", "partition"].contains(&l["category"].as_str().unwrap())
+                && l["object_ids"].as_array().unwrap().contains(&shared)
+        });
+        let face = own.expect("métré du mur")["quantity"].as_f64().unwrap();
         let p = &t.ws.docs[&t.doc].project;
         let roofs = plancraft_geom::roof::level_roofs(p, &p.levels[0]);
         let pieces = roofs.iter().flat_map(|g| {
             let flanks = g.flanks.iter().map(|x| &x.piece);
             g.gables.iter().chain(flanks)
         });
+        // Hauteur du mur, face par face : le toit suivi au-dessus de sa moitié, sinon le plus haut.
+        if let Some(k) = attached {
+            let id = roof_ids[k].as_str().unwrap();
+            let followed = roofs.iter().find(|g| g.roof_id.to_string() == id).unwrap();
+            let w = p.levels[0]
+                .walls
+                .iter()
+                .find(|w| w.id.to_string() == shared.as_str().unwrap());
+            let own = p.levels[0].elevation + w.unwrap().height;
+            let gables = || roofs.iter().flat_map(|g| &g.gables);
+            let gables = || gables().filter(|x| x.wall_id == w.unwrap().id);
+            let (x0, thick) = (w.unwrap().start[0], w.unwrap().thickness);
+            let (mut volume, mut seen, mut most, mut wrong) = (0.0, 0.0, 0.0, 0);
+            for i in 0..380 {
+                let x = 10_005.0 + 10.0 * f64::from(i);
+                let line =
+                    plancraft_geom::wall_roof::top_at(&p.levels[0], w.unwrap(), followed, x - x0);
+                let gable = gables().filter_map(|g| g.heights_at(x - x0));
+                seen += line * 10.0;
+                most += gable.map(|h| h[1]).fold(line, f64::max) * 0.01;
+                for j in 0..20 {
+                    let q = [
+                        x + 0.3,
+                        4000.0 + thick * ((f64::from(j) + 0.57) / 20.0 - 0.5),
+                    ];
+                    let top = solids.iter().flat_map(|s| column(s, q)).map(|c| c[1]);
+                    let top = top.fold(0.0, f64::max) + p.levels[0].elevation;
+                    let want = followed.underside_at(q).unwrap_or_else(|| {
+                        let g = gables().filter_map(|g| g.heights_at(q[0] - x0));
+                        g.map(|h| h[1]).fold(own.max(line), f64::max)
+                    });
+                    // Au pied d'une marche, l'échantillon peut tomber d'un côté ou de l'autre.
+                    if (top - want).abs() > 30.0 {
+                        wrong += 1;
+                    }
+                    volume += solids
+                        .iter()
+                        .flat_map(|s| column(s, q))
+                        .map(|c| c[1] - c[0])
+                        .sum::<f64>()
+                        * thick
+                        / 20.0
+                        * 1e-8;
+                }
+            }
+            assert!(wrong <= 40, "{of} : {wrong} points à la mauvaise hauteur");
+            // Métré ramené à la longueur essayée ; le mur est entre lui et le plus haut des toits.
+            let outline = plancraft_geom::wall_roof::outline(&p.levels[0], w.unwrap(), followed);
+            let part = seen / plancraft_geom::wall_roof::area(&outline);
+            let counted = face * thick * 1e-3 * part;
+            assert!(volume > 0.99 * counted, "{of} : {volume} m³ pour {counted}");
+            assert!(
+                volume < 1.01 * most * thick * 1e-6,
+                "{of} : {volume} m³ pour au plus {most}"
+            );
+        }
         for x in pieces {
             let ring = &x.outline;
             let mut ts: Vec<f64> = ring.iter().map(|q| q[0]).collect();

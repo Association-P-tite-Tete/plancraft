@@ -253,16 +253,10 @@ fn over_roof(level: &Level, w: &Wall, g: &RoofGeometry, piece: &Gable) -> Vec<So
     let mut left = vec![whole.faces()];
     for f in &g.surface {
         let [a, b, c] = plancraft_geom::roof_skeleton::plane_of(&f.pts);
-        let plan = f.plan();
         let mut rest = Vec::new();
-        for mut inside in left {
-            for k in 0..plan.len() {
-                let (p, q) = (plan[k], plan[(k + 1) % plan.len()]);
-                let (dx, dy) = (q[0] - p[0], q[1] - p[1]);
-                let [i, o] = cut(inside, [-dy, dx, 0.0, dy * p[0] - dx * p[1]]);
-                rest.push(o);
-                inside = i;
-            }
+        for solid in left {
+            let (inside, outside) = within(solid, &f.plan());
+            rest.extend(outside);
             let [above, _] = cut(inside, [-a, -b, 1.0, f.vt - c]);
             out.push(above);
         }
@@ -273,6 +267,90 @@ fn over_roof(level: &Level, w: &Wall, g: &RoofGeometry, piece: &Gable) -> Vec<So
         out.push(above);
     }
     out.retain(|s| !s.is_empty());
+    out
+}
+
+/// Parties de `solid` hors de tous les pans de la toiture, en plan.
+fn beside_roof(g: &RoofGeometry, solid: Solid) -> Vec<Solid> {
+    let mut left = vec![solid];
+    for f in &g.surface {
+        let parts = left.into_iter().map(|s| within(s, &f.plan()));
+        left = parts.flat_map(|(_, rest)| rest).collect();
+    }
+    left
+}
+
+/// Solide convexe coupé à l'aplomb du contour convexe `plan` : la partie dedans, puis le reste.
+fn within(mut inside: Solid, plan: &[Point]) -> (Solid, Vec<Solid>) {
+    let mut rest = Vec::new();
+    for k in 0..plan.len() {
+        let (p, q) = (plan[k], plan[(k + 1) % plan.len()]);
+        let (dx, dy) = (q[0] - p[0], q[1] - p[1]);
+        let [i, o] = cut(inside, [-dy, dx, 0.0, dy * p[0] - dx * p[1]]);
+        rest.push(o);
+        inside = i;
+    }
+    rest.retain(|s| !s.is_empty());
+    (inside, rest)
+}
+
+/// Prolongements d'un mur au-dessus de sa hauteur propre, réunis sous le plus haut d'entre eux, en
+/// trapèzes : convexes, et jamais deux au même endroit.
+fn highest(parts: &[Gable]) -> Vec<Gable> {
+    let sides = |x: &Gable| {
+        let n = x.outline.len();
+        (0..n)
+            .map(|k| (x.outline[k], x.outline[(k + 1) % n]))
+            .collect::<Vec<_>>()
+    };
+    let all: Vec<(Point, Point)> = parts.iter().flat_map(sides).collect();
+    let mut ts: Vec<f64> = all.iter().map(|(p, _)| p[0]).collect();
+    // Deux dessus qui se croisent.
+    for (k, (p, q)) in all.iter().enumerate() {
+        for (a, b) in &all[k + 1..] {
+            let (u, v) = (q[0] - p[0], b[0] - a[0]);
+            if u.abs() < 1e-6 || v.abs() < 1e-6 {
+                continue;
+            }
+            let (m, n) = ((q[1] - p[1]) / u, (b[1] - a[1]) / v);
+            if (m - n).abs() > 1e-9 {
+                ts.push((a[1] - n * a[0] - p[1] + m * p[0]) / (m - n));
+            }
+        }
+    }
+    ts.sort_by(f64::total_cmp);
+    ts.dedup_by(|a, b| (*a - *b).abs() < 0.01);
+    let mut out = Vec::new();
+    for t in ts.windows(2) {
+        let mid = (t[0] + t[1]) / 2.0;
+        let over = |x: &&Gable| x.heights_at(mid).map_or(f64::MIN, |[_, z]| z);
+        let top = parts.iter().max_by(|a, b| over(a).total_cmp(&over(b)));
+        let Some(x) = top.filter(|x| over(x) > x.base + 0.1) else {
+            continue;
+        };
+        // Côté du dessus, au milieu de la tranche.
+        let side = sides(x).into_iter().filter(|(p, q)| {
+            (p[0] - q[0]).abs() > 1e-6 && p[0].min(q[0]) <= mid && mid <= p[0].max(q[0])
+        });
+        let at = |(p, q): (Point, Point), t: f64| p[1] + (q[1] - p[1]) * (t - p[0]) / (q[0] - p[0]);
+        let Some(side) = side.max_by(|a, b| at(*a, mid).total_cmp(&at(*b, mid))) else {
+            continue;
+        };
+        let (lo, hi) =
+            (x.outline.iter()).fold((f64::MAX, f64::MIN), |(a, b), q| (a.min(q[0]), b.max(q[0])));
+        // L'onglet ne vaut qu'au bout du mur prolongé.
+        let miter = |k: usize, end: f64| match (t[k] - end).abs() < 0.02 {
+            true => x.miters[k],
+            false => Default::default(),
+        };
+        let z = [0, 1].map(|k| at(side, t[k]).max(x.base));
+        out.push(Gable {
+            outline: vec![[t[0], x.base], [t[1], x.base], [t[1], z[1]], [t[0], z[0]]],
+            miters: [miter(0, lo), miter(1, hi)],
+            lean: Vec::new(),
+            ..x.clone()
+        });
+    }
     out
 }
 
@@ -413,13 +491,24 @@ fn planar(face: &[P3]) -> Vec<Vec<P3>> {
         return vec![face.to_vec()];
     }
     let axes = plane_axes(n);
-    let (points, triangles) = triangulate(&[face.iter().map(|q| flat_on(axes, q)).collect()]);
-    if points.len() != face.len() {
-        let fan = (1..face.len() - 1).map(|k| vec![face[0], face[k], face[k + 1]]);
-        return fan.collect();
+    let (points, ears) = triangulate(&[face.iter().map(|q| flat_on(axes, q)).collect()]);
+    let count = face.len();
+    let fan = |k: usize| (1..count - 1).map(move |i| [k, (k + i) % count, (k + i + 1) % count]);
+    let mut ways: Vec<Vec<[usize; 3]>> = (0..count).map(|k| fan(k).collect()).collect();
+    if points.len() == count {
+        ways.insert(0, ears);
     }
-    let corner = |t: &[usize; 3]| t.iter().map(|i| face[*i]).collect();
-    triangles.iter().map(corner).collect()
+    // Triangles les moins plats, tous dans le sens de la face.
+    let corner = |t: &[usize; 3]| t.iter().map(|i| face[*i]).collect::<Vec<P3>>();
+    let least = |way: &Vec<[usize; 3]>| {
+        let along = |t: &[usize; 3]| {
+            let m = newell(&corner(t));
+            (0..3).map(|i| m[i] * n[i]).sum::<f64>()
+        };
+        way.iter().map(along).fold(f64::MAX, f64::min)
+    };
+    let best = ways.iter().max_by(|a, b| least(a).total_cmp(&least(b)));
+    best.map_or(Vec::new(), |way| way.iter().map(corner).collect())
 }
 
 impl Writer<'_> {
@@ -459,11 +548,15 @@ impl Writer<'_> {
         out
     }
 
-    fn faceted(&mut self, faces: &[Vec<P3>], floor: f64) -> Ref {
+    /// Solide à faces planes ; `None` s'il n'a pas de volume.
+    fn faceted(&mut self, faces: &[Vec<P3>], floor: f64) -> Option<Ref> {
+        if !thick(faces) {
+            return None;
+        }
         let faces: Vec<Vec<P3>> = faces.iter().flat_map(|f| planar(f)).collect();
         let faces = self.loops(&faces, floor);
         let shell = self.s.add("IFCCLOSEDSHELL", vec![refs(&faces)]);
-        self.s.add("IFCFACETEDBREP", vec![shell.into()])
+        Some(self.s.add("IFCFACETEDBREP", vec![shell.into()]))
     }
 
     /// Faces sans épaisseur : parois d'une lucarne dont l'épaisseur n'est pas réglée.
@@ -489,7 +582,10 @@ impl Writer<'_> {
         if solids.is_empty() {
             return self.surfaces(faces.iter(), floor);
         }
-        let mut items: Vec<Ref> = solids.iter().map(|s| self.faceted(s, floor)).collect();
+        let mut items: Vec<Ref> = solids
+            .iter()
+            .filter_map(|s| self.faceted(s, floor))
+            .collect();
         let faces = self.loops(faces, floor);
         let kind = if faces.is_empty() {
             "Brep"
@@ -523,18 +619,33 @@ impl Writer<'_> {
         let flanks = self.roofs.iter().flat_map(|g| &g.flanks);
         let flanks = flanks.filter(|x| x.wall && !x.taken && x.piece.wall_id == w.id);
         let flanks: Vec<Gable> = flanks.map(|x| x.piece.clone()).collect();
+        let gables = self.roofs.iter().flat_map(|g| &g.gables);
+        let gables = gables.filter(|g| g.wall_id == w.id).cloned();
         let mut trimmed = None;
         let mut parts: Vec<Gable> = match followed {
             Some(g) => {
-                let above: Vec<Solid> = rises.flat_map(|r| over_roof(level, w, g, r)).collect();
+                let mut above: Vec<Solid> = rises.flat_map(|r| over_roof(level, w, g, r)).collect();
+                // Mur commun à deux annexes : là où le toit suivi s'arrête dans son épaisseur, il
+                // monte comme dans la 3D, sous le plus haut des deux toits.
+                let mut beside: Vec<Gable> = gables.collect();
+                let outline = wall_roof::outline(level, w, g);
+                for ring in wall_roof::above(level, w, &outline) {
+                    beside.push(Gable {
+                        wall_id: w.id,
+                        frame: plancraft_geom::WallFrame::of(w, &self.p.wall_types),
+                        outline: ring,
+                        base: floor + w.height,
+                        across: 0.0,
+                        miters: Default::default(),
+                        lean: Vec::new(),
+                    });
+                }
+                let beside = highest(&beside);
+                above.extend(beside.iter().flat_map(|x| beside_roof(g, x.faces())));
                 trimmed = Some((under_roof(level, w, pieces, g), above));
                 Vec::new()
             }
-            None => {
-                let gables = self.roofs.iter().flat_map(|g| &g.gables);
-                let gables = gables.filter(|g| g.wall_id == w.id);
-                gables.chain(rises).cloned().collect()
-            }
+            None => gables.chain(rises.cloned()).collect(),
         };
         parts.extend(flanks);
         if parts.is_empty() && trimmed.is_none() {
@@ -554,7 +665,7 @@ impl Writer<'_> {
                 faces
             });
             for faces in weld(prisms.chain(above).collect()) {
-                solids.push(self.faceted(&faces, floor));
+                solids.extend(self.faceted(&faces, floor));
             }
             "Brep"
         } else {
@@ -564,7 +675,7 @@ impl Writer<'_> {
             "SolidModel"
         };
         for part in parts {
-            solids.push(self.faceted(&part.faces(), floor));
+            solids.extend(self.faceted(&part.faces(), floor));
         }
         (!solids.is_empty()).then(|| self.shape(kind, &solids))
     }
@@ -656,7 +767,9 @@ impl Writer<'_> {
             // Marche entre deux pans, sans mur pour la fermer : un panneau du toit.
             let steps = g.flanks.iter().filter(|x| !x.wall && !x.taken);
             for (k, x) in steps.enumerate() {
-                let brep = self.faceted(&x.piece.faces(), floor);
+                let Some(brep) = self.faceted(&x.piece.faces(), floor) else {
+                    continue;
+                };
                 let shape = self.shape("Brep", &[brep]);
                 let pl = self.local(Some(place), [0.0; 3]);
                 parts.push(self.product(
