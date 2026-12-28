@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne la version de PlanCraft, son éditeur, sa licence et l'adresse de son site.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "title": "AboutInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "license": {
+        "description": "Licence, au format SPDX.",
+        "type": "string"
+      },
+      "name": {
+        "description": "Nom du logiciel.",
+        "type": "string"
+      },
+      "publisher": {
+        "description": "Association qui édite le logiciel.",
+        "type": "string"
+      },
+      "site": {
+        "description": "Adresse du site.",
+        "type": "string"
+      },
+      "summary": {
+        "description": "Ligne à copier dans un signalement : nom, version et système.",
+        "type": "string"
+      },
+      "system": {
+        "description": "Système et processeur ; absent dans un navigateur.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "version": {
+        "description": "Numéro de version.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "name",
+      "version",
+      "summary",
+      "publisher",
+      "license",
+      "site"
+    ],
+    "title": "AboutOutput",
+    "type": "object"
+  },
+  "title": "app.about"
+}

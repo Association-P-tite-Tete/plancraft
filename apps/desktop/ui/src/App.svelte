@@ -15,6 +15,7 @@
   import ModelForm from "../../../shared/ui/library/ModelForm.svelte";
   import VariantCompare from "../../../shared/ui/variant/VariantCompare.svelte";
   import ViewKeys from "../../../shared/ui/a11y/ViewKeys.svelte";
+  import About from "../../../shared/ui/about/About.svelte";
   import ExportDialog from "../../../shared/ui/export/ExportDialog.svelte";
   import Side from "./Side.svelte";
   import StatusBar from "./StatusBar.svelte";
@@ -103,10 +104,14 @@
   }
 </script>
 
+<svelte:window onkeydown={(e) => panel === "about" && e.key === "Escape" && exporter.close()} />
+
 {#if state}
   <div class="panel {panel}" onwheel={wheel} bind:this={root} data-panel={panel} lang={state.lang}>
     {#if panel === "export" || panel === "print"}
       <ExportDialog {exporter} {t} mode={panel} />
+    {:else if panel === "about"}
+      <About {t} />
     {:else if panel === "toolbar"}
       <Toolbar {state} {t} {run} />
     {:else if panel === "views"}
@@ -147,6 +152,7 @@
           {t}
           onkey={(key) => run(api.key(key))}
           hint={view3d?.mode === "walk" ? t("views-3d-walk-hint") : null}
+          tab={state.status.command_bar?.hint === "dimension-hint-tab"}
         />
       {/if}
     {:else if panel === "rail"}
@@ -270,6 +276,12 @@
           set: (action, shortcut) => api.call("keymap.set", { action, shortcut }),
           reset: (actions) => api.call("keymap.reset", { actions }),
           cheatsheet: () => run(api.action("cheatsheet")),
+        }}
+        lang={state.lang}
+        kept={keys?.browser ? null : {
+          list: async () => (await api.call("archive.kept")).items,
+          open: (item) => api.openKept(item.project_id, item.archive_id),
+          remove: ({ project_id, archive_id }) => api.call("archive.delete", { project_id, archive_id }),
         }}
       />
     {:else}

@@ -77,6 +77,7 @@ pub const PLAN_VIEW: &str = "plan";
 /// Préfixes des clés de l'interface (catalogues `app`, `menu`, `inspector`, `dialog`, `tool`,
 /// `status`, `log`).
 pub const UI_PREFIXES: &[&str] = &[
+    "about-",
     "app-",
     "menu-",
     "inspector-",
@@ -233,6 +234,28 @@ pub struct UiError {
     pub path: Option<String>,
 }
 
+/// Nom à l'écran du fichier `path` : un chemin entier, souvent très long, déformait les fenêtres.
+fn file_label(path: &str) -> &str {
+    path.trim_end_matches(['/', '\\'])
+        .rsplit(['/', '\\'])
+        .next()
+        .filter(|name| !name.is_empty())
+        .unwrap_or(path)
+}
+
+/// Paramètres du message affiché pour `e` : les fichiers par leur nom ([`file_label`]). Un réglage
+/// qui ne s'enregistre pas garde son chemin : c'est le dossier à débloquer.
+pub(crate) fn shown_params(e: &CommandError) -> serde_json::Map<String, Value> {
+    let mut params = e.params.clone();
+    if e.code == "storage_failed" {
+        return params;
+    }
+    if let Some(Value::String(path)) = params.get_mut("path") {
+        *path = file_label(path).to_owned();
+    }
+    params
+}
+
 /// Outil actif de la vue plan.
 #[derive(Debug, Clone)]
 pub enum Tool {
@@ -386,6 +409,19 @@ pub struct Status {
     /// Récupération qui n'a pas pu être écrite (S01.7/REQ-10) : texte de l'avertissement.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub autosave_warning: Option<String>,
+    /// Ce que le dernier fichier de remarques ouvert n'a pas pu apporter (S14.17) : captures
+    /// laissées de côté, objets absents du projet.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub issue_notes: Vec<String>,
+}
+
+/// Fichier de remarques ouvert : ce qui n'a pas pu être repris.
+struct ReceivedIssues {
+    doc: String,
+    /// Opérations appliquées juste après l'import : annulé, son compte rendu ne s'affiche plus.
+    applied: usize,
+    skipped_snapshots: u64,
+    missing_objects: usize,
 }
 
 /// L'application : espace de travail, document affiché, outil, journal, rendu.
@@ -394,6 +430,11 @@ pub struct Desktop {
     workspace: Arc<Mutex<Workspace>>,
     lang: String,
     doc: Option<String>,
+    /// Dossier des fichiers donnés sans chemin entier, tant que le projet n'a pas le sien.
+    files_dir: Option<std::path::PathBuf>,
+    /// Fichiers écrits depuis l'ouverture de l'application, les seuls montrés par le système.
+    written: std::collections::BTreeSet<String>,
+    received: Option<ReceivedIssues>,
     log: Arc<Mutex<CommandLog>>,
     /// Incrémenté à chaque changement venu d'ailleurs que l'interface (assistant) : la coquille
     /// rafraîchit la vue et les panneaux quand il bouge.
@@ -654,6 +695,7 @@ impl Desktop {
             pose_note: None,
             path_note: None,
             doc: None,
+            received: None,
             log: Arc::default(),
             generation: Arc::default(),
             assistants: Arc::default(),
@@ -689,6 +731,8 @@ impl Desktop {
             conflicts: None,
             annotation_view: PLAN_VIEW.to_owned(),
             editing: None,
+            files_dir: None,
+            written: Default::default(),
         }
     }
 
@@ -779,9 +823,67 @@ impl Desktop {
     fn error(&self, e: &CommandError) -> UiError {
         UiError {
             code: e.code.clone(),
-            message: i18n::translate(&self.lang, &e.message_key, &e.params),
+            message: i18n::translate(&self.lang, &e.message_key, &shown_params(e)),
             path: (!e.path.is_empty()).then(|| e.path.clone()),
         }
+    }
+
+    /// Dossier où vont les fichiers donnés sans chemin entier (documents de l'utilisateur).
+    pub fn set_files_dir(&mut self, dir: std::path::PathBuf) {
+        self.files_dir = Some(dir);
+    }
+
+    /// Prend la place du fichier `path` donné sans dossier : dans celui du projet, sinon dans les
+    /// documents, sous un nom libre. Le fichier est créé vide, pour qu'aucun autre programme ne
+    /// prenne ce nom entre-temps. `None` pour un chemin entier, déjà choisi, et sans système de
+    /// fichiers (navigateur).
+    pub(crate) fn reserve(&self, path: &str) -> Option<String> {
+        /// Noms essayés avant de laisser la commande dire son erreur.
+        const TRIES: usize = 1000;
+        let documents = self.files_dir.as_ref()?;
+        let given = std::path::Path::new(path);
+        if given.is_absolute() {
+            return None;
+        }
+        let project = self.path().map(std::path::PathBuf::from);
+        let beside = project
+            .as_ref()
+            .and_then(|p| p.parent())
+            .filter(|p| p.is_absolute());
+        let first = beside.unwrap_or(documents).join(given);
+        let stem = first.file_stem().unwrap_or_default().to_string_lossy();
+        let extension = first.extension().unwrap_or_default().to_string_lossy();
+        let named = |n: usize| match (n, extension.as_ref()) {
+            (1, _) => first.clone(),
+            (n, "") => first.with_file_name(format!("{stem} {n}")),
+            (n, e) => first.with_file_name(format!("{stem} {n}.{e}")),
+        };
+        let mut new = std::fs::OpenOptions::new();
+        new.write(true).create_new(true);
+        let free = (1..=TRIES).map(named).find(|p| {
+            let taken = new.open(p).err().map(|e| e.kind());
+            taken != Some(std::io::ErrorKind::AlreadyExists)
+        });
+        Some(free.unwrap_or(first).to_string_lossy().into_owned())
+    }
+
+    /// Retient un fichier écrit à la demande de l'utilisateur ([`Desktop::wrote`]).
+    pub(crate) fn note_written(&mut self, path: &str) {
+        self.written.insert(path.to_owned());
+    }
+
+    /// `path` a-t-il été écrit depuis l'ouverture de l'application ?
+    pub fn wrote(&self, path: &str) -> bool {
+        self.written.contains(path)
+    }
+
+    /// Fichier que le système ne trouve plus.
+    pub fn missing_file(&self, path: &str) -> UiError {
+        self.ui_error(
+            "file_not_found",
+            "error-file-not-found",
+            json!({ "path": file_label(path) }),
+        )
     }
 
     /// Exécute une commande du registre avec l'origine `ui` et la note au journal.
@@ -981,25 +1083,31 @@ impl Desktop {
     }
 
     /// Récupérations à proposer au démarrage (REQ-01, REQ-03) : plus récentes que leur fichier,
-    /// ou illisibles (REQ-10).
+    /// ou avec du travail qu'il n'a pas, ou illisibles (REQ-10). Celles d'un projet ouvert dans un
+    /// autre programme ne sont pas proposées.
     pub fn recoveries(&mut self) -> Result<Vec<Value>, UiError> {
         let out = self.execute("recovery.list", json!({}))?;
         Ok(out["items"]
             .as_array()
             .into_iter()
             .flatten()
-            .filter(|i| i["newer_than_file"] == true || i["unreadable"] == true)
+            .filter(|i| i["in_use"] != true)
+            .filter(|i| {
+                ["newer_than_file", "missing_from_file", "unreadable"]
+                    .iter()
+                    .any(|k| i[*k] == true)
+            })
             .cloned()
             .collect())
     }
 
     /// Restaurer (REQ-04) : la récupération devient le projet affiché, modifié, lié à son
     /// fichier d'origine.
-    pub fn restore_recovery(&mut self, project_id: &str) -> Result<String, UiError> {
+    pub fn restore_recovery(&mut self, item: &Value) -> Result<String, UiError> {
         let _ = self.settle_sun();
         let pass = self.autosave_pass.clone();
         let _pass = pass.lock().unwrap_or_else(|e| e.into_inner());
-        let out = self.execute("recovery.open", json!({ "project_id": project_id }))?;
+        let out = self.execute("recovery.open", recovery_target(item))?;
         let doc = out["doc"].as_str().unwrap_or_default().to_owned();
         self.note_path(&out);
         // Projet déjà affiché : son travail non enregistré est gardé.
@@ -1020,10 +1128,10 @@ impl Desktop {
 
     /// Comparer à l'enregistré (REQ-03) : écart entre la récupération et son fichier
     /// (`model.compare`), sans rien ouvrir ni retirer. `None` sans fichier d'origine.
-    pub fn compare_recovery(&mut self, project_id: &str) -> Result<Option<Value>, UiError> {
-        let pass = self.autosave_pass.clone();
-        let _pass = pass.lock().unwrap_or_else(|e| e.into_inner());
-        let out = self.execute("recovery.open", json!({ "project_id": project_id }))?;
+    pub fn compare_recovery(&mut self, item: &Value) -> Result<Option<Value>, UiError> {
+        let mut target = recovery_target(item);
+        target["preview"] = true.into();
+        let out = self.execute("recovery.open", target)?;
         let doc = out["doc"].as_str().unwrap_or_default().to_owned();
         let path = self.ws().doc(&doc).ok().and_then(|d| d.path.clone());
         let result = match path {
@@ -1032,14 +1140,21 @@ impl Desktop {
                 .map(Some),
             None => Ok(None),
         };
-        // Document de comparaison retiré sans `project.close`, qui effacerait la récupération.
-        self.ws().docs.remove(&doc);
+        self.execute("project.close", json!({ "doc": doc }))?;
         result
     }
 
     /// Abandonner (REQ-05) : la récupération va dans les archives datées.
-    pub fn discard_recovery(&mut self, project_id: &str) -> Result<Value, UiError> {
-        self.execute("recovery.discard", json!({ "project_id": project_id }))
+    pub fn discard_recovery(&mut self, item: &Value) -> Result<Value, UiError> {
+        self.execute("recovery.discard", recovery_target(item))
+    }
+
+    /// Ouvre un travail mis de côté (`archive.kept`), sans fichier et à enregistrer ; il reste dans la
+    /// liste jusqu'à ce que l'utilisateur le supprime.
+    pub fn open_kept(&mut self, project_id: &str, archive_id: &str) -> Result<String, UiError> {
+        let input = json!({ "project_id": project_id, "archive_id": archive_id });
+        let out = self.execute("archive.restore", input)?;
+        self.show(out["doc"].as_str().unwrap_or_default())
     }
 
     /// Format reconnu d'un fichier (S25.9/REQ-06), pour savoir avant `open_any` si le projet
@@ -1100,9 +1215,38 @@ impl Desktop {
         }
         // Remarques reçues (S14.17/REQ-06) : montrées tout de suite.
         if out["command"] == "bcf.import" {
+            let result = &out["result"];
+            self.received = Some(ReceivedIssues {
+                doc,
+                applied: self.history_applied(),
+                skipped_snapshots: result["skipped_snapshots"].as_u64().unwrap_or(0),
+                missing_objects: result["warnings"].as_array().map_or(0, Vec::len),
+            });
             let _ = self.show_panel(ISSUES_PANEL);
         }
         Ok(out)
+    }
+
+    /// Lignes du panneau Remarques sur le dernier fichier ouvert dans le projet affiché.
+    fn issue_notes(&self) -> Vec<String> {
+        let shown = self.received.as_ref().filter(|r| {
+            self.doc.as_deref() == Some(r.doc.as_str()) && self.history_applied() >= r.applied
+        });
+        let Some(r) = shown else {
+            return Vec::new();
+        };
+        let note = |key: &str, count: u64| {
+            let mut params = serde_json::Map::new();
+            params.insert("count".into(), count.into());
+            (count > 0).then(|| i18n::translate(&self.lang, key, &params))
+        };
+        [
+            note("issue-panel-skipped-snapshots", r.skipped_snapshots),
+            note("issue-panel-missing-objects", r.missing_objects as u64),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
 
     /// Plan entier dans la vue.
@@ -4844,7 +4988,10 @@ impl Desktop {
     /// Résumé traduit d'une action faite, pour le journal : « Mur créé » (S24.25/REQ-08), à
     /// défaut le début du résumé de sa commande.
     fn command_summary(&self, command: &str) -> String {
-        let done = journal::done_key(command);
+        let done = match command {
+            home::CREATE_GROUP => "journal-created".to_owned(),
+            _ => journal::done_key(command),
+        };
         if i18n::has_key(&self.lang, &done) {
             return i18n::translate(&self.lang, &done, &Default::default());
         }
@@ -4951,6 +5098,7 @@ impl Desktop {
                 | Tool::Link(_) => None,
             },
             inline_text: self.inline_text(),
+            issue_notes: self.issue_notes(),
             assistants: self.assistants.load(Ordering::SeqCst),
             log_len: self.log_len(),
             history_len: self.history_len(),
@@ -5092,6 +5240,11 @@ impl Desktop {
     }
 }
 
+/// Récupération visée, d'après un élément de `recovery.list`.
+fn recovery_target(item: &Value) -> Value {
+    json!({ "project_id": item["project_id"], "slot": item["slot"] })
+}
+
 /// Textes de l'interface de la langue `lang` : clés `app-*`, `menu-*`, `inspector-*`,
 /// `dialog-unsaved-*`, `tool-*`, `status-*`, `log-*`, `panel-library-*`, repli sur le français.
 pub fn ui_strings(lang: &str) -> BTreeMap<String, String> {
@@ -5104,4 +5257,31 @@ pub fn ui_strings(lang: &str) -> BTreeMap<String, String> {
         UI_PREFIXES.iter().any(|p| k.starts_with(p)) && !k.starts_with(journal::DONE)
     });
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fichier_par_son_nom() {
+        assert_eq!(file_label("/home/exemple/Plans/Maison.pdf"), "Maison.pdf");
+        assert_eq!(file_label("C:\\Users\\exemple\\Maison.pdf"), "Maison.pdf");
+        assert_eq!(file_label("/tmp/Maison - revue/"), "Maison - revue");
+        assert_eq!(file_label("Maison.pdf"), "Maison.pdf");
+        assert_eq!(file_label("/"), "/");
+    }
+
+    #[test]
+    fn chemin_garde_pour_un_reglage_refuse() {
+        let shown = |code: &str| {
+            let e = CommandError::new(code).param("path", "/plans/a.json");
+            shown_params(&e)["path"].clone()
+        };
+        assert_eq!(shown("file_not_found"), "a.json");
+        assert_eq!(shown("storage_failed"), "/plans/a.json");
+        // Paramètre qui n'est pas un fichier.
+        let e = CommandError::new("invalid_input").param("field", "a/b");
+        assert_eq!(shown_params(&e), e.params);
+    }
 }

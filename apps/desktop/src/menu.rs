@@ -40,6 +40,10 @@ fn submenu<R: Runtime>(
 ) -> tauri::Result<Submenu<R>> {
     let mut b = SubmenuBuilder::new(app, shell.t(title));
     for entry in items {
+        // macOS : À propos vit dans le menu de l'application.
+        if entry.0 == "about" && cfg!(target_os = "macos") {
+            continue;
+        }
         if entry.0 == "quit" {
             // macOS : Quitter vit dans le menu de l'application.
             if cfg!(target_os = "macos") {
@@ -100,14 +104,20 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, shell: &Shell) -> tauri::Result<Men
     prefs.append(&submenu(app, shell, "prefs-language-title", LANGUAGES)?)?;
     let menu = Menu::new(app)?;
     if cfg!(target_os = "macos") {
-        // Menu de l'application (macOS) : Quitter y vit, avec Cmd+Q.
-        let quit = FILE
-            .iter()
-            .filter(|e| e.0 == "quit")
-            .map(|e| item(app, shell, e))
-            .collect::<tauri::Result<Vec<_>>>()?;
+        // Menu de l'application (macOS) : À propos d'abord, Quitter à la fin, avec Cmd+Q.
+        let own = |id: &str| {
+            FILE.iter()
+                .chain(HELP)
+                .filter(|e| e.0 == id)
+                .map(|e| item(app, shell, e))
+                .collect::<tauri::Result<Vec<_>>>()
+        };
+        let (about, quit) = (own("about")?, own("quit")?);
+        let about: Vec<&dyn IsMenuItem<R>> = about.iter().map(|i| i as _).collect();
         let quit: Vec<&dyn IsMenuItem<R>> = quit.iter().map(|i| i as _).collect();
         let app_menu = SubmenuBuilder::new(app, shell.t("app-title"))
+            .items(&about)
+            .separator()
             .item(&PredefinedMenuItem::hide(app, None)?)
             .separator()
             .items(&quit)

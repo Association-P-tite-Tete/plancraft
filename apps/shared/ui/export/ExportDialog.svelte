@@ -5,6 +5,7 @@
   // dialog(), start(request), status(), cancel(), print(sheetIds), close().
   import { onMount } from "svelte";
   import { initialValues, convert, buildRequest, ready } from "./export.js";
+  import WrittenFile from "./WrittenFile.svelte";
 
   let { exporter, t, mode = "export" } = $props();
 
@@ -18,6 +19,8 @@
   let status = $state(null);
   let error = $state(null);
   let notice = $state(null);
+  /** Fichier écrit par le dernier export. */
+  let written = $state(null);
   let printing = $state(false);
   let timer = null;
 
@@ -58,7 +61,7 @@
     if (s.state === "running") {
       timer = setTimeout(async () => follow(await exporter.status()), POLL_MS);
     } else if (s.state === "done") {
-      notice = t("export-dialog-done", { path: s.path ?? "" });
+      written = s.path || null;
     } else if (s.state === "cancelled") {
       notice = t("export-dialog-cancelled");
     } else if (s.state === "failed") {
@@ -70,6 +73,7 @@
   async function run() {
     error = null;
     notice = null;
+    written = null;
     try {
       follow(await exporter.start(buildRequest(format, values, checked)));
     } catch (e) {
@@ -80,6 +84,7 @@
   async function print() {
     error = null;
     notice = null;
+    written = null;
     printing = true;
     try {
       await exporter.print(dialog.sheets.length ? [...checked] : null);
@@ -183,9 +188,13 @@
             {#if status.message}<span class="muted">{status.message}</span>{/if}
           </div>
         {/if}
-        {#if error}<p class="error" role="alert" data-export-error>{error}</p>{/if}
-        {#if notice}<p class="notice" role="status" data-export-notice>{notice}</p>{/if}
       </div>
+    </div>
+    <!-- Hors de la liste qui défile : la fin de l'export se lit toujours en entier. -->
+    <div class="outcome">
+      {#if error}<p class="error" role="alert" data-export-error>{error}</p>{/if}
+      {#if written}<div data-export-written>{#key written}<WrittenFile path={written} {t} />{/key}</div>{/if}
+      {#if notice}<p class="notice" role="status" data-export-notice>{notice}</p>{/if}
     </div>
     <footer>
       {#if running && status.cancellable}
@@ -225,7 +234,7 @@
 
 <style>
   /* Beaucoup de feuilles ou d'options : la liste défile, les boutons restent à l'écran. */
-  .export { display: flex; flex-direction: column; gap: 8px; padding: 12px; min-width: 520px; max-height: 90vh; box-sizing: border-box; color: var(--ink); background: var(--paper); }
+  .export { display: flex; flex-direction: column; gap: 8px; padding: 12px; min-width: min(520px, 100%); max-height: 90vh; box-sizing: border-box; color: var(--ink); background: var(--paper); }
   h1 { font-family: var(--font-title); font-size: 1.385rem; margin: 0; }
   .columns { display: flex; gap: 12px; min-height: 0; overflow-y: auto; }
   .formats { display: flex; flex-direction: column; gap: 2px; min-width: 160px; }
@@ -233,7 +242,7 @@
   .formats button[aria-pressed="true"] { border-color: var(--accent); }
   .formats button[aria-pressed="true"] .ext { color: inherit; }
   .ext { color: var(--muted); font-size: 0.923rem; }
-  .body { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+  .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
   fieldset { border: 1px solid var(--line); border-radius: var(--radius-medium); display: flex; flex-direction: column; gap: 4px; }
   label { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
   .sheets label { justify-content: flex-start; }
@@ -241,6 +250,7 @@
   .progress { display: flex; align-items: center; gap: 8px; }
   .muted { color: var(--muted); }
   .error { color: var(--warn); }
+  .outcome { flex-shrink: 0; }
   footer { display: flex; gap: 6px; }
   .spacer { flex: 1; }
 </style>

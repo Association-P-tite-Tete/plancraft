@@ -15,7 +15,7 @@ const t = translator({
   "export-dialog-close": "Fermer",
   "export-dialog-default": "Par défaut",
   "export-dialog-progress": "Export en cours : { $percent } %",
-  "export-dialog-done": "Fichier écrit : { $path }",
+  "export-dialog-written": "« { $file } » enregistré dans « { $folder } ».",
   "print-dialog-title": "Imprimer",
   "print-dialog-scale": "Imprimez en taille réelle (100 %), sans « ajuster à la page ».",
   "print-dialog-sent": "PDF confié à l'impression du système.",
@@ -125,7 +125,7 @@ describe("dialogue Exporter", () => {
     await fireEvent.click(boxes[1]);
     await fireEvent.click(container.querySelector('[data-action="export"]'));
     await waitFor(() => expect(exporter.calls[0]).toEqual(["start", { format: "pdf", options: {}, sheet_ids: ["S1", "S3"] }]));
-    await waitFor(() => expect(container.querySelector("[data-export-notice]").textContent).toBe("Fichier écrit : /tmp/Maison.pdf"));
+    await waitFor(() => expect(container.querySelector("[data-written-text]").textContent).toBe("« Maison.pdf » enregistré dans « tmp »."));
   });
 
   it("montre la progression d'un export long et l'annule (REQ-06, REQ-07)", async () => {

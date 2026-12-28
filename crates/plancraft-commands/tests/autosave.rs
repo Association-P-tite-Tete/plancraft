@@ -1125,3 +1125,395 @@ fn stockage_systeme_liste_et_supprime() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Un programme de plus sur le même stockage, sauvegarde automatique à une seconde.
+struct Program {
+    reg: Registry<Workspace>,
+    ws: Workspace,
+}
+
+impl Program {
+    fn new(data: &std::path::Path) -> Self {
+        let env = Arc::new(plancraft_commands::SystemEnv::with_data_dir(data));
+        let mut p = Self {
+            reg: registry(),
+            ws: Workspace::new(env),
+        };
+        p.run("autosave.configure", json!({"interval_s": 1}));
+        p
+    }
+    fn exec(&mut self, name: &str, input: Value) -> Result<Value, CommandError> {
+        let out = self.reg.execute(name, input, &mut self.ws);
+        out.map(|o| o.output)
+    }
+    fn run(&mut self, name: &str, input: Value) -> Value {
+        self.exec(name, input)
+            .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+    }
+    /// Ouvre `path`, y ajoute une ressource et écrit la récupération.
+    fn work(&mut self, path: &std::path::Path, n: u32) -> Value {
+        let doc = self.run("project.open", json!({ "path": path }))["doc"].clone();
+        self.change(&doc, n);
+        doc
+    }
+    fn change(&mut self, doc: &Value, n: u32) {
+        let base64 = base64_of(&format!("<svg>{n}</svg>"));
+        let input = json!({"doc": doc, "media_type": "image/svg+xml", "base64": base64});
+        self.run("asset.add", input);
+        let d = self.ws.docs.get_mut(doc.as_str().unwrap()).unwrap();
+        d.save_state.dirty_since_ms -= 5000;
+        assert_eq!(
+            self.run("autosave.tick", json!({}))["written"],
+            json!([doc])
+        );
+    }
+    fn items(&mut self) -> Vec<Value> {
+        let out = self.run("recovery.list", json!({}));
+        out["items"].as_array().unwrap().clone()
+    }
+}
+
+/// Le même projet ouvert dans deux programmes : chacun a sa récupération, et enregistrer, fermer ou
+/// abandonner d'un côté ne touche pas à celle de l'autre (#777).
+#[test]
+fn deux_programmes_sur_le_meme_projet() {
+    let dir = std::env::temp_dir().join(format!("plancraft-deux-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (data, file) = (dir.join("data"), dir.join("maison.plancraft"));
+    let mut one = Program::new(&data);
+    let new = one.run("project.new", json!({"name": "Maison"}))["doc"].clone();
+    one.run("project.save", json!({"doc": new, "path": file}));
+    one.run("project.close", json!({ "doc": new }));
+
+    one.work(&file, 1);
+    let mut two = Program::new(&data);
+    let items = two.items();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["in_use"], true);
+    let id = items[0]["project_id"].clone();
+    for name in ["recovery.open", "recovery.discard"] {
+        let e = two.exec(name, json!({ "project_id": id })).unwrap_err();
+        assert_eq!(e.code, "recovery_in_use", "{name}");
+    }
+    // Le travail en cours de l'autre programme n'est pas annoncé comme à reprendre.
+    let out = two.run("project.open", json!({ "path": file }));
+    assert_eq!(out["warnings"], json!([]));
+    let doc = out["doc"].clone();
+    let input = json!({"doc": doc, "archive_id": "recovery"});
+    let e = two.exec("archive.restore", input).unwrap_err();
+    assert_eq!(e.code, "recovery_in_use");
+    two.change(&doc, 2);
+    let slots = |p: &mut Program| -> Vec<Value> {
+        let mut slots: Vec<Value> = p.items().iter().map(|i| i["slot"].clone()).collect();
+        slots.sort_by_key(|s| s.as_u64());
+        slots
+    };
+    assert_eq!(slots(&mut one), [json!(1), json!(2)]);
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    two.run("project.save", json!({ "doc": doc }));
+    assert_eq!(slots(&mut two), [json!(1)], "enregistré d'un côté");
+    two.change(&doc, 3);
+    two.run("project.close", json!({ "doc": doc }));
+    assert_eq!(slots(&mut two), [json!(1)], "fermé d'un côté");
+
+    // Arrêt brutal du premier : sa récupération, plus ancienne que le fichier, a un travail que
+    // celui-ci n'a pas.
+    drop(one);
+    let items = two.items();
+    assert_eq!(items[0]["in_use"], Value::Null);
+    assert_eq!(items[0]["newer_than_file"], false);
+    assert_eq!(items[0]["missing_from_file"], true);
+    let back = two.run("recovery.open", json!({"project_id": id, "slot": 1}));
+    assert!(back["doc"].is_string());
+    drop(two);
+    // Reprise puis enregistrée : le fichier contient tout, une copie restée ne se propose plus.
+    let kept = data.join(format!(
+        "projects/{}/recovery.plancraft",
+        id.as_str().unwrap()
+    ));
+    let sheet = data.join(format!("recoveries/{}.json", id.as_str().unwrap()));
+    let copy = (
+        std::fs::read(&kept).unwrap(),
+        std::fs::read(&sheet).unwrap(),
+    );
+    let mut three = Program::new(&data);
+    let doc = three.run("recovery.open", json!({ "project_id": id }))["doc"].clone();
+    three.run("project.save", json!({ "doc": doc }));
+    assert!(!kept.exists() && !sheet.exists());
+    std::fs::write(&kept, copy.0).unwrap();
+    std::fs::write(&sheet, copy.1).unwrap();
+    let items = three.items();
+    assert_eq!(items[0]["newer_than_file"], false);
+    assert_eq!(items[0]["missing_from_file"], Value::Null);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Deux documents du même projet dans un programme : fermer l'un laisse la récupération de l'autre,
+/// et enregistrer l'un ne fait pas oublier le travail de l'autre (#777).
+#[test]
+fn deux_documents_deux_recuperations() {
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let first = t.saved_project();
+    let second = t.open();
+    t.modify(&first, 1);
+    t.modify(&second, 2);
+    t.env.advance(1500);
+    let written = t.tick()["written"].as_array().unwrap().len();
+    assert_eq!((written, t.keys("/recovery")), (2, 2));
+    t.env.advance(1500);
+    t.run("project.save", json!({ "doc": second }));
+    assert_eq!((t.keys("/recovery"), t.keys("/archives/")), (1, 1));
+    t.run("project.close", json!({ "doc": second }));
+    assert_eq!(t.keys("/recovery"), 1);
+    t.restart();
+    let items = t.run("recovery.list", json!({}))["items"].clone();
+    assert_eq!(items.as_array().unwrap().len(), 1);
+    assert_eq!(items[0]["missing_from_file"], true);
+    let doc = t.run(
+        "recovery.open",
+        json!({"project_id": items[0]["project_id"], "slot": items[0]["slot"]}),
+    );
+    t.run("project.close", json!({ "doc": doc["doc"] }));
+    assert_eq!(t.keys("/recovery") + t.keys("recoveries/"), 0);
+}
+
+/// Fichier temporaire d'une écriture coupée net : effacé à la suivante, sauf s'il est récent.
+#[test]
+fn fichiers_temporaires_anciens_effaces() {
+    let dir = std::env::temp_dir().join(format!("plancraft-tmp-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let env = plancraft_commands::SystemEnv::with_data_dir(&dir);
+    let project = dir.join("projects/x");
+    std::fs::create_dir_all(&project).unwrap();
+    let temp = |name: &str, hours: u64| {
+        let path = project.join(name);
+        let file = std::fs::File::create(&path).unwrap();
+        let age = std::time::Duration::from_secs(hours * 3600);
+        file.set_modified(std::time::SystemTime::now() - age)
+            .unwrap();
+        path
+    };
+    let old = temp(".recovery.plancraft.12-0.tmp", 2);
+    let recent = temp(".recovery.plancraft.13-0.tmp", 0);
+    let other = temp(".notes.tmp", 2);
+    env.data_write("projects/x/recovery.plancraft", b"abc")
+        .unwrap();
+    assert!(!old.exists());
+    assert!(recent.exists() && other.exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Dossier vide pour un essai avec de vrais fichiers.
+fn scratch(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("plancraft-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// Projet jamais enregistré, puis arrêt brutal ; rend son identifiant.
+fn never_saved(data: &std::path::Path) -> Value {
+    let mut p = Program::new(data);
+    let doc = p.run("project.new", json!({"name": "Maison"}))["doc"].clone();
+    p.change(&doc, 1);
+    p.items()[0]["project_id"].clone()
+}
+
+/// Une récupération reprise puis fermée sans enregistrer est mise de côté, par `recovery.open` comme
+/// par `archive.restore`, qui la refuse sans document : le seul exemplaire du travail ne s'efface pas.
+#[test]
+fn reprise_fermee_sans_enregistrer_mise_de_cote() {
+    let dir = scratch("reprise");
+    let data = dir.join("data");
+    let id = never_saved(&data);
+    let mut p = Program::new(&data);
+    for archive_id in ["recovery", "recovery-2"] {
+        let input = json!({"project_id": id, "archive_id": archive_id});
+        let e = p.exec("archive.restore", input).unwrap_err();
+        assert_eq!(
+            (e.code.as_str(), e.path.as_str()),
+            ("invalid_input", "/archive_id")
+        );
+    }
+    assert_eq!(p.items().len(), 1, "récupération et fiche intactes");
+    let doc = p.run("recovery.open", json!({ "project_id": id }))["doc"].clone();
+    p.change(&doc, 2);
+    p.run("project.close", json!({ "doc": doc }));
+    assert_eq!(p.items().len(), 0);
+    let kept = p.run("archive.kept", json!({}))["items"].clone();
+    assert_eq!(kept.as_array().unwrap().len(), 1);
+    let input = json!({"project_id": id, "archive_id": kept[0]["archive_id"]});
+    let doc = p.run("archive.restore", input)["doc"].clone();
+    assert_eq!(p.ws.docs[doc.as_str().unwrap()].project.assets.len(), 2);
+
+    // Par un document du même projet, puis fermée ; enregistrée, elle ne laisse rien.
+    let file = dir.join("maison.plancraft");
+    p.run("project.save", json!({"doc": doc, "path": file}));
+    p.run("project.close", json!({ "doc": doc }));
+    for (n, saved) in [(3, false), (4, true)] {
+        Program::new(&data).work(&file, n);
+        let source = p.run("project.open", json!({ "path": file }))["doc"].clone();
+        let input = json!({"doc": source, "archive_id": "recovery"});
+        let doc = p.run("archive.restore", input)["doc"].clone();
+        if saved {
+            p.run("project.save", json!({ "doc": doc }));
+        }
+        p.run("project.close", json!({ "doc": doc }));
+        p.run("project.close", json!({ "doc": source }));
+        assert_eq!(p.items().len(), 0);
+        let kept = p.run("archive.kept", json!({}))["items"].clone();
+        assert_eq!(kept.as_array().unwrap().len(), 2, "enregistrée : {saved}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Récupération d'un projet jamais enregistré dont la fiche manque : listée, reprise, et le fichier
+/// inconnu est dit.
+#[test]
+fn recuperation_sans_fiche_listee() {
+    let dir = scratch("sans-fiche");
+    let data = dir.join("data");
+    let id = never_saved(&data);
+    std::fs::remove_dir_all(data.join("recoveries")).unwrap();
+    let mut p = Program::new(&data);
+    let items = p.items();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["name"], "Maison");
+    assert_eq!(items[0]["newer_than_file"], true);
+    let out = p.run("recovery.open", json!({ "project_id": id }));
+    assert_eq!(out["warnings"][0]["code"], "save_path_unknown");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Stockage sans réservation : deux programmes ouverts en même temps n'écrivent pas au même endroit,
+/// et reprendre la récupération de l'un ne l'empêche pas d'écrire la suivante.
+#[test]
+fn stockage_sans_reservation() {
+    let dir = scratch("sans-verrou");
+    let (data, file) = (dir.join("data"), dir.join("maison.plancraft"));
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(data.join("locks"), "").unwrap();
+    let mut one = Program::new(&data);
+    let new = one.run("project.new", json!({"name": "Maison"}))["doc"].clone();
+    one.run("project.save", json!({"doc": new, "path": file}));
+    one.run("project.close", json!({ "doc": new }));
+    let first = one.work(&file, 1);
+    let mut two = Program::new(&data);
+    let second = two.work(&file, 2);
+    let items = two.items();
+    assert_eq!(items.len(), 2, "chacun la sienne");
+    assert_ne!(items[0]["slot"], items[1]["slot"]);
+    // Enregistrer d'un côté laisse celle de l'autre.
+    two.run("project.save", json!({ "doc": second }));
+    let items = two.items();
+    assert_eq!(items.len(), 1);
+    let (id, slot) = (items[0]["project_id"].clone(), items[0]["slot"].clone());
+    let input = json!({"project_id": id, "slot": slot});
+    let back = two.run("recovery.open", input)["doc"].clone();
+    two.change(&back, 3);
+    one.change(&first, 4);
+    assert_eq!(two.items().len(), 2);
+    two.run("project.save", json!({ "doc": back }));
+    let items = two.items();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["slot"], slot);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Récupération plus ancienne que le fichier, avec un travail qu'il n'a pas : dite à l'ouverture.
+#[test]
+fn recuperation_plus_ancienne_annoncee_a_l_ouverture() {
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let first = t.saved_project();
+    let second = t.open();
+    t.modify(&first, 1);
+    t.modify(&second, 2);
+    t.env.advance(1500);
+    t.tick();
+    t.env.advance(1500);
+    t.run("project.save", json!({ "doc": second }));
+    t.restart();
+    let out = t.run("project.open", json!({"path": "maison.plancraft"}));
+    assert_eq!(out["warnings"][0]["code"], "recovery_available");
+}
+
+/// Stockage qui note si, pendant un effacement ou un déplacement dans `projects/`, un autre
+/// programme aurait pu réserver la première place.
+struct Watched {
+    host: plancraft_commands::SystemEnv,
+    other: plancraft_commands::SystemEnv,
+    lock: String,
+    free: std::sync::atomic::AtomicBool,
+    seen: std::sync::atomic::AtomicBool,
+}
+
+impl Watched {
+    fn check(&self, key: &str) {
+        use std::sync::atomic::Ordering::SeqCst;
+        if key.starts_with("projects/") {
+            self.seen.store(true, SeqCst);
+            let lock = self.other.data_lock(&self.lock);
+            if !matches!(lock, plancraft_commands::Reservation::Taken) {
+                self.free.store(true, SeqCst);
+            }
+        }
+    }
+}
+
+impl Env for Watched {
+    fn now_millis(&self) -> i64 {
+        self.host.now_millis()
+    }
+    fn random_bytes(&self) -> [u8; 10] {
+        self.host.random_bytes()
+    }
+    fn data_lock(&self, key: &str) -> plancraft_commands::Reservation {
+        self.host.data_lock(key)
+    }
+    fn data_read(&self, key: &str) -> Result<Vec<u8>, IoError> {
+        self.check(key);
+        self.host.data_read(key)
+    }
+    fn data_list(&self, prefix: &str) -> Result<Vec<(String, u64)>, IoError> {
+        self.host.data_list(prefix)
+    }
+    fn data_write(&self, key: &str, bytes: &[u8]) -> Result<(), IoError> {
+        self.check(key);
+        self.host.data_write(key, bytes)
+    }
+    fn data_rename(&self, from: &str, to: &str) -> Result<(), IoError> {
+        self.check(from);
+        self.host.data_rename(from, to)
+    }
+    fn data_delete(&self, key: &str) -> Result<(), IoError> {
+        self.check(key);
+        self.host.data_delete(key)
+    }
+}
+
+/// Reprendre ou abandonner garde la réservation du début à la fin : un autre programme ne peut pas
+/// écrire à cette place entre la lecture et l'effacement.
+#[test]
+fn reservation_gardee_jusqu_a_la_fin() {
+    use std::sync::atomic::Ordering::SeqCst;
+    for name in ["recovery.open", "recovery.discard"] {
+        let dir = scratch("reservation");
+        let id = never_saved(&dir);
+        let new = || plancraft_commands::SystemEnv::with_data_dir(&dir);
+        let env = Arc::new(Watched {
+            host: new(),
+            other: new(),
+            lock: format!("locks/{}.1.lock", id.as_str().unwrap()),
+            free: false.into(),
+            seen: false.into(),
+        });
+        let mut ws = Workspace::new(env.clone());
+        let input = json!({ "project_id": id });
+        registry().execute(name, input, &mut ws).unwrap();
+        assert!(env.seen.load(SeqCst) && !env.free.load(SeqCst), "{name}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

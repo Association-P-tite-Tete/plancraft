@@ -32,3 +32,6 @@ defect-panel-sort-desc = Sort: most severe first
 defect-panel-sort-asc = Sort: least severe first
 defect-panel-report = Visit report
 defect-photo-invalid = Photo refused: only PNG and JPEG images are accepted.
+defect-photo-name = Defect { $n }, photo { $photo }
+defect-panel-keep-gps = Keep the GPS position of added photos
+defect-panel-no-gps = Position not kept for { $count } photo(s): none could be read in the file. Only JPEG photos can keep it.

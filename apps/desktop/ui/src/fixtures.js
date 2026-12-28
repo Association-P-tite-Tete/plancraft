@@ -13,7 +13,7 @@ export const strings = {
   "diagnostic-status-expiring-soon": "Expire bientôt",
   "diagnostic-status-expired": "Expiré",
   "panel-dossier-name": "Dossier acquéreur",
-  "panel-dossier-done": "{ $pages } pages écrites dans { $path }.",
+  "panel-dossier-done": "Dossier de { $pages } pages.",
   "dossier-section-diagnostics": "Diagnostics",
   "panel-dossier-warning-rule-unverified": "Surface calculée avec une règle non vérifiée",
   "panel-sheets-new": "Nouvelle feuille",

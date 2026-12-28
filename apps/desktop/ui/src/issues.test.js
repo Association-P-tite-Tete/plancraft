@@ -7,7 +7,7 @@ import { setBackend } from "./lib/api.js";
 import { appState, fakeBackend, strings } from "./fixtures.js";
 import { translator } from "./lib/i18n.js";
 
-const t = translator({ ...strings, "export-dialog-done": "Écrit : { $path }", "issue-panel-missing": "Objet absent" });
+const t = translator({ ...strings, "export-dialog-written": "{ $file } dans { $folder }", "issue-panel-missing": "Objet absent" });
 const issue = (n, over = {}) => ({
   issue_id: `I${n}`, title: `Titre ${n}`, status: "Open", topic_type: "Issue", author: "Camille", created_at: "2026-12-27T10:00:00Z",
   comments: 1, viewpoints: 1, object_ids: [], missing_guids: [], text: `Texte ${n}`, level_id: "L1", ...over,
@@ -50,6 +50,13 @@ describe("Panneau Remarques (S14.17)", () => {
     expect(row(2).querySelector("[data-issue-missing]").textContent).toBe("Objet absent");
   });
 
+  it("dit ce que le fichier reçu n'a pas pu apporter", async () => {
+    const state = appState();
+    state.status = { ...state.status, issue_notes: ["2 captures n'ont pas pu être reprises."] };
+    const { container } = render(IssuesPanel, { state, t, run: async (p) => p });
+    expect(container.querySelector("[data-issue-note]").textContent).toContain("2 captures");
+  });
+
   it("REQ-06 : un clic montre l'endroit, sur le niveau de la remarque", async () => {
     const c = await panel();
     await fireEvent.click(c.querySelector("[data-issue-go=I1]"));
@@ -69,7 +76,7 @@ describe("Panneau Remarques (S14.17)", () => {
     answers.ui_export_status = () => ({ state: "done", path: "/tmp/Maison - revue" });
     await fireEvent.click(c.querySelector("[data-issue-share]"));
     expect(backend.calls.at(-1)).toEqual(["ui_export", { request: { format: "review", options: {} } }]);
-    await waitFor(() => expect(c.querySelector("[data-issue-share-state=done]")?.textContent).toBe("Écrit : /tmp/Maison - revue"));
+    await waitFor(() => expect(c.querySelector("[data-issue-share-state=done] [data-written-text]")?.textContent).toBe("Maison - revue dans tmp"));
     answers.ui_export = () => ({ state: "failed", error: { message: "Dossier protégé" } });
     await fireEvent.click(c.querySelector("[data-issue-share]"));
     await waitFor(() => expect(c.querySelector("[data-issue-error]")?.textContent).toBe("Dossier protégé"));

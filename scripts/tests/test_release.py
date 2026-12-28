@@ -59,7 +59,11 @@ class Version(unittest.TestCase):
         lock.write_text('name = "plancraft-geom"\nversion = "0.2.0"\n\nname = "autre"\nversion = "0.2.0"\n')
         for f in ("apps/desktop/tauri.conf.json", "apps/desktop/ui/package.json", "apps/web/package.json"):
             (root / f).write_text(json.dumps({"name": "x", "version": "0.2.0"}, indent=2))
-        self.assertEqual(len(release.set_version("0.3.0", root)), 7)
+        docs = root / "docs/commands.md"
+        docs.parent.mkdir(exist_ok=True)
+        docs.write_text('  "summary": "PlanCraft 0.2.0",\n  "version": "0.2.0"\n')
+        self.assertEqual(len(release.set_version("0.3.0", root)), 8)
+        self.assertEqual(docs.read_text(), '  "summary": "PlanCraft 0.3.0",\n  "version": "0.3.0"\n')
         self.assertEqual(release.check_version("v0.3.0", root), [])
         self.assertIn('plancraft-geom = { version = "0.3.0"', dep.read_text())
         self.assertIn('autre = { version = "0.2.0"', dep.read_text())

@@ -3,9 +3,9 @@
 //! - Marque de session `session.lock` dans le stockage de l'application : posée au démarrage de
 //!   l'application, retirée à sa fermeture normale ; trouvée au démarrage suivant, elle signale
 //!   un arrêt non propre (REQ-01, REQ-02).
-//! - Fiche `recoveries/<project_id>.json` à côté de chaque récupération écrite par
-//!   `autosave.tick` (S01.7) : chemin d'origine du projet, pour lister les récupérations sans
-//!   parcourir les dossiers. La récupération elle-même ne change ni de format ni de place.
+//! - Fiche `recoveries/<project_id>.json` (`<project_id>.<n>.json` pour les suivantes) à côté de chaque récupération écrite par
+//!   `autosave.tick` (S01.7) : chemin d'origine du projet. Une récupération dont la fiche manque
+//!   est listée quand même. La récupération elle-même ne change ni de format ni de place.
 //! - `recovery.list`, `recovery.open`, `recovery.discard` : reprendre ou abandonner ; une
 //!   récupération abandonnée devient une archive datée, jamais effacée par la limite du nombre
 //!   d'archives (REQ-05).
@@ -13,13 +13,16 @@
 //!   `crash/<ms>.txt` sans données personnelles (REQ-06, REQ-07), jamais envoyé (REQ-08) ;
 //!   `crash.report` les liste.
 
+use std::collections::BTreeSet;
 use std::sync::Mutex;
 
-use plancraft_model::{format_utc_millis, read_archive, ProjectId, Timestamp};
+use plancraft_model::{format_utc_millis, read_archive, OpenedArchive, ProjectId, Timestamp};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::autosave::{places, slot_number, Claim, Place, FIRST_SLOT, PROJECTS_DIR};
 use crate::file::{load_document, Warning};
+use crate::history::HISTORY_FILE;
 use crate::project::{Env, IoError, Workspace};
 use crate::{CommandError, CommandInfo, Query, Registry, Session};
 
@@ -37,18 +40,24 @@ pub const INTERFACE_ONLY: &[&str] = &["recovery.open", "recovery.discard", "cras
 pub const ISSUE_FORM: &str =
     "https://github.com/Association-P-tite-Tete/plancraft/issues/new?template=incident.yml";
 
-fn index_key(id: ProjectId) -> String {
-    format!("{INDEX_DIR}/{id}.json")
+fn index_key(at: Place) -> String {
+    let id = at.id;
+    match at.slot {
+        FIRST_SLOT => format!("{INDEX_DIR}/{id}.json"),
+        n => format!("{INDEX_DIR}/{id}.{n}.json"),
+    }
 }
 
-/// Projet d'une fiche, d'après sa clé.
-fn indexed(key: &str) -> Option<ProjectId> {
+/// Place de la récupération d'une fiche, d'après sa clé.
+fn indexed(key: &str) -> Option<Place> {
     let name = key.strip_prefix(&format!("{INDEX_DIR}/"))?;
-    name.strip_suffix(".json")?.parse().ok()
-}
-
-fn recovery_key(id: ProjectId) -> String {
-    format!("projects/{id}/recovery.plancraft")
+    let name = name.strip_suffix(".json")?;
+    let (id, slot) = match name.split_once('.') {
+        Some((id, slot)) => (id, slot_number(slot)?),
+        None => (name, FIRST_SLOT),
+    };
+    let id = id.parse().ok()?;
+    Some(Place { id, slot })
 }
 
 /// Fiche d'une récupération : de quel fichier elle reprend le travail.
@@ -58,32 +67,33 @@ struct IndexEntry {
     path: Option<String>,
 }
 
-/// Lit la fiche d'une récupération ; vide si elle manque ou si son contenu est abîmé. Une lecture
-/// refusée est une erreur : la prendre pour une fiche vide ferait oublier le fichier d'origine.
-fn read_entry(env: &dyn Env, id: ProjectId) -> Result<IndexEntry, IoError> {
-    match env.data_read(&index_key(id)) {
-        Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
-        Err(e) if e.code == "file_not_found" => Ok(IndexEntry::default()),
+/// Lit la fiche d'une récupération ; `None` si elle manque, est refusée ou abîmée : le fichier
+/// d'origine est alors inconnu, ce qu'une fiche vide ferait oublier.
+fn read_entry(env: &dyn Env, at: Place) -> Option<IndexEntry> {
+    serde_json::from_slice(&env.data_read(&index_key(at)).ok()?).ok()
+}
+
+/// Recopie la fiche de la récupération `from` pour `to` ; rien si elle manque.
+pub(crate) fn copy_note(env: &dyn Env, from: Place, to: Place) -> Result<(), IoError> {
+    match env.data_read(&index_key(from)) {
+        Ok(bytes) => env.data_write(&index_key(to), &bytes),
+        Err(e) if e.code == "file_not_found" => Ok(()),
         Err(e) => Err(e),
     }
 }
 
 /// Écrit la fiche d'une récupération (appelé par la sauvegarde automatique, avant elle).
-pub(crate) fn note_recovery(
-    env: &dyn Env,
-    id: ProjectId,
-    path: Option<&str>,
-) -> Result<(), IoError> {
+pub(crate) fn note_recovery(env: &dyn Env, at: Place, path: Option<&str>) -> Result<(), IoError> {
     let entry = IndexEntry {
         path: path.map(str::to_owned),
     };
     let bytes = serde_json::to_vec(&entry).unwrap_or_default();
-    env.data_write(&index_key(id), &bytes)
+    env.data_write(&index_key(at), &bytes)
 }
 
 /// Retire la fiche d'une récupération (projet enregistré, fermé ou récupération abandonnée).
-pub(crate) fn forget(ws: &Workspace, id: ProjectId) {
-    let _ = ws.env().data_delete(&index_key(id));
+pub(crate) fn forget(ws: &Workspace, at: Place) {
+    let _ = ws.env().data_delete(&index_key(at));
 }
 
 // --- Marque de session (REQ-02) --------------------------------------------------------------
@@ -113,6 +123,9 @@ pub struct ListInput {}
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct RecoveryItem {
     pub project_id: ProjectId,
+    /// Numéro de la récupération, à redonner à `recovery.open` et `recovery.discard` : un projet
+    /// ouvert plusieurs fois en a plusieurs.
+    pub slot: u32,
     /// Nom du projet dans la récupération (vide si elle est illisible).
     pub name: String,
     /// Fichier du projet que la récupération reprend ; absent pour un projet jamais enregistré.
@@ -123,6 +136,13 @@ pub struct RecoveryItem {
     pub saved_at: Option<Timestamp>,
     /// Plus récente que le fichier du projet (ou fichier absent).
     pub newer_than_file: bool,
+    /// Pas plus récente que son fichier, mais avec du travail qu'il ne contient pas : ce projet était
+    /// ouvert deux fois, et l'autre a été enregistré après.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub missing_from_file: bool,
+    /// Tenue par un autre programme où ce projet est ouvert : ni à reprendre, ni à abandonner.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub in_use: bool,
     /// Récupération illisible : gardée, à ouvrir à la main depuis son dossier (REQ-10).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unreadable: bool,
@@ -151,9 +171,17 @@ impl Query<Workspace> for RecoveryList {
         let sheets = env
             .data_list(INDEX_DIR)
             .map_err(IoError::into_command_error)?;
-        for (key, _) in sheets {
-            let Some(id) = indexed(&key) else { continue };
-            let archive = match crate::autosave::read_recovery(env, id) {
+        let mut found: BTreeSet<Place> =
+            sheets.iter().filter_map(|(key, _)| indexed(key)).collect();
+        // Récupération dont la fiche manque : c'est peut-être le seul exemplaire du travail.
+        let folders = match env.data_folders(PROJECTS_DIR) {
+            Err(e) if found.is_empty() => return Err(e.into_command_error()),
+            folders => folders.unwrap_or_default(),
+        };
+        let ids = folders.iter().filter_map(|name| name.parse().ok());
+        found.extend(ids.flat_map(|id| places(env, id)));
+        for at in found {
+            let archive = match crate::autosave::read_recovery(env, at) {
                 Ok(bytes) => read_archive(&bytes).ok(),
                 // Fiche sans récupération (arrêt entre les deux écritures) : ignorée, jamais
                 // retirée ici, car un dossier absent un moment donne la même réponse.
@@ -162,21 +190,26 @@ impl Query<Workspace> for RecoveryList {
                 Err(_) => None,
             };
             let unreadable = archive.is_none();
-            // Fiche refusée : le travail se reprend quand même, sans son fichier d'origine.
-            let entry = read_entry(env, id).unwrap_or_default();
+            // Fiche absente ou refusée : le travail se reprend quand même, sans son fichier.
+            let entry = read_entry(env, at).unwrap_or_default();
             let saved_at = archive.as_ref().map(|a| a.manifest.saved_at.clone());
-            let file_saved = entry
+            let file = entry
                 .path
                 .as_deref()
                 .and_then(|p| env.read_file(p).ok())
-                .and_then(|b| read_archive(&b).ok())
-                .map(|a| a.manifest.saved_at);
+                .and_then(|b| read_archive(&b).ok());
+            let file_saved = file.as_ref().map(|a| a.manifest.saved_at.clone());
             let newer_than_file = match (&saved_at, &file_saved) {
                 (Some(r), Some(f)) => r > f,
                 _ => true,
             };
+            let missing_from_file = match (&archive, &file) {
+                (Some(r), Some(f)) if !newer_than_file => unsaved_work(r, f),
+                _ => false,
+            };
             items.push(RecoveryItem {
-                project_id: id,
+                project_id: at.id,
+                slot: at.slot,
                 name: archive
                     .as_ref()
                     .map(|a| a.project.name.clone())
@@ -184,6 +217,8 @@ impl Query<Workspace> for RecoveryList {
                 path: entry.path,
                 saved_at,
                 newer_than_file,
+                missing_from_file,
+                in_use: crate::autosave::in_use(ws, at),
                 unreadable,
             });
         }
@@ -201,6 +236,14 @@ impl Query<Workspace> for RecoveryList {
 #[serde(deny_unknown_fields)]
 pub struct OpenInput {
     pub project_id: ProjectId,
+    /// Récupération visée (`recovery.list`) ; absente : la première.
+    #[serde(default = "first_slot")]
+    #[schemars(range(min = 1))]
+    pub slot: u32,
+    /// Lire seulement, pour comparer : la récupération reste à reprendre ou à abandonner, et le
+    /// document n'est pas marqué modifié.
+    #[serde(default)]
+    pub preview: bool,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -216,23 +259,28 @@ impl CommandInfo for RecoveryOpen {
     type Output = OpenOutput;
     const NAME: &'static str = "recovery.open";
     const SUMMARY_KEY: &'static str = "recovery-open-summary";
-    const ERRORS: &'static [&'static str] = &["recovery_not_found", "recovery_unreadable"];
+    const ERRORS: &'static [&'static str] = &[
+        "recovery_not_found",
+        "recovery_in_use",
+        "recovery_unreadable",
+    ];
 }
 impl Session<Workspace> for RecoveryOpen {
     fn run(&self, input: OpenInput, ws: &mut Workspace) -> Result<OpenOutput, CommandError> {
         let id = input.project_id;
-        let key = recovery_key(id);
+        let (at, claim) = free_place(ws, id, input.slot)?;
+        let key = at.key();
         // Déplacement refusé : la récupération se lit où elle est.
-        let _ = crate::autosave::settle(ws.env(), id);
-        let bytes = crate::autosave::read_recovery(ws.env(), id).map_err(|e| unread(id, &e))?;
+        let _ = crate::autosave::settle(ws.env(), at);
+        let bytes = crate::autosave::read_recovery(ws.env(), at).map_err(|e| unread(id, &e))?;
         // Illisible (REQ-10) : rien n'est retiré, le dossier est donné pour l'ouvrir à la main.
         let (mut document, mut warnings, _, _) =
             load_document(&bytes, &key).map_err(|e| unreadable(id, &e.code))?;
-        // Lié au chemin d'origine, sans l'écrire (REQ-04) : « Enregistrer » le fera. Fiche refusée,
-        // ou chemin d'une récupération ouverte à la main : le travail s'ouvre sans fichier.
-        document.path = match read_entry(ws.env(), id) {
-            Ok(entry) => entry.path,
-            Err(_) => {
+        // Lié au chemin d'origine, sans l'écrire (REQ-04) : « Enregistrer » le fera. Fiche absente ou
+        // refusée, ou chemin d'une récupération ouverte à la main : le travail s'ouvre sans fichier.
+        document.path = match read_entry(ws.env(), at) {
+            Some(entry) => entry.path,
+            None => {
                 warnings.push(crate::file::path_unknown());
                 None
             }
@@ -246,8 +294,10 @@ impl Session<Workspace> for RecoveryOpen {
             warnings.push(crate::file::path_unknown());
         }
         let doc = ws.insert(document);
-        ws.touch(&doc);
-        crate::autosave::recovered(ws, &doc);
+        if !input.preview {
+            ws.touch(&doc);
+            crate::autosave::recovered(ws, &doc, at, claim);
+        }
         Ok(OpenOutput { doc, warnings })
     }
 }
@@ -258,6 +308,10 @@ impl Session<Workspace> for RecoveryOpen {
 #[serde(deny_unknown_fields)]
 pub struct DiscardInput {
     pub project_id: ProjectId,
+    /// Récupération visée (`recovery.list`) ; absente : la première.
+    #[serde(default = "first_slot")]
+    #[schemars(range(min = 1))]
+    pub slot: u32,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -272,18 +326,45 @@ impl CommandInfo for RecoveryDiscard {
     type Output = DiscardOutput;
     const NAME: &'static str = "recovery.discard";
     const SUMMARY_KEY: &'static str = "recovery-discard-summary";
-    const ERRORS: &'static [&'static str] = &["recovery_not_found", "io_error"];
+    const ERRORS: &'static [&'static str] = &["recovery_not_found", "recovery_in_use", "io_error"];
 }
 impl Session<Workspace> for RecoveryDiscard {
     fn run(&self, input: DiscardInput, ws: &mut Workspace) -> Result<DiscardOutput, CommandError> {
         let id = input.project_id;
+        // Gardée jusqu'à la fin : relâchée avant l'effacement, un autre programme pourrait y écrire.
+        let (at, _claim) = free_place(ws, id, input.slot)?;
         // Archive datée (REQ-05) que la limite du nombre d'archives n'efface pas.
-        let archived_as = crate::autosave::archive_recovery(ws.env(), id)
+        let archived_as = crate::autosave::archive_recovery(ws.env(), at)
             .map_err(IoError::into_command_error)?
             .ok_or_else(|| not_found(id))?;
-        crate::autosave::forget_recovery(ws, id);
+        crate::autosave::forget_recovery(ws, at);
         Ok(DiscardOutput { archived_as })
     }
+}
+
+fn first_slot() -> u32 {
+    FIRST_SLOT
+}
+
+/// Place demandée et sa réservation, si aucun autre programme ne la tient.
+fn free_place(ws: &Workspace, id: ProjectId, slot: u32) -> Result<(Place, Claim), CommandError> {
+    let at = Place { id, slot };
+    let claim = crate::autosave::claim(ws, at).ok_or_else(|| busy(id).at("/project_id"))?;
+    Ok((at, claim))
+}
+
+/// Récupération tenue par un autre programme où le projet est ouvert.
+pub(crate) fn busy(id: ProjectId) -> CommandError {
+    CommandError::new("recovery_in_use").param("project_id", id.to_string())
+}
+
+/// La récupération contient des opérations que le fichier n'a pas.
+pub(crate) fn unsaved_work(recovery: &OpenedArchive, file: &OpenedArchive) -> bool {
+    let applied = |a: &OpenedArchive| -> BTreeSet<String> {
+        let jsonl = a.extra.get(HISTORY_FILE).map(Vec::as_slice);
+        crate::history::applied_ids(jsonl.unwrap_or_default())
+    };
+    !applied(recovery).is_subset(&applied(file))
 }
 
 fn not_found(id: ProjectId) -> CommandError {

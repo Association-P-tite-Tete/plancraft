@@ -450,7 +450,9 @@ fn req07_req10_defect() {
     // Suppr retire le désordre choisi, annulable.
     let sel = json!({ "doc": doc, "object_ids": [id] });
     d.execute("selection.set", sel).unwrap();
+    let lines = d.log_len();
     d.edit_action("delete").unwrap();
+    assert_eq!(d.log_len(), lines + 1, "une seule ligne au journal");
     let list = d.execute("defect.list", json!({ "doc": doc })).unwrap();
     assert_eq!(list["defects"], json!([]));
     d.undo().unwrap();

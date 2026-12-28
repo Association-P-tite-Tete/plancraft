@@ -89,8 +89,8 @@ The walls and roof of a dormer are drawn without thickness until you give one:
 PlanCraft suggests none. It is taken inwards: the dormer keeps its size seen from outside, and the window
 drawn by default shrinks if needed, without changing shape, to stay whole between the side walls and
 under the roof. Thicknesses that leave no room for the window are refused. A window whose size you chose
-is never changed. The 3D view, sections, quantities and 3D printing use the thickness; IFC export does
-not yet. Clear the field to remove it.
+is never changed. The 3D view, sections, quantities, 3D printing and IFC export use the
+thickness. Clear the field to remove it.
 
 ## "Check the roof" in the bottom bar
 

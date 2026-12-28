@@ -79,6 +79,9 @@ impl Env for ExampleEnv {
     fn write_file_atomic(&self, _: &str, _: &[u8]) -> Result<(), crate::IoError> {
         Ok(())
     }
+    fn data_delete(&self, _: &str) -> Result<(), crate::IoError> {
+        Ok(())
+    }
 }
 
 /// Assistant des exemples (S14.13) : sans fournisseur, il répond par la question de l'exemple.

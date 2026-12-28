@@ -14,6 +14,7 @@ mod layout;
 #[cfg(target_os = "linux")]
 mod linux;
 mod menu;
+mod reveal;
 mod view;
 
 use std::collections::BTreeMap;
@@ -243,6 +244,7 @@ impl Shell {
                 let scenario = std::env::var_os("PLANCRAFT_SMOKE_SCENARIO").is_some();
                 let doc = d.status().doc;
                 let view3d = d.execute("view.3d.get", json!({ "doc": doc })).ok();
+                let openings = d.execute("opening.list", json!({ "doc": doc })).ok();
                 json!({
                     "scenario": scenario,
                     "inspector": d.inspector().ok().flatten(),
@@ -251,6 +253,7 @@ impl Shell {
                     "status": d.status(),
                     "levels": d.levels().ok(),
                     "view3d": view3d,
+                    "openings": openings,
                     "log": log,
                     "lang": d.lang(),
                     "panels": PANELS,
@@ -520,9 +523,19 @@ fn ui_compare_variants(
         .map_err(err)
 }
 
+/// Outil pris dans un panneau ; le clavier passe à la vue, où l'outil lit ses touches (F et G
+/// d'une porte, distance tapée, Échap) sans clic préalable.
 #[tauri::command]
-fn ui_set_tool(shell: tauri::State<'_, Arc<Shell>>, name: String) -> Result<(), String> {
+fn ui_set_tool(
+    app: tauri::AppHandle,
+    shell: tauri::State<'_, Arc<Shell>>,
+    name: String,
+    by_keyboard: Option<bool>,
+) -> Result<(), String> {
     shell.desktop().set_tool(&name).map_err(err)?;
+    // Par le relais clavier de la vue : sous Windows et macOS, la fenêtre ne reprend pas les touches
+    // au panneau cliqué.
+    give_focus(&app, "views", !by_keyboard.unwrap_or_default());
     shell.refresh();
     Ok(())
 }
@@ -750,6 +763,12 @@ fn ui_open_recent(app: tauri::AppHandle, path: String) {
     actions::open_path(&app, &path);
 }
 
+/// Ouvre un travail mis de côté (S25.10), après la question si le projet affiché est modifié.
+#[tauri::command]
+fn ui_open_kept(app: tauri::AppHandle, project_id: String, archive_id: String) {
+    actions::open_kept(&app, project_id, archive_id);
+}
+
 /// Fenêtre Préférences (S25.2) : schéma, groupes et valeurs.
 #[tauri::command]
 fn ui_prefs(shell: tauri::State<'_, Arc<Shell>>) -> Result<Value, String> {
@@ -810,6 +829,20 @@ async fn ui_print(app: tauri::AppHandle, sheet_ids: Option<Vec<String>>) -> Resu
     export::print(&app, sheet_ids)
 }
 
+/// Montre un fichier écrit par PlanCraft depuis son ouverture dans le gestionnaire de fichiers du système, sélectionné. Hors du fil de
+/// la fenêtre : le gestionnaire peut mettre du temps à répondre.
+#[tauri::command]
+async fn ui_reveal(shell: tauri::State<'_, Arc<Shell>>, path: String) -> Result<(), UiError> {
+    let (written, missing) = {
+        let d = shell.desktop();
+        (d.wrote(&path), d.missing_file(&path))
+    };
+    if !written {
+        return Err(missing);
+    }
+    reveal::reveal(&path).map_err(|_| missing)
+}
+
 #[tauri::command]
 fn ui_close_dialog(window: tauri::Window) {
     let _ = window.close();
@@ -861,6 +894,11 @@ pub fn focus_region(app: &tauri::AppHandle, from: &str, back: bool) {
 
 /// Donne le focus du clavier à la zone `to` ; pour `views`, à la vue de dessin par son relais.
 pub fn focus_on(app: &tauri::AppHandle, to: &str) {
+    give_focus(app, to, false);
+}
+
+/// `quiet` : focus venu d'un clic de souris, que la zone ne signale pas.
+fn give_focus(app: &tauri::AppHandle, to: &str, quiet: bool) {
     let Some(w) = app
         .get_window(MAIN)
         .and_then(|window| window.get_webview(to))
@@ -870,7 +908,7 @@ pub fn focus_on(app: &tauri::AppHandle, to: &str) {
     if let Err(e) = w.set_focus() {
         eprintln!("plancraft : focus de la zone {to} : {e}");
     }
-    let _ = app.emit(FOCUS_REGION, to);
+    let _ = app.emit(FOCUS_REGION, json!({ "to": to, "quiet": quiet }));
 }
 
 #[tauri::command]
@@ -1007,6 +1045,7 @@ fn main() {
             ui_create_project,
             ui_forget_recent,
             ui_open_recent,
+            ui_open_kept,
             ui_prefs,
             ui_set_pref,
             ui_reset_prefs,
@@ -1020,6 +1059,7 @@ fn main() {
             ui_export_status,
             ui_export_cancel,
             ui_print,
+            ui_reveal,
             ui_close_dialog,
             ui_help,
             ui_open_url,
@@ -1037,6 +1077,11 @@ fn main() {
         .setup(move |app| {
             let shell = setup_shell.clone();
             *shell.app.lock().unwrap_or_else(|e| e.into_inner()) = Some(app.handle().clone());
+            // Fichier donné sans dossier : dans les documents, pas là où l'application a été lancée.
+            let paths = app.path();
+            if let Ok(dir) = paths.document_dir().or_else(|_| paths.home_dir()) {
+                shell.desktop().set_files_dir(dir);
+            }
             app.wry_plugin(input::Input::new(shell.clone(), app.handle().clone()));
             let menu = menu::build(app.handle(), &shell)?;
             app.set_menu(menu)?;

@@ -303,6 +303,9 @@ fn store_file(
             .param("max", max)
             .at("/file_path"));
     }
+    // Rapport photographié : sans la position ni l'appareil.
+    let bytes = plancraft_io::metadata::strip(&bytes, false)
+        .map_err(|e| crate::file::image_refused(e, path).at("/file_path"))?;
     let id = sha256_hex(&bytes);
     let name = path
         .rsplit(['/', '\\'])
@@ -470,6 +473,8 @@ impl CommandInfo for DiagnosticAdd {
         "unknown_diagnostic_type",
         "lot_not_found",
         "unsupported_media_type",
+        "unsupported_image",
+        "image_too_many_pixels",
         "asset_not_found",
         "asset_too_large",
         "file_not_found",
@@ -599,6 +604,8 @@ impl CommandInfo for DiagnosticUpdate {
         "unknown_diagnostic_type",
         "lot_not_found",
         "unsupported_media_type",
+        "unsupported_image",
+        "image_too_many_pixels",
         "asset_not_found",
         "asset_too_large",
         "file_not_found",

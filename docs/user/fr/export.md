@@ -11,7 +11,8 @@ Un export fait un fichier que les autres peuvent ouvrir sans PlanCraft. Votre pr
 1. Ouvrez **{{t:menu-file-export}}** (Ctrl+E).
 2. Choisissez un format, puis ses options.
 3. Pour un PDF, cochez les feuilles voulues.
-4. Cliquez **{{t:export-dialog-export}}**. Dans le navigateur, le fichier arrive dans vos
+4. Cliquez **{{t:export-dialog-export}}**. PlanCraft dit dans quel dossier est le fichier ;
+   **{{t:export-dialog-reveal}}** (Finder sur Mac) l'y montre. Dans le navigateur, il arrive dans vos
    téléchargements.
 
 ![Export](/guide/captures/fr/export.png)
@@ -28,6 +29,12 @@ Un export fait un fichier que les autres peuvent ouvrir sans PlanCraft. Votre pr
 | Un logiciel de 3D | glTF ou OBJ |
 | Voir la maison en réalité augmentée sur un téléphone | USDZ |
 | Une maquette à l'imprimante 3D | STL ou 3MF, avec une échelle à choisir |
+
+L'IFC contient les murs, planchers, ouvertures, pièces, toitures, garde-corps, faux plafonds et doublages,
+le mobilier, les sanitaires, l'électricité, les canalisations, le chauffage et la ventilation. Les pignons,
+les lucarnes et les fenêtres de toit y sont aussi ; une lucarne y est dessinée par ses surfaces, avec
+l'épaisseur des parois où vous l'avez saisie, et la porte-fenêtre d'une terrasse de toit y est une fenêtre. La charpente, les plans de
+travail et les coffrages n'y sont pas encore. Un escalier y figure sans sa forme.
 
 ## Imprimer
 

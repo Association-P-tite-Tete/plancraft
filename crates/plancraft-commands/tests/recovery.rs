@@ -463,6 +463,19 @@ fn ouverte_a_la_main_depuis_le_stockage() {
         assert_eq!(e.code, "path_reserved");
     }
     assert!(stored.exists());
+    // Même dossier écrit avec une autre casse.
+    #[cfg(any(windows, target_os = "macos"))]
+    for path in [
+        "DATA/projects/essai/copie.plancraft",
+        "data/Projects/ESSAI/copie.plancraft",
+    ] {
+        let e = run(
+            "project.save",
+            json!({ "doc": doc, "path": dir.join(path) }),
+        )
+        .unwrap_err();
+        assert_eq!(e.code, "path_reserved", "{path}");
+    }
     // Dossier des projets déplacé sur un autre disque, un lien à sa place.
     #[cfg(unix)]
     {
@@ -592,4 +605,62 @@ fn req08_aucun_acces_reseau() {
     for word in ["http_get", "TcpStream", "ureq", "reqwest", "UdpSocket"] {
         assert!(!src.contains(word), "{word}");
     }
+}
+
+/// Travail mis de côté : vu sans ouvrir de projet, rouvert, puis supprimé seulement à la demande
+/// (#777).
+#[test]
+fn travail_mis_de_cote_liste_et_supprime() {
+    use plancraft_commands::SystemEnv;
+    let dir = std::env::temp_dir().join(format!("plancraft-cote-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let env = Arc::new(SystemEnv::with_data_dir(&dir));
+    let reg = registry();
+    let mut ws = Workspace::new(env.clone());
+    let mut run = |name: &str, input: Value| reg.execute(name, input, &mut ws).map(|o| o.output);
+    assert_eq!(run("archive.kept", json!({})).unwrap()["items"], json!([]));
+    let doc = run("project.new", json!({"name": "Maison"})).unwrap()["doc"].clone();
+    let file = dir.join("maison.plancraft");
+    run("project.save", json!({"doc": doc, "path": file})).unwrap();
+    let bytes = std::fs::read(&file).unwrap();
+    let id = plancraft_model::read_archive(&bytes).unwrap().project.id;
+    let archives = format!("projects/{id}/archives");
+    let put = |name: &str, bytes: &[u8]| {
+        let key = format!("{archives}/{name}.plancraft");
+        env.data_write(&key, bytes).unwrap();
+    };
+    put("001796630400000-kept", &bytes);
+    put("000000000000001-kept", b"abime");
+    put("001796630400001", &bytes);
+    let items = run("archive.kept", json!({})).unwrap()["items"].clone();
+    assert_eq!(items.as_array().unwrap().len(), 2, "{items}");
+    assert_eq!(items[0]["name"], "Maison");
+    assert_eq!(items[1]["unreadable"], true);
+
+    let target = json!({"project_id": id, "archive_id": items[0]["archive_id"]});
+    let opened = run("archive.restore", target.clone()).unwrap()["doc"].clone();
+    let e = run("project.save", json!({ "doc": opened })).unwrap_err();
+    assert_eq!(e.code, "path_required", "ouvert sans fichier");
+    for wrong in [
+        json!({"archive_id": "recovery"}),
+        json!({"doc": doc, "project_id": id, "archive_id": "recovery"}),
+    ] {
+        assert_eq!(
+            run("archive.restore", wrong).unwrap_err().code,
+            "invalid_input"
+        );
+    }
+
+    for _ in 0..2 {
+        run("archive.delete", target.clone()).unwrap();
+    }
+    let items = run("archive.kept", json!({})).unwrap()["items"].clone();
+    assert_eq!(items.as_array().unwrap().len(), 1, "{items}");
+    for wrong in ["recovery", "../recovery", "001796630400001/../../recovery"] {
+        let input = json!({"project_id": id, "archive_id": wrong});
+        let e = run("archive.delete", input).unwrap_err();
+        assert_eq!(e.code, "archive_not_found", "{wrong}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }

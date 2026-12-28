@@ -76,13 +76,15 @@ pub fn real(x: f64) -> String {
 }
 
 /// Chaîne STEP : apostrophes doublées, barres obliques inverses doublées, caractères hors ASCII
-/// imprimable encodés en `\X2\…\X0\` (UTF-16, hexadécimal majuscule).
+/// imprimable encodés en `\X2\…\X0\` (quatre chiffres hexadécimaux majuscules), ou en
+/// `\X4\…\X0\` (huit chiffres) hors du plan de base.
 pub fn string(s: &str) -> String {
     let mut out = String::from("'");
     let mut wide = String::new();
-    let flush = |out: &mut String, wide: &mut String| {
+    let mut long = false;
+    let flush = |out: &mut String, wide: &mut String, long: bool| {
         if !wide.is_empty() {
-            out.push_str("\\X2\\");
+            out.push_str(if long { "\\X4\\" } else { "\\X2\\" });
             out.push_str(wide);
             out.push_str("\\X0\\");
             wide.clear();
@@ -90,20 +92,25 @@ pub fn string(s: &str) -> String {
     };
     for c in s.chars() {
         if (' '..='~').contains(&c) {
-            flush(&mut out, &mut wide);
+            flush(&mut out, &mut wide, long);
             match c {
                 '\'' => out.push_str("''"),
                 '\\' => out.push_str("\\\\"),
                 _ => out.push(c),
             }
         } else {
-            let mut buf = [0u16; 2];
-            for u in c.encode_utf16(&mut buf) {
-                let _ = write!(wide, "{u:04X}");
+            let code = u32::from(c);
+            if long != (code > 0xffff) {
+                flush(&mut out, &mut wide, long);
+                long = !long;
             }
+            let _ = match long {
+                true => write!(wide, "{code:08X}"),
+                false => write!(wide, "{code:04X}"),
+            };
         }
     }
-    flush(&mut out, &mut wide);
+    flush(&mut out, &mut wide, long);
     out.push('\'');
     out
 }
@@ -255,6 +262,10 @@ mod tests {
         assert_eq!(real(0.1 + 0.2), "0.3");
         assert_eq!(string("l'été"), "'l''\\X2\\00E9\\X0\\t\\X2\\00E9\\X0\\'");
         assert_eq!(string("a\\b"), "'a\\\\b'");
+        assert_eq!(
+            string("é🏠é"),
+            "'\\X2\\00E9\\X0\\\\X4\\0001F3E0\\X0\\\\X2\\00E9\\X0\\'"
+        );
     }
 
     #[test]

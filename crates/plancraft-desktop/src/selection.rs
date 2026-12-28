@@ -714,11 +714,9 @@ impl Desktop {
                 let (ids, defects, dimensions) = self
                     .project_of_doc(|p| (deletable(p, &ids), defects(p, &ids), dimensions(p, &ids)))
                     .unwrap_or_default();
-                if defects.is_empty() && dimensions.is_empty() {
-                    if !ids.is_empty() {
-                        self.execute("edit.delete", json!({ "doc": doc, "ids": ids }))?;
-                    }
-                    return Ok(());
+                // Une seule commande : ni groupe, ni ligne de plus au journal.
+                if defects.len() + dimensions.len() + usize::from(!ids.is_empty()) <= 1 {
+                    return self.delete_all(&doc, &ids, &defects, &dimensions);
                 }
                 // Un désordre (S24.19) ou une cote a sa propre commande : groupées, elles
                 // s'annulent en une fois (S24.17/REQ-14).
