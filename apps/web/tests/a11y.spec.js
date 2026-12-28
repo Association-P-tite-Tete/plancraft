@@ -170,6 +170,35 @@ for (const theme of ["light", "dark"]) {
   });
 }
 
+// Renommer une pièce depuis la liste : Échap et Entrée restent au champ, l'outil en cours garde
+// sa place dans le plan (#812).
+test("S24.7 : renommer une pièce ne quitte pas l'outil en cours", async ({ page }) => {
+  await start(page);
+  await room(page);
+  await ui(page, "ui.layout.set", { slots: { left: [], right: ["rooms"], bottom: [] } });
+  const tool = () => page.evaluate(() => window.plancraft.backend.raw("ui_state").status.tool);
+  await page.locator("[data-region=view], canvas").first().focus();
+  await page.keyboard.press("p");
+  await expect.poll(tool).toBe("door");
+  const name = page.locator("[data-room-select]").first();
+  const field = page.locator("[data-room-name-input]");
+  await name.dblclick();
+  await expect(field).toBeFocused();
+  await page.keyboard.type("Autre");
+  await page.keyboard.press("Escape");
+  await expect(field).toHaveCount(0);
+  await expect(name).toBeFocused();
+  expect(await tool()).toBe("door");
+  await name.dblclick();
+  await expect(field).toBeFocused();
+  await page.keyboard.type("Bureau");
+  await page.keyboard.press("Enter");
+  await expect(name).toHaveText("Bureau");
+  await expect(field).toHaveCount(0);
+  await expect(name).toBeFocused();
+  expect(await tool()).toBe("door");
+});
+
 for (const theme of ["light", "dark"]) {
   test(`REQ-03, REQ-05 : écran d'accueil et assistant de nouveau projet, thème ${theme}`, async ({ page }) => {
     await open(page);

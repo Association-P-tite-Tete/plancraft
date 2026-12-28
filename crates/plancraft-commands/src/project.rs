@@ -23,6 +23,10 @@ pub trait Env: Send + Sync {
     fn now_millis(&self) -> i64;
     /// 10 octets aléatoires pour un identifiant UUID v7.
     fn random_bytes(&self) -> [u8; 10];
+    /// Système et processeur de l'ordinateur ; `None` pour un hôte qui n'en dit rien (navigateur).
+    fn system(&self) -> Option<String> {
+        None
+    }
     /// Lit un fichier de l'hôte.
     fn read_file(&self, path: &str) -> Result<Vec<u8>, IoError> {
         Err(IoError::unsupported(path))
@@ -283,6 +287,11 @@ impl Drop for SystemEnv {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Env for SystemEnv {
+    fn system(&self) -> Option<String> {
+        use std::env::consts::{ARCH, OS};
+        Some(format!("{OS} {ARCH}"))
+    }
+
     fn now_millis(&self) -> i64 {
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -722,6 +731,11 @@ impl Workspace {
         uuid::Builder::from_unix_timestamp_millis(ms, &self.env.random_bytes()).into_uuid()
     }
 
+    /// Système de l'hôte, s'il le dit ([`Env::system`]).
+    pub fn system(&self) -> Option<String> {
+        self.env.system()
+    }
+
     /// Instant courant en UTC.
     pub fn now(&self) -> Timestamp {
         Timestamp(format_utc_millis(self.env.now_millis()))
@@ -1087,6 +1101,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::visibility::register(reg)?;
     crate::tree::register(reg)?;
     crate::theme::register(reg)?;
+    crate::about::register(reg)?;
     crate::language::register(reg)?;
     crate::prefs::register(reg)?;
     crate::keymap::register(reg)?;

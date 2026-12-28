@@ -3,6 +3,7 @@
   // habitable de `surface.report` (REQ-01), groupées par niveau avec le total du rapport
   // (REQ-02) ; nom et usage modifiables sur la ligne (REQ-04) ; avertissements traduits avec la
   // règle citée (REQ-05) ; repère « règle non vérifiée » (REQ-11) ; état vide (REQ-12).
+  import { tick } from "svelte";
   import { m2, codeKey, warningText } from "./rooms.js";
 
   let {
@@ -18,6 +19,7 @@
   } = $props();
 
   let editing = $state(null);
+  let field = $state();
   let draft = $state("");
 
   function startRename(room) {
@@ -25,10 +27,25 @@
     draft = room.name;
   }
 
+  // Entrée et Échap retirent le champ : la perte du focus qui suit ne renomme pas une seconde fois.
   function commitRename(room) {
+    if (editing !== room.room_id) return;
     const name = draft.trim();
     editing = null;
     if (name && name !== room.name) onUpdate(room.room_id, { name });
+  }
+
+  // Les deux touches restent au champ : Échap ne quitte pas l'outil en cours dans le plan, et Entrée
+  // n'active pas le nom, qui reprend le focus.
+  async function renameKey(e, room) {
+    if (e.key !== "Enter" && e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    const row = field?.closest("tr");
+    if (e.key === "Enter") commitRename(room);
+    else editing = null;
+    await tick();
+    row?.querySelector("[data-room-select]")?.focus();
   }
 
   let empty = $derived(groups.every((g) => !g.rooms.some((r) => !r.not_closed)));
@@ -64,13 +81,15 @@
           </td>
           <td>
             {#if editing === r.room_id}
+              <!-- svelte-ignore a11y_autofocus -->
               <input
                 data-room-name-input
+                aria-label={t("panel-rooms-name-col")}
                 bind:value={draft}
-                onkeydown={(e) => {
-                  if (e.key === "Enter") commitRename(r);
-                  if (e.key === "Escape") editing = null;
-                }}
+                autofocus
+                onfocus={(e) => e.currentTarget.select()}
+                bind:this={field}
+                onkeydown={(e) => renameKey(e, r)}
                 onblur={() => commitRename(r)}
               />
             {:else}

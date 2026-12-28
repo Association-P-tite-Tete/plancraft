@@ -31,8 +31,8 @@ const READS = new Set([
 /** Actions des boutons qui demandent un fichier : traitées par la page. */
 const FILE_ACTIONS = new Set(["open", "save", "save_as", "close"]);
 
-/** Dialogues ouverts par la page (S24.16) : Exporter, Imprimer. */
-const DIALOGS = new Set(["export", "print"]);
+/** Dialogues ouverts par la page : Exporter, Imprimer (S24.16), À propos. */
+const DIALOGS = new Set(["export", "print", "about"]);
 
 /**
  * @param {{ call(name: string, args: string): string }} app cœur WebAssembly
@@ -130,6 +130,7 @@ export function webBackend(app, page) {
   }
 
   return {
+    reveals: false,
     call,
     raw,
     changed,

@@ -91,7 +91,7 @@ async function start() {
     file: files.run,
     openRecent: (path) => files.openStored(path.replace(/^\//, "")),
     // Sans projet (écran d'accueil), rien à exporter ni à imprimer, comme au bureau.
-    dialog: (name) => (props.dialog = props.backend.raw("ui_state").status.project ? name : null),
+    dialog: (name) => (props.dialog = name === "about" || props.backend.raw("ui_state").status.project ? name : null),
     exportFile: printer.exportFile,
     cancelExport: printer.cancelExport,
     print: printer.print,

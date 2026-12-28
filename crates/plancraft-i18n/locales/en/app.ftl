@@ -17,3 +17,6 @@ app-toolbar = Tools
 # Interface language (S22.2)
 app-language-set-summary = Changes the interface language, applied at once and kept in the user's preferences (never in the project).
 app-language-get-summary = Returns the active interface language and the shipped languages.
+
+# About
+app-about-summary = Returns the PlanCraft version, its publisher, its licence and the address of its website.

@@ -96,6 +96,12 @@ def set_version(new: str, root: pathlib.Path = ROOT) -> list[str]:
     jobs += [(root / "apps/desktop/tauri.conf.json", conf)]
     for d in ("apps/desktop/ui", "apps/web"):
         jobs += [(root / d / "package.json", conf), (root / d / "package-lock.json", npm)]
+    # Exemple de `app.about`, exécuté tel quel pour écrire la documentation des commandes.
+    about = [
+        (rf'("summary": "PlanCraft ){old}(")', 1),
+        (rf'("version": "){old}(")', 1),
+    ]
+    jobs += [(root / "docs/commands.md", about)]
     changed = []
     for path, rules in jobs:
         if not path.exists():

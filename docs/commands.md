@@ -45,7 +45,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Domaine | Commandes |
 | --- | --- |
 | Annotation (`annotation.*`) | [`annotation.delete`](#annotationdelete), [`annotation.leader`](#annotationleader), [`annotation.list`](#annotationlist), [`annotation.restore`](#annotationrestore), [`annotation.text`](#annotationtext), [`annotation.update`](#annotationupdate) |
-| Application (`app.*`) | [`app.language.get`](#applanguageget), [`app.language.set`](#applanguageset) |
+| Application (`app.*`) | [`app.about`](#appabout), [`app.language.get`](#applanguageget), [`app.language.set`](#applanguageset) |
 | Archives (`archive.*`) | [`archive.list`](#archivelist), [`archive.restore`](#archiverestore) |
 | Ressources (`asset.*`) | [`asset.add`](#assetadd), [`asset.remove`](#assetremove), [`asset.thumbnail`](#assetthumbnail) |
 | Assistant intégré (`assistant.*`) | [`assistant.ask`](#assistantask), [`assistant.configure`](#assistantconfigure) |
@@ -356,8 +356,56 @@ projet.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `app.about` | read | Donne la version de PlanCraft, son éditeur, sa licence et l'adresse de son site. |
 | `app.language.get` | read | Donne la langue active de l'interface et les langues livrées. |
 | `app.language.set` | session | Change la langue de l'interface, appliquée tout de suite et gardée dans les préférences de l'utilisateur (jamais dans le projet). |
+
+### `app.about`
+
+**read** : Donne la version de PlanCraft, son éditeur, sa licence et l'adresse de son site.
+
+- En bref : entrée `{}` ; sortie `{name, version, system?, summary, publisher, license, site}` ; lecture
+- `summary` est la ligne à joindre à un signalement (« PlanCraft 0.0.4 (macos aarch64) ») ; `system` manque dans un navigateur
+- Affiché par « À propos de PlanCraft » : menu PlanCraft sur Mac, menu Aide ailleurs, barre des fichiers de la page web
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `license` | texte | oui | Licence, au format SPDX. |
+| `name` | texte | oui | Nom du logiciel. |
+| `publisher` | texte | oui | Association qui édite le logiciel. |
+| `site` | texte | oui | Adresse du site. |
+| `summary` | texte | oui | Ligne à copier dans un signalement : nom, version et système. |
+| `system` | texte ou `null` | non | Système et processeur ; absent dans un navigateur. |
+| `version` | texte | oui | Numéro de version. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command app.about '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "license": "MIT OR Apache-2.0",
+  "name": "PlanCraft",
+  "publisher": "P'tite Tête",
+  "site": "https://plancraft.ptitetete.org",
+  "summary": "PlanCraft 0.0.3",
+  "version": "0.0.3"
+}
+```
+
+Schéma : [`commands/app.about.schema.json`](commands/app.about.schema.json)
 
 ### `app.language.get`
 

@@ -3,6 +3,7 @@
   // des photos (REQ-09), cadrage au clic (REQ-10), photos déposées (REQ-08, REQ-12) et rapport de visite
   // (REQ-11). Tout passe par le registre (`defect.*`, `asset.add`, `visit.report`).
   import { onDestroy } from "svelte";
+  import WrittenFile from "../../export/WrittenFile.svelte";
   import { api, exporter } from "../../../../desktop/ui/src/lib/api.js";
   import { PLAN_VIEW } from "../../rooms/rooms.js";
   import { PHOTO_TYPES, VISIT_REPORT, SHOWN_PHOTOS, sorted, photoType, photoPath, base64, thumbnails } from "./defects.js";
@@ -219,7 +220,7 @@
       {#if report.cancellable}<button type="button" data-defect-report-cancel onclick={cancel}>{t("export-dialog-cancel")}</button>{/if}
     </p>
   {:else if report?.state === "done"}
-    <p class="report" role="status" data-defect-report-state="done">{t("export-dialog-done", { path: report.path ?? "" })}</p>
+    <div class="report" data-defect-report-state="done"><WrittenFile path={report.path ?? ""} {t} /></div>
   {/if}
   {#if !defects.length}
     <p class="empty">{t("defect-panel-empty")}</p>

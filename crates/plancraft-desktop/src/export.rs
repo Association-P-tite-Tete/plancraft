@@ -290,7 +290,7 @@ fn key_part(command: &str) -> String {
 fn translated(lang: &str, e: &CommandError) -> UiError {
     UiError {
         code: e.code.clone(),
-        message: i18n::translate(lang, &e.message_key, &e.params),
+        message: i18n::translate(lang, &e.message_key, &crate::shown_params(e)),
         path: (!e.path.is_empty()).then(|| e.path.clone()),
     }
 }
@@ -812,6 +812,7 @@ impl Desktop {
     /// se fait tout de suite. L'état se lit par [`Desktop::export_status`].
     pub fn export_start(&mut self, req: ExportRequest) -> Result<ExportStatus, UiError> {
         let (format, input) = self.export_begin(&req, false)?;
+        self.note_written(&req.path);
         let job = self.export.clone();
         let mut ws = self.ws().clone();
         ws.set_progress(Some(job.clone() as Arc<dyn Progress>));
