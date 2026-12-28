@@ -321,7 +321,11 @@ fn data_dir() -> std::path::PathBuf {
 /// (REQ-03). Fermer la fenêtre sans choisir garde la récupération. Une fois un projet restauré,
 /// les autres attendent le démarrage suivant : un seul projet s'affiche à la fois.
 pub fn offer_recovery(app: &AppHandle, unclean: bool) {
-    let items = shell(app).desktop().recoveries().unwrap_or_default();
+    let found = shell(app).desktop().recoveries();
+    let items = found.as_ref().cloned().unwrap_or_default();
+    if found.is_err() {
+        report(app, found);
+    }
     let app2 = app.clone();
     let next = move || ask_recovery(&app2, items, 0);
     if unclean {

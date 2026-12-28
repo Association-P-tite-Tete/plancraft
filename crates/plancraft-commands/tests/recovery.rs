@@ -22,6 +22,11 @@ struct SimEnv {
     data_broken: AtomicBool,
     /// Seules les clés qui finissent ainsi sont refusées.
     refused: Mutex<Option<&'static str>>,
+    /// Récupération présente, lecture refusée.
+    recovery_unread: AtomicBool,
+    rename_refused: AtomicBool,
+    sheets_unread: AtomicBool,
+    list_refused: AtomicBool,
 }
 
 impl SimEnv {
@@ -90,14 +95,32 @@ impl Env for SimEnv {
         Ok(())
     }
     fn data_read(&self, key: &str) -> Result<Vec<u8>, IoError> {
-        self.data
-            .lock()
-            .unwrap()
-            .get(key)
-            .cloned()
-            .ok_or_else(|| broken(key))
+        if self.recovery_unread.load(Ordering::SeqCst) && key.ends_with("recovery.plancraft") {
+            return Err(broken(key));
+        }
+        if self.sheets_unread.load(Ordering::SeqCst) && key.starts_with("recoveries/") {
+            return Err(broken(key));
+        }
+        let data = self.data.lock().unwrap();
+        data.get(key).cloned().ok_or_else(|| IoError {
+            code: "file_not_found",
+            path: key.to_owned(),
+            detail: String::new(),
+        })
+    }
+    fn data_rename(&self, from: &str, to: &str) -> Result<(), IoError> {
+        if self.rename_refused.load(Ordering::SeqCst) {
+            return Err(broken(from));
+        }
+        let mut data = self.data.lock().unwrap();
+        let bytes = data.remove(from).unwrap();
+        data.insert(to.to_owned(), bytes);
+        Ok(())
     }
     fn data_list(&self, prefix: &str) -> Result<Vec<(String, u64)>, IoError> {
+        if self.list_refused.load(Ordering::SeqCst) {
+            return Err(broken(prefix));
+        }
         let dir = format!("{}/", prefix.trim_end_matches('/'));
         Ok(self
             .data
@@ -224,9 +247,10 @@ fn sheets(t: &T) -> usize {
 }
 
 /// Arrêt entre la fiche et la récupération, écrites dans cet ordre : la fiche seule n'est pas
-/// proposée, et le démarrage suivant la retire.
+/// proposée. Le démarrage ne la retire pas : un dossier absent un moment ferait perdre celle d'une
+/// vraie récupération.
 #[test]
-fn fiche_seule_ignoree_puis_retiree() {
+fn fiche_seule_ignoree() {
     let mut t = T::new();
     begin_session(&mut t.ws);
     t.run("autosave.configure", json!({"interval_s": 1}));
@@ -241,13 +265,92 @@ fn fiche_seule_ignoree_puis_retiree() {
     let list = |t: &mut T| t.run("recovery.list", json!({}))["items"].clone();
     assert_eq!(list(&mut t), json!([]));
     assert!(begin_session(&mut t.ws));
-    assert_eq!(sheets(&t), 0);
-    assert_eq!(list(&mut t), json!([]));
-    // Une fiche avec sa récupération reste.
-    crashed(&mut t);
-    begin_session(&mut t.ws);
     assert_eq!(sheets(&t), 1);
-    assert_eq!(list(&mut t).as_array().unwrap().len(), 1);
+    assert_eq!(list(&mut t), json!([]));
+}
+
+/// Dossier du projet absent au démarrage, puis revenu : la récupération est de nouveau proposée.
+#[test]
+fn dossier_absent_un_moment() {
+    let mut t = T::new();
+    let folder = format!("projects/{}/", crashed(&mut t));
+    let is_in = |k: &String| k.starts_with(&folder);
+    let gone: Vec<_> = {
+        let mut data = t.env.data.lock().unwrap();
+        let keys: Vec<String> = data.keys().filter(|k| is_in(k)).cloned().collect();
+        keys.into_iter()
+            .map(|k| data.remove_entry(&k).unwrap())
+            .collect()
+    };
+    begin_session(&mut t.ws);
+    let list = |t: &mut T| t.run("recovery.list", json!({}))["items"].clone();
+    assert_eq!(list(&mut t), json!([]));
+    t.env.data.lock().unwrap().extend(gone);
+    t.restart();
+    begin_session(&mut t.ws);
+    let items = list(&mut t);
+    assert_eq!(items.as_array().unwrap().len(), 1);
+    assert_eq!(items[0]["path"], "maison.plancraft");
+}
+
+/// Lecture refusée : la récupération est signalée illisible, pas donnée pour absente ; rien ne bouge
+/// tant qu'elle n'est pas abandonnée, et l'abandonner la range sans la lire.
+#[test]
+fn lecture_refusee() {
+    let mut t = T::new();
+    let id = crashed(&mut t);
+    let key = format!("projects/{id}/recovery.plancraft");
+    let bytes = t.env.data_read(&key).unwrap();
+    let before = t.env.data_keys();
+    t.env.recovery_unread.store(true, Ordering::SeqCst);
+    let items = t.run("recovery.list", json!({}))["items"].clone();
+    assert_eq!(items[0]["unreadable"], true);
+    let input = json!({"project_id": id});
+    let e = t.exec("recovery.open", input.clone()).unwrap_err();
+    assert_eq!(e.code, "recovery_unreadable");
+    t.env.rename_refused.store(true, Ordering::SeqCst);
+    let e = t.exec("recovery.discard", input.clone()).unwrap_err();
+    assert_eq!(e.code, "io_error");
+    assert_eq!(t.env.data_keys(), before);
+    t.env.rename_refused.store(false, Ordering::SeqCst);
+    let out = t.run("recovery.discard", input);
+    let archive = out["archived_as"].as_str().unwrap();
+    let archived = format!("projects/{id}/archives/{archive}.plancraft");
+    assert_eq!(t.env.data_read(&archived).unwrap(), bytes);
+    assert_eq!(sheets(&t), 0);
+}
+
+/// Fiche refusée à la lecture : le travail se reprend quand même, sans fichier, avec un
+/// avertissement ; relue ensuite, elle donne le fichier d'origine.
+#[test]
+fn fiche_illisible() {
+    let mut t = T::new();
+    let id = crashed(&mut t);
+    let input = json!({"project_id": id});
+    t.env.sheets_unread.store(true, Ordering::SeqCst);
+    let items = t.run("recovery.list", json!({}))["items"].clone();
+    assert_eq!(items[0]["name"], "Maison");
+    assert!(items[0].get("unreadable").is_none());
+    let out = t.run("recovery.open", input.clone());
+    assert_eq!(out["warnings"][0]["code"], "save_path_unknown");
+    let doc = out["doc"].as_str().unwrap().to_owned();
+    assert!(t.ws.docs[&doc].path.is_none());
+    let e = t.exec("project.save", json!({ "doc": doc })).unwrap_err();
+    assert_eq!(e.code, "path_required");
+    t.env.sheets_unread.store(false, Ordering::SeqCst);
+    let doc = t.run("recovery.open", input)["doc"].clone();
+    let path = &t.ws.docs[doc.as_str().unwrap()].path;
+    assert_eq!(path.as_deref(), Some("maison.plancraft"));
+}
+
+/// Dossier des fiches refusé : une erreur, pas une liste vide.
+#[test]
+fn liste_refusee() {
+    let mut t = T::new();
+    crashed(&mut t);
+    t.env.list_refused.store(true, Ordering::SeqCst);
+    let e = t.exec("recovery.list", json!({})).unwrap_err();
+    assert_eq!(e.code, "io_error");
 }
 
 /// Arrêt pendant une réécriture : nom et date proposés sont ceux de la récupération en place.
@@ -319,6 +422,70 @@ fn req04_restaurer_sans_ecrire_le_fichier() {
     t.run("project.save", json!({"doc": doc}));
     assert_ne!(sha256_hex(&t.env.file("maison.plancraft")), before);
     assert_eq!(t.run("recovery.list", json!({}))["items"], json!([]));
+}
+
+/// Vrai disque : une récupération ouverte à la main depuis son dossier ne garde pas ce chemin, que
+/// PlanCraft efface ; y enregistrer est refusé et le fichier reste.
+#[test]
+fn ouverte_a_la_main_depuis_le_stockage() {
+    use plancraft_commands::SystemEnv;
+    let dir = std::env::temp_dir().join(format!("plancraft-stockage-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let reg = registry();
+    let mut ws = Workspace::new(Arc::new(SystemEnv::with_data_dir(dir.join("data"))));
+    let mut run = |name: &str, input: Value| reg.execute(name, input, &mut ws).map(|o| o.output);
+    let file = dir.join("maison.plancraft");
+    let new = run("project.new", json!({"name": "Maison"})).unwrap();
+    run("project.save", json!({"doc": new["doc"], "path": file})).unwrap();
+    // Le travail non enregistré, tel que la sauvegarde automatique le range.
+    let stored = dir.join("data/projects/essai/recovery.plancraft");
+    std::fs::create_dir_all(stored.parent().unwrap()).unwrap();
+    std::fs::copy(&file, &stored).unwrap();
+
+    let out = run("project.open", json!({ "path": stored })).unwrap();
+    let codes: Vec<&str> = out["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|w| w["code"].as_str())
+        .collect();
+    assert!(codes.contains(&"save_path_unknown"), "{codes:?}");
+    let doc = out["doc"].clone();
+    let e = run("project.save", json!({ "doc": doc })).unwrap_err();
+    assert_eq!(e.code, "path_required");
+    // Par un autre nom du même fichier, ou à côté : refusé avant d'écrire.
+    for path in [
+        dir.join("data/projects/essai/../essai/recovery.plancraft"),
+        dir.join("data/projects/essai/copie.plancraft"),
+    ] {
+        let e = run("project.save", json!({ "doc": doc, "path": path })).unwrap_err();
+        assert_eq!(e.code, "path_reserved");
+    }
+    assert!(stored.exists());
+    // Dossier des projets déplacé sur un autre disque, un lien à sa place.
+    #[cfg(unix)]
+    {
+        let moved = dir.join("ailleurs");
+        std::fs::rename(dir.join("data/projects"), &moved).unwrap();
+        std::os::unix::fs::symlink(&moved, dir.join("data/projects")).unwrap();
+        for path in [&stored, &moved.join("essai/recovery.plancraft")] {
+            let out = run("project.open", json!({ "path": path })).unwrap();
+            let e = run("project.save", json!({ "doc": out["doc"] })).unwrap_err();
+            assert_eq!(e.code, "path_required");
+            let input = json!({ "doc": doc, "path": path });
+            assert_eq!(
+                run("project.save", input).unwrap_err().code,
+                "path_reserved"
+            );
+        }
+    }
+    let recent = run("recent.list", json!({})).unwrap().to_string();
+    assert!(!recent.contains("recovery.plancraft"), "{recent}");
+    let kept = dir.join("reprise.plancraft");
+    run("project.save", json!({ "doc": doc, "path": kept })).unwrap();
+    assert!(kept.exists() && stored.exists());
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

@@ -3,6 +3,7 @@
 warning-asset-missing = Une ressource du projet est absente du fichier : { $asset_id }.
 warning-poses-off-face = Éléments à reposer contre leur mur : { $count }. Voyez le panneau Conformité, ou lancez lining.refit.
 warning-recovery-available = Une sauvegarde de récupération plus récente que le fichier existe ({ $at }).
+warning-save-path-unknown = Fichier d'origine inconnu : « Enregistrer » vous demandera où ranger ce projet.
 warning-autosave-failed = La sauvegarde de récupération n'a pas pu être écrite : { $detail }.
 warning-archive-failed = La version précédente n'a pas pu être archivée : { $detail }.
 warning-room-not-closed = Pièce non fermée : ses limites ne ferment plus l'espace.

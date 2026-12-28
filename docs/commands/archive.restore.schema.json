@@ -8,6 +8,7 @@
     "file_corrupted",
     "invalid_input",
     "invalid_project",
+    "io_error",
     "schema_too_new"
   ],
   "input": {

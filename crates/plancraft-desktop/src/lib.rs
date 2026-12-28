@@ -457,6 +457,8 @@ pub struct Desktop {
     /// Avertissements de la dernière pose (découpe réduite ou trop près du bord) et son outil,
     /// montrés dans la barre jusqu'à la pose suivante.
     pose_note: Option<(String, String)>,
+    /// Projet ouvert sans son fichier d'origine : document et phrase de la barre d'état.
+    path_note: Option<(String, String)>,
     /// Demande à l'assistant intégré (S14.13), partagée avec le fil qui l'attend.
     ask: Arc<Mutex<proposal::Ask>>,
     /// Objets 3D déposés qui attendent leur licence, dans l'ordre du dépôt.
@@ -619,6 +621,7 @@ impl Desktop {
             shift: false,
             stair_check: None,
             pose_note: None,
+            path_note: None,
             doc: None,
             log: Arc::default(),
             generation: Arc::default(),
@@ -877,7 +880,25 @@ impl Desktop {
     /// Ouvre un fichier `.plancraft` par `project.open` (REQ-03).
     pub fn open(&mut self, path: &str) -> Result<String, UiError> {
         let out = self.execute("project.open", json!({ "path": path }))?;
+        self.note_path(&out);
         self.show(out["doc"].as_str().unwrap_or_default())
+    }
+
+    /// Retient l'avertissement d'un projet ouvert sans son fichier (`save_path_unknown`).
+    fn note_path(&mut self, out: &Value) {
+        let unknown = |w: &&Value| w["code"] == "save_path_unknown";
+        let mut warnings = out["warnings"].as_array().into_iter().flatten();
+        if warnings.find(unknown).is_some() {
+            let text =
+                i18n::translate(&self.lang, "warning-save-path-unknown", &Default::default());
+            self.path_note = Some((out["doc"].as_str().unwrap_or_default().to_owned(), text));
+        }
+    }
+
+    /// Phrase de [`Self::note_path`] tant que le projet affiché n'a pas de fichier.
+    fn path_warning(&self) -> Option<String> {
+        let (doc, text) = self.path_note.as_ref()?;
+        (self.doc.as_ref() == Some(doc) && self.path().is_none()).then(|| text.clone())
     }
 
     /// Démarrage de l'application (S25.10/REQ-02) : pose la marque de session et lance la
@@ -920,6 +941,7 @@ impl Desktop {
         let _pass = pass.lock().unwrap_or_else(|e| e.into_inner());
         let out = self.execute("recovery.open", json!({ "project_id": project_id }))?;
         let doc = out["doc"].as_str().unwrap_or_default().to_owned();
+        self.note_path(&out);
         // Projet déjà affiché : son travail non enregistré est gardé.
         if let Some(old) = &self.doc {
             let mut ws = self.ws();
@@ -1000,6 +1022,7 @@ impl Desktop {
             input["doc"] = doc.clone().into();
         }
         let out = self.execute("file.open_any", input)?;
+        self.note_path(&out["result"]);
         let doc = out["doc"].as_str().unwrap_or_default().to_owned();
         if self.doc.as_deref() != Some(doc.as_str()) {
             self.show(&doc)?;
@@ -4730,9 +4753,9 @@ impl Desktop {
         // l'expression.
         let phases = self.phases();
         #[cfg(not(target_arch = "wasm32"))]
-        let autosave_warning = self.autosave_warning();
+        let autosave_warning = self.autosave_warning().or_else(|| self.path_warning());
         #[cfg(target_arch = "wasm32")]
-        let autosave_warning = None;
+        let autosave_warning = self.path_warning();
         let tool_state = match self.tool {
             Tool::Select => None,
             Tool::Wall(_)

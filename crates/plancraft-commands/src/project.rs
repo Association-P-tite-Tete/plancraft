@@ -52,6 +52,11 @@ pub trait Env: Send + Sync {
         let _ = bytes;
         Err(IoError::unsupported(key))
     }
+    /// Clé du stockage de l'application où se trouve le fichier `path`, s'il y est rangé.
+    fn data_key(&self, path: &str) -> Option<String> {
+        let _ = path;
+        None
+    }
     /// Lit une entrée du stockage de l'application.
     fn data_read(&self, key: &str) -> Result<Vec<u8>, IoError> {
         Err(IoError::unsupported(key))
@@ -59,6 +64,12 @@ pub trait Env: Send + Sync {
     /// Entrées directement sous `prefix` (dossier), avec leur taille, triées par clé.
     fn data_list(&self, prefix: &str) -> Result<Vec<(String, u64)>, IoError> {
         Err(IoError::unsupported(prefix))
+    }
+    /// Déplace une entrée vers une clé libre. Un hôte à fichiers le fait sans la lire : une entrée
+    /// dont la lecture est refusée se déplace quand même.
+    fn data_rename(&self, from: &str, to: &str) -> Result<(), IoError> {
+        self.data_write(to, &self.data_read(from)?)?;
+        self.data_delete(from)
     }
     /// Supprime une entrée ; une entrée absente n'est pas une erreur.
     fn data_delete(&self, key: &str) -> Result<(), IoError> {
@@ -304,9 +315,45 @@ impl Env for SystemEnv {
         let path = self.data_path(key)?;
         let shown = path.display().to_string();
         if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| crate::fs::io_error(&shown, &e))?;
+            crate::fs::create_dir_synced(dir).map_err(|e| crate::fs::io_error(&shown, &e))?;
         }
         crate::fs::write_atomic(&path, bytes).map_err(|e| crate::fs::io_error(&shown, &e))
+    }
+
+    fn data_key(&self, path: &str) -> Option<String> {
+        use std::path::Path;
+        let dir = self.data_dir.as_ref()?.canonicalize().ok()?;
+        let path = Path::new(path);
+        // Liens et casse résolus ; un fichier à créer, d'après son dossier.
+        let full = path.canonicalize().ok().or_else(|| {
+            let parent = path.parent()?;
+            let parent = match parent.as_os_str().is_empty() {
+                true => Path::new("."),
+                false => parent,
+            };
+            Some(parent.canonicalize().ok()?.join(path.file_name()?))
+        })?;
+        let key = |inside: &Path| {
+            let parts = inside.components();
+            let parts = parts.map(|c| c.as_os_str().to_string_lossy().into_owned());
+            parts.collect::<Vec<_>>().join("/")
+        };
+        if let Ok(inside) = full.strip_prefix(&dir) {
+            return Some(key(inside));
+        }
+        // Dossier des projets déplacé ailleurs, un lien à sa place.
+        let projects = dir.join("projects").canonicalize().ok()?;
+        let inside = full.strip_prefix(projects).ok()?;
+        Some(format!("projects/{}", key(inside)))
+    }
+
+    fn data_rename(&self, from: &str, to: &str) -> Result<(), IoError> {
+        let (from, to) = (self.data_path(from)?, self.data_path(to)?);
+        let shown = to.display().to_string();
+        if let Some(dir) = to.parent() {
+            crate::fs::create_dir_synced(dir).map_err(|e| crate::fs::io_error(&shown, &e))?;
+        }
+        crate::fs::rename_synced(&from, &to).map_err(|e| crate::fs::io_error(&shown, &e))
     }
 
     fn data_read(&self, key: &str) -> Result<Vec<u8>, IoError> {

@@ -37,6 +37,7 @@ warning-no-regulatory-check = Project without a country: no regulatory rule was 
 warning-archive-failed = The previous version could not be archived: { $detail }.
 warning-asset-missing = A project asset is missing from the file: { $asset_id }.
 warning-poses-off-face = Elements to set back against their wall: { $count }. See the Compliance panel, or run lining.refit.
+warning-save-path-unknown = Original file unknown: "Save" will ask where to put this project.
 warning-autosave-failed = The recovery save could not be written: { $detail }.
 warning-recovery-available = A recovery save newer than the file exists ({ $at }).
 warning-height-assumed = Room without a defined ceiling: level height assumed.

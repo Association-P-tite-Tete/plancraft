@@ -6,7 +6,8 @@
     "doc_not_found",
     "invalid_input",
     "io_error",
-    "path_required"
+    "path_required",
+    "path_reserved"
   ],
   "input": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",

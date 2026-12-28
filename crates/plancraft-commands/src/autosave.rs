@@ -2,7 +2,8 @@
 //!
 //! Tout est rangé dans le stockage de l'application fourni par l'hôte ([`Env::data_write`]),
 //! par projet : `projects/<project_id>/recovery.plancraft` (récupération après un arrêt
-//! brutal) et `projects/<project_id>/archives/<ms>.plancraft` (versions précédentes du fichier).
+//! brutal) et `projects/<project_id>/archives/<ms>.plancraft` (versions précédentes du fichier ;
+//! `<ms>-kept.plancraft` : récupération mise de côté, jamais effacée).
 //! Le fichier du projet n'est jamais écrit par la sauvegarde automatique (REQ-02).
 //!
 //! `autosave.tick`, appelée à intervalle régulier par le serveur MCP, écrit la récupération des
@@ -56,6 +57,52 @@ fn recovery_key(id: ProjectId) -> String {
     format!("{}/recovery.plancraft", project_dir(id))
 }
 
+/// Récupération en cours d'écriture, tant que l'ancienne, illisible, n'est pas déplacée.
+fn next_key(id: ProjectId) -> String {
+    format!("{}/recovery-next.plancraft", project_dir(id))
+}
+
+/// Lit la récupération du projet ; si elle manque, celle qui allait prendre sa place quand
+/// l'application s'est arrêtée.
+pub(crate) fn read_recovery(env: &dyn Env, id: ProjectId) -> Result<Vec<u8>, IoError> {
+    match env.data_read(&recovery_key(id)) {
+        Err(e) if e.code == "file_not_found" => env.data_read(&next_key(id)).map_err(|_| e),
+        read => read,
+    }
+}
+
+/// Termine un remplacement interrompu par un arrêt brutal : la récupération prête prend la place
+/// libre, ou part dans les archives si l'ancienne n'a pas bougé. Illisible elle aussi, elle se
+/// déplace sans être lue : elle ne bloque pas les sauvegardes suivantes.
+pub(crate) fn settle(env: &dyn Env, id: ProjectId) -> Result<(), IoError> {
+    let (key, next) = (recovery_key(id), next_key(id));
+    let read = env.data_read(&next);
+    if matches!(&read, Err(e) if e.code == "file_not_found") {
+        return Ok(());
+    }
+    if absent(env, &key) {
+        return env.data_rename(&next, &key);
+    }
+    match read {
+        Ok(bytes) => {
+            store_archive(env, id, &bytes)?;
+            env.data_delete(&next)
+        }
+        Err(_) => keep_unread(env, id, &next).map(|_| ()),
+    }
+}
+
+fn absent(env: &dyn Env, key: &str) -> bool {
+    matches!(env.data_read(key), Err(e) if e.code == "file_not_found")
+}
+
+/// Le fichier `path` est une récupération ou une archive : PlanCraft l'efface ou le remplace
+/// lui-même, un projet n'y est jamais enregistré.
+pub(crate) fn is_stored(ws: &Workspace, path: &str) -> bool {
+    let key = ws.env().data_key(path);
+    key.is_some_and(|k| k.starts_with("projects/"))
+}
+
 fn archives_dir(id: ProjectId) -> String {
     format!("{}/archives", project_dir(id))
 }
@@ -80,13 +127,15 @@ fn saved_at(bytes: &[u8]) -> Option<Timestamp> {
     read_archive(bytes).ok().map(|a| a.manifest.saved_at)
 }
 
-/// Date de la récupération du projet si elle est plus récente que `file_saved_at` (REQ-03).
+/// Date de la récupération du projet si elle est plus récente que `file_saved_at` (REQ-03). Lecture
+/// refusée : rien n'est annoncé ici, car un hôte sans stockage répond de même ; `recovery.list` la
+/// signale, et la sauvegarde suivante la range dans les archives.
 pub(crate) fn recovery_newer_than(
     ws: &Workspace,
     project: &Project,
     file_saved_at: &Timestamp,
 ) -> Option<Timestamp> {
-    let bytes = ws.env().data_read(&recovery_key(project.id)).ok()?;
+    let bytes = read_recovery(ws.env(), project.id).ok()?;
     saved_at(&bytes).filter(|at| at > file_saved_at)
 }
 
@@ -140,30 +189,62 @@ fn owner(ws: &Workspace, doc: &str) -> Option<(ProjectId, bool)> {
     Some((d.project.id, d.save_state.owns_recovery))
 }
 
-/// Range la récupération présente, s'il y en a une, dans les archives.
-fn archive_recovery(env: &dyn Env, id: ProjectId) -> Result<(), IoError> {
-    match env.data_read(&recovery_key(id)) {
-        Ok(previous) => store_archive(env, id, &previous).map(|_| ()),
-        Err(_) => Ok(()),
+/// Range la récupération présente dans les archives et rend l'identifiant de l'archive ; `None`
+/// s'il n'y en a pas. Une récupération que le stockage refuse de lire y est déplacée telle quelle :
+/// rien n'est perdu, et elle n'empêche pas les sauvegardes suivantes. Après une erreur, l'appelant
+/// ne doit ni la remplacer ni la retirer.
+pub(crate) fn archive_recovery(env: &dyn Env, id: ProjectId) -> Result<Option<String>, IoError> {
+    let key = recovery_key(id);
+    // Refusé : elle reste où elle est, et n'empêche pas de ranger l'autre.
+    let _ = settle(env, id);
+    match env.data_read(&key) {
+        Ok(previous) => store_archive(env, id, &previous).map(Some),
+        Err(e) if e.code == "file_not_found" => Ok(None),
+        Err(_) => keep_unread(env, id, &key).map(Some),
     }
 }
 
-/// Range `bytes` comme nouvelle archive datée du projet, sans rétention (récupération
-/// abandonnée, S25.10/REQ-05) ; rend son identifiant, celui de l'archive existante si le même
+/// Déplace la récupération `key` dans les archives sans la lire ; rend l'identifiant de l'archive.
+fn keep_unread(env: &dyn Env, id: ProjectId, key: &str) -> Result<String, IoError> {
+    let archive_id = free_archive_id(env, &list(env, id)?) + KEPT;
+    env.data_rename(key, &archive_key(id, &archive_id))?;
+    Ok(archive_id)
+}
+
+/// Fin de l'identifiant d'une récupération mise de côté : elle porte un travail qui n'est peut-être
+/// nulle part ailleurs, et ne compte pas dans le nombre d'archives gardées.
+const KEPT: &str = "-kept";
+
+/// Instant d'une archive, en ms ; `None` si `archive_id` n'en est pas un.
+fn archive_ms(archive_id: &str) -> Option<i64> {
+    let digits = archive_id.strip_suffix(KEPT).unwrap_or(archive_id);
+    let valid = digits.len() == 15 && digits.bytes().all(|b| b.is_ascii_digit());
+    valid.then(|| digits.parse().ok()).flatten()
+}
+
+/// Identifiant libre : instant en ms sur 15 chiffres (tri chronologique).
+fn free_archive_id(env: &dyn Env, existing: &[(String, u64)]) -> String {
+    let mut ms = env.now_millis().max(0);
+    while existing.iter().any(|(a, _)| archive_ms(a) == Some(ms)) {
+        ms += 1;
+    }
+    format!("{ms:015}")
+}
+
+/// Range `bytes`, travail jamais enregistré, comme archive datée du projet que la rétention
+/// n'efface pas (récupération abandonnée, S25.10/REQ-05) ; rend son identifiant, celui de l'archive existante si le même
 /// contenu y est déjà.
-pub(crate) fn store_archive(env: &dyn Env, id: ProjectId, bytes: &[u8]) -> Result<String, IoError> {
+fn store_archive(env: &dyn Env, id: ProjectId, bytes: &[u8]) -> Result<String, IoError> {
     let existing = list(env, id)?;
     let same = |(a, size): &&(String, u64)| {
-        *size == bytes.len() as u64 && env.data_read(&archive_key(id, a)).is_ok_and(|b| b == bytes)
+        a.ends_with(KEPT)
+            && *size == bytes.len() as u64
+            && env.data_read(&archive_key(id, a)).is_ok_and(|b| b == bytes)
     };
     if let Some((archive_id, _)) = existing.iter().find(same) {
         return Ok(archive_id.clone());
     }
-    let mut ms = env.now_millis().max(0);
-    while existing.iter().any(|(a, _)| *a == format!("{ms:015}")) {
-        ms += 1;
-    }
-    let archive_id = format!("{ms:015}");
+    let archive_id = free_archive_id(env, &existing) + KEPT;
     env.data_write(&archive_key(id, &archive_id), bytes)?;
     Ok(archive_id)
 }
@@ -183,16 +264,12 @@ pub(crate) fn archive_previous(ws: &Workspace, id: ProjectId, path: &str) -> Res
         Err(e) => return Err(warning("archive_failed", &e)),
     };
     let existing = list(env, id).map_err(|e| warning("archive_failed", &e))?;
-    // Identifiant : instant en ms sur 15 chiffres (tri chronologique), unique.
-    let mut ms = env.now_millis().max(0);
-    while existing.iter().any(|(a, _)| *a == format!("{ms:015}")) {
-        ms += 1;
-    }
-    let archive_id = format!("{ms:015}");
+    let archive_id = free_archive_id(env, &existing);
     env.data_write(&archive_key(id, &archive_id), &previous)
         .map_err(|e| warning("archive_failed", &e))?;
     let mut all = existing;
     all.push((archive_id, previous.len() as u64));
+    all.retain(|(a, _)| !a.ends_with(KEPT));
     all.sort();
     let excess = all.len().saturating_sub(keep);
     for (old, _) in &all[..excess] {
@@ -210,8 +287,7 @@ fn list(env: &dyn Env, id: ProjectId) -> Result<Vec<(String, u64)>, IoError> {
         .filter_map(|(key, size)| {
             let name = key.strip_prefix(&dir)?.trim_start_matches('/');
             let stem = name.strip_suffix(".plancraft")?;
-            (stem.len() == 15 && stem.bytes().all(|b| b.is_ascii_digit()))
-                .then(|| (stem.to_owned(), size))
+            archive_ms(stem).map(|_| (stem.to_owned(), size))
         })
         .collect();
     out.sort();
@@ -227,7 +303,7 @@ pub struct ConfigureInput {
     /// Intervalle en secondes (1 à 86 400).
     #[schemars(range(min = 1, max = 86400))]
     pub interval_s: Option<u32>,
-    /// Archives gardées par projet (0 à 1 000).
+    /// Archives gardées par projet (0 à 1 000), sans compter les récupérations mises de côté.
     #[schemars(range(max = 1000))]
     pub keep_archives: Option<u32>,
 }
@@ -415,15 +491,54 @@ impl Snapshot {
     fn write_to(&self, key: &str) -> Result<(), Warning> {
         let (env, id) = (self.env.as_ref(), self.project.id);
         let bytes = self.bytes()?;
+        let mut unread = false;
         if self.foreign {
             // Récupération que l'utilisateur n'a pas reprise : gardée comme archive datée.
-            archive_recovery(env, id).map_err(|e| self.failed(e.path, e.detail))?;
+            let settled = settle(env, id);
+            match env.data_read(key) {
+                Ok(previous) => store_archive(env, id, &previous).map(|_| ()),
+                Err(e) => {
+                    unread = e.code != "file_not_found";
+                    // Son remplacement écrit d'abord à la place de l'autre : il la faut libre.
+                    if unread {
+                        settled
+                    } else {
+                        Ok(())
+                    }
+                }
+            }
+            .map_err(|e| self.failed(e.path, e.detail))?;
         }
-        // La fiche d'abord : arrêté entre les deux, une fiche seule est ignorée, alors qu'une
-        // récupération sans fiche ne serait jamais proposée.
-        crate::recovery::note_recovery(env, id, self.path.as_deref())
-            .and_then(|()| env.data_write(key, &bytes))
-            .map_err(|e| self.failed(e.path, e.detail))
+        let written = if unread {
+            self.replace_unread(env, key, &bytes)
+        } else {
+            // La fiche d'abord : arrêté entre les deux, une fiche seule est ignorée, alors qu'une
+            // récupération sans fiche ne serait jamais proposée.
+            crate::recovery::note_recovery(env, id, self.path.as_deref())
+                .and_then(|()| env.data_write(key, &bytes))
+        };
+        written.map_err(|e| self.failed(e.path, e.detail))
+    }
+
+    /// Remplace une récupération illisible, qui part dans les archives : la nouvelle est prête avant
+    /// de déplacer l'ancienne, et un refus ensuite la remet en place. Il y en a toujours une à
+    /// proposer.
+    fn replace_unread(&self, env: &dyn Env, key: &str, bytes: &[u8]) -> Result<(), IoError> {
+        let id = self.project.id;
+        let next = next_key(id);
+        let done = env.data_write(&next, bytes).and_then(|()| {
+            let archive_id = keep_unread(env, id, key)?;
+            crate::recovery::note_recovery(env, id, self.path.as_deref())
+                .and_then(|()| env.data_rename(&next, key))
+                .inspect_err(|_| {
+                    let _ = env.data_rename(&archive_key(id, &archive_id), key);
+                })
+        });
+        // L'ancienne n'a pas pu revenir : la nouvelle reste, elle est proposée à sa place.
+        if done.is_err() && !absent(env, key) {
+            let _ = env.data_delete(&next);
+        }
+        done
     }
 
     /// Note l'écriture dans le document. Enregistré ou fermé pendant ce temps, il n'a plus besoin
@@ -497,7 +612,7 @@ impl Query<Workspace> for ArchiveList {
             .unwrap_or_default()
             .into_iter()
             .map(|(archive_id, bytes)| ListedArchive {
-                at: Timestamp(format_utc_millis(archive_id.parse().unwrap_or(0))),
+                at: Timestamp(format_utc_millis(archive_ms(&archive_id).unwrap_or(0))),
                 archive_id,
                 bytes,
             })
@@ -534,6 +649,7 @@ impl CommandInfo for ArchiveRestore {
     const ERRORS: &'static [&'static str] = &[
         "doc_not_found",
         "archive_not_found",
+        "io_error",
         "file_corrupted",
         "schema_too_new",
         "invalid_project",
@@ -546,17 +662,22 @@ impl Session<Workspace> for ArchiveRestore {
         let recovery = input.archive_id == RECOVERY_ID;
         let key = if recovery {
             recovery_key(id)
-        } else if input.archive_id.len() == 15
-            && input.archive_id.bytes().all(|b| b.is_ascii_digit())
-        {
+        } else if archive_ms(&input.archive_id).is_some() {
             archive_key(id, &input.archive_id)
         } else {
             return Err(not_found(&input.archive_id));
         };
-        let bytes = ws
-            .env()
-            .data_read(&key)
-            .map_err(|_| not_found(&input.archive_id))?;
+        let read = match recovery {
+            true => {
+                let _ = settle(ws.env(), id);
+                read_recovery(ws.env(), id)
+            }
+            false => ws.env().data_read(&key),
+        };
+        let bytes = read.map_err(|e| match e.code {
+            "file_not_found" => not_found(&input.archive_id),
+            _ => e.into_command_error(),
+        })?;
         let (mut document, warnings, _, _) = load_document(&bytes, &key)?;
         // La récupération reprend le travail sur le même fichier ; une archive datée s'ouvre
         // sans fichier, pour ne pas écraser la version courante par mégarde.

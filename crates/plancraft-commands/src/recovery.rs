@@ -7,7 +7,8 @@
 //!   `autosave.tick` (S01.7) : chemin d'origine du projet, pour lister les récupérations sans
 //!   parcourir les dossiers. La récupération elle-même ne change ni de format ni de place.
 //! - `recovery.list`, `recovery.open`, `recovery.discard` : reprendre ou abandonner ; une
-//!   récupération abandonnée devient une archive datée, jamais effacée (REQ-05).
+//!   récupération abandonnée devient une archive datée, jamais effacée par la limite du nombre
+//!   d'archives (REQ-05).
 //! - Crochet de panique ([`install_panic_hook`]) posé par l'hôte (bureau, CLI) : rapport
 //!   `crash/<ms>.txt` sans données personnelles (REQ-06, REQ-07), jamais envoyé (REQ-08) ;
 //!   `crash.report` les liste.
@@ -57,6 +58,16 @@ struct IndexEntry {
     path: Option<String>,
 }
 
+/// Lit la fiche d'une récupération ; vide si elle manque ou si son contenu est abîmé. Une lecture
+/// refusée est une erreur : la prendre pour une fiche vide ferait oublier le fichier d'origine.
+fn read_entry(env: &dyn Env, id: ProjectId) -> Result<IndexEntry, IoError> {
+    match env.data_read(&index_key(id)) {
+        Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
+        Err(e) if e.code == "file_not_found" => Ok(IndexEntry::default()),
+        Err(e) => Err(e),
+    }
+}
+
 /// Écrit la fiche d'une récupération (appelé par la sauvegarde automatique, avant elle).
 pub(crate) fn note_recovery(
     env: &dyn Env,
@@ -84,14 +95,6 @@ pub fn begin_session(ws: &mut Workspace) -> bool {
     let unclean = env.data_read(SESSION_LOCK).is_ok();
     let stamp = format!("{}\n", env.now_millis());
     let _ = env.data_write(SESSION_LOCK, stamp.as_bytes());
-    // Fiche restée seule : arrêt entre son écriture et celle de la récupération.
-    for (key, _) in env.data_list(INDEX_DIR).unwrap_or_default() {
-        let Some(id) = indexed(&key) else { continue };
-        let folder = env.data_list(&format!("projects/{id}"));
-        if folder.is_ok_and(|files| files.iter().all(|(k, _)| *k != recovery_key(id))) {
-            let _ = env.data_delete(&key);
-        }
-    }
     ws.unclean_exit = unclean;
     unclean
 }
@@ -138,23 +141,29 @@ impl CommandInfo for RecoveryList {
     type Output = ListOutput;
     const NAME: &'static str = "recovery.list";
     const SUMMARY_KEY: &'static str = "recovery-list-summary";
+    const ERRORS: &'static [&'static str] = &["io_error"];
 }
 impl Query<Workspace> for RecoveryList {
     fn run(&self, _: ListInput, ws: &Workspace) -> Result<ListOutput, CommandError> {
         let env = ws.env();
         let mut items = Vec::new();
-        for (key, _) in env.data_list(INDEX_DIR).unwrap_or_default() {
+        // Dossier des fiches refusé : une liste vide ferait croire qu'il n'y a rien à reprendre.
+        let sheets = env
+            .data_list(INDEX_DIR)
+            .map_err(IoError::into_command_error)?;
+        for (key, _) in sheets {
             let Some(id) = indexed(&key) else { continue };
-            let entry: IndexEntry = env
-                .data_read(&key)
-                .ok()
-                .and_then(|b| serde_json::from_slice(&b).ok())
-                .unwrap_or_default();
-            // Fiche sans récupération (déjà enregistrée ailleurs) : ignorée.
-            let Ok(bytes) = env.data_read(&recovery_key(id)) else {
-                continue;
+            let archive = match crate::autosave::read_recovery(env, id) {
+                Ok(bytes) => read_archive(&bytes).ok(),
+                // Fiche sans récupération (arrêt entre les deux écritures) : ignorée, jamais
+                // retirée ici, car un dossier absent un moment donne la même réponse.
+                Err(e) if e.code == "file_not_found" => continue,
+                // Présente mais refusée par le stockage : signalée comme illisible (REQ-10).
+                Err(_) => None,
             };
-            let archive = read_archive(&bytes).ok();
+            let unreadable = archive.is_none();
+            // Fiche refusée : le travail se reprend quand même, sans son fichier d'origine.
+            let entry = read_entry(env, id).unwrap_or_default();
             let saved_at = archive.as_ref().map(|a| a.manifest.saved_at.clone());
             let file_saved = entry
                 .path
@@ -175,7 +184,7 @@ impl Query<Workspace> for RecoveryList {
                 path: entry.path,
                 saved_at,
                 newer_than_file,
-                unreadable: archive.is_none(),
+                unreadable,
             });
         }
         items.sort_by(|a, b| b.saved_at.cmp(&a.saved_at));
@@ -213,23 +222,29 @@ impl Session<Workspace> for RecoveryOpen {
     fn run(&self, input: OpenInput, ws: &mut Workspace) -> Result<OpenOutput, CommandError> {
         let id = input.project_id;
         let key = recovery_key(id);
-        let bytes = ws.env().data_read(&key).map_err(|_| not_found(id))?;
+        // Déplacement refusé : la récupération se lit où elle est.
+        let _ = crate::autosave::settle(ws.env(), id);
+        let bytes = crate::autosave::read_recovery(ws.env(), id).map_err(|e| unread(id, &e))?;
         // Illisible (REQ-10) : rien n'est retiré, le dossier est donné pour l'ouvrir à la main.
-        let (mut document, warnings, _, _) = load_document(&bytes, &key).map_err(|e| {
-            CommandError::new("recovery_unreadable")
-                .param("project_id", id.to_string())
-                .param("folder", format!("projects/{id}"))
-                .param("cause", e.code)
-                .at("/project_id")
-        })?;
-        let entry: IndexEntry = ws
-            .env()
-            .data_read(&index_key(id))
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default();
-        // Lié au chemin d'origine, sans l'écrire (REQ-04) : « Enregistrer » le fera.
-        document.path = entry.path;
+        let (mut document, mut warnings, _, _) =
+            load_document(&bytes, &key).map_err(|e| unreadable(id, &e.code))?;
+        // Lié au chemin d'origine, sans l'écrire (REQ-04) : « Enregistrer » le fera. Fiche refusée,
+        // ou chemin d'une récupération ouverte à la main : le travail s'ouvre sans fichier.
+        document.path = match read_entry(ws.env(), id) {
+            Ok(entry) => entry.path,
+            Err(_) => {
+                warnings.push(crate::file::path_unknown());
+                None
+            }
+        };
+        if document
+            .path
+            .as_deref()
+            .is_some_and(|p| crate::autosave::is_stored(ws, p))
+        {
+            document.path = None;
+            warnings.push(crate::file::path_unknown());
+        }
         let doc = ws.insert(document);
         ws.touch(&doc);
         crate::autosave::recovered(ws, &doc);
@@ -262,14 +277,10 @@ impl CommandInfo for RecoveryDiscard {
 impl Session<Workspace> for RecoveryDiscard {
     fn run(&self, input: DiscardInput, ws: &mut Workspace) -> Result<DiscardOutput, CommandError> {
         let id = input.project_id;
-        let bytes = ws
-            .env()
-            .data_read(&recovery_key(id))
-            .map_err(|_| not_found(id))?;
-        // Archive datée (REQ-05), sans rétention : une récupération abandonnée n'est jamais
-        // effacée directement.
-        let archived_as = crate::autosave::store_archive(ws.env(), id, &bytes)
-            .map_err(|e| e.into_command_error())?;
+        // Archive datée (REQ-05) que la limite du nombre d'archives n'efface pas.
+        let archived_as = crate::autosave::archive_recovery(ws.env(), id)
+            .map_err(IoError::into_command_error)?
+            .ok_or_else(|| not_found(id))?;
         crate::autosave::forget_recovery(ws, id);
         Ok(DiscardOutput { archived_as })
     }
@@ -279,6 +290,22 @@ fn not_found(id: ProjectId) -> CommandError {
     CommandError::new("recovery_not_found")
         .param("project_id", id.to_string())
         .at("/project_id")
+}
+
+fn unreadable(id: ProjectId, cause: &str) -> CommandError {
+    CommandError::new("recovery_unreadable")
+        .param("project_id", id.to_string())
+        .param("folder", format!("projects/{id}"))
+        .param("cause", cause)
+        .at("/project_id")
+}
+
+/// Lecture refusée : récupération absente, ou présente mais illisible pour l'instant.
+fn unread(id: ProjectId, e: &IoError) -> CommandError {
+    match e.code {
+        "file_not_found" => not_found(id),
+        code => unreadable(id, code),
+    }
 }
 
 // --- crash.report ----------------------------------------------------------------------------

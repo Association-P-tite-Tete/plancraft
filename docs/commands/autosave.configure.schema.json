@@ -28,7 +28,7 @@
         "x-plancraft-mode": "simple"
       },
       "keep_archives": {
-        "description": "Archives gardées par projet (0 à 1 000).",
+        "description": "Archives gardées par projet (0 à 1 000), sans compter les récupérations mises de côté.",
         "format": "uint32",
         "maximum": 1000,
         "minimum": 0,
