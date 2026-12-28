@@ -9,6 +9,7 @@ journal-origin-agent = assistant
 journal-back-here = Revenir ici
 journal-back-here-hint = Annule toutes les opérations plus récentes que celle-ci.
 journal-undone = annulée
+journal-created = Projet créé
 journal-empty = Aucune opération pour l'instant.
 
 # Résumé d'une action faite, clé : nom de la commande, « . » et « _ » en « - » (S24.25/REQ-08)
@@ -184,7 +185,6 @@ journal-done-pricebook-freeze = Prix figés
 journal-done-pricebook-import = Bordereau de prix importé
 journal-done-pricebook-restore = Bordereau de prix rétabli
 journal-done-pricebook-set = Prix modifié
-journal-done-project-new = Projet créé
 journal-done-project-regulatory-set = Données réglementaires modifiées
 journal-done-project-restore-locale = Formats du projet rétablis
 journal-done-project-set-info = Informations du projet modifiées
