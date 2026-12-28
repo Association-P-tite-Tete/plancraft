@@ -520,9 +520,16 @@ fn ui_compare_variants(
         .map_err(err)
 }
 
+/// Outil pris dans un panneau ; le clavier passe à la vue, où l'outil lit ses touches (F et G
+/// d'une porte, distance tapée, Échap) sans clic préalable.
 #[tauri::command]
-fn ui_set_tool(shell: tauri::State<'_, Arc<Shell>>, name: String) -> Result<(), String> {
+fn ui_set_tool(
+    app: tauri::AppHandle,
+    shell: tauri::State<'_, Arc<Shell>>,
+    name: String,
+) -> Result<(), String> {
     shell.desktop().set_tool(&name).map_err(err)?;
+    focus_view(&app);
     shell.refresh();
     Ok(())
 }

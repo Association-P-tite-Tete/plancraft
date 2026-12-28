@@ -25,7 +25,8 @@ cloisons et doublages sont des murs d'un type plus mince.
 
 ## Modifier
 
-- Glissez une extrémité pour déplacer un angle : les murs reliés suivent (`wall.update`).
+- Glissez une extrémité pour déplacer un angle, puis celle du mur voisin pour refermer la pièce
+  (`wall.update`).
 - Supprimez un mur avec la touche Suppr (`wall.delete`) ; les portes et fenêtres qu'il porte
   partent avec lui, et l'annulation les rend.
 
