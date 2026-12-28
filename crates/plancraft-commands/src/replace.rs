@@ -255,7 +255,10 @@ impl Mutation<Workspace> for ObjectReplaceAll {
             .iter()
             .flat_map(|l| plancraft_geom::roof::level_rises(p, l))
             .collect();
-        for level in p.levels.iter_mut() {
+        let cheeks: Vec<_> = (p.levels.iter())
+            .map(|l| crate::wall_roof::cheeks(p, l))
+            .collect();
+        for (level, cheeks) in p.levels.iter_mut().zip(&cheeks) {
             if !within.level(level.id) {
                 continue;
             }
@@ -292,10 +295,10 @@ impl Mutation<Workspace> for ObjectReplaceAll {
                         crate::wall_roof::height_over(level.elevation, wall, &rises, after.span());
                     let hidden = crate::wall_roof::cut_by_cheek(
                         &p.wall_types,
-                        &level.roofs,
+                        cheeks,
                         wall,
                         &after,
-                        Some((&level.roofs, &before)),
+                        Some((cheeks, &before)),
                     );
                     if hidden.is_some()
                         || crate::opening::check(Self::NAME, wall, &after, Some(k), limit).is_err()

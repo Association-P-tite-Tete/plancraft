@@ -2362,11 +2362,14 @@ fn with_dormer(
     }
     check_overlap(p, (li, ri), &g, id, strict)?;
     // Les autres baies du mur ne passent pas derrière une joue ; la sienne est contrôlée à part.
-    let old = &p.levels[li].roofs;
-    for w in level.walls.iter().filter(|_| strict) {
+    if !strict {
+        return Ok(level);
+    }
+    let [old, new] = [&p.levels[li], &level].map(|l| crate::wall_roof::cheeks(p, l));
+    for w in &level.walls {
         for o in w.openings.iter().filter(|o| Some(o.id) != bay) {
             let before = Some((&old[..], o));
-            if crate::wall_roof::cut_by_cheek(&p.wall_types, &level.roofs, w, o, before)
+            if crate::wall_roof::cut_by_cheek(&p.wall_types, &new, w, o, before)
                 .is_some_and(|x| x == id)
             {
                 let e = CommandError::new("bay_out_of_dormer");

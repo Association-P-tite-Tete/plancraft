@@ -3045,6 +3045,9 @@ fn beside(r: &[Point], t: f64, side: f64) -> Option<f64> {
     })
 }
 
+/// Écart sous lequel deux abscisses d'un profil sont confondues, en mm.
+const SAME_T: f64 = 0.01;
+
 /// Plus haut de deux profils rangés par abscisse ; là où un seul existe, c'est lui, et le mur a une
 /// marche là où l'autre s'arrête.
 fn highest_of(a: &[Point], b: &[Point]) -> Vec<Point> {
@@ -3061,15 +3064,18 @@ fn highest_of(a: &[Point], b: &[Point]) -> Vec<Point> {
     ts.extend(cross);
     ts.sort_by(f64::total_cmp);
     let mut out: Vec<Point> = Vec::new();
-    for t in ts {
-        for side in [-1.0, 1.0] {
+    // Des abscisses confondues à un arrondi près ne font qu'une verticale.
+    for same_t in ts.chunk_by(|x, y| y - x < SAME_T) {
+        let ends = [(same_t[0], -1.0), (same_t[same_t.len() - 1], 1.0)];
+        for (t, side) in ends {
             let tops = [beside(a, t, side), beside(b, t, side)];
-            let top = tops.into_iter().flatten().reduce(f64::max);
-            let same = |z: f64| {
-                (out.last()).is_some_and(|q| (q[0] - t).abs() < 1e-6 && (q[1] - z).abs() < 1e-6)
+            let Some(z) = tops.into_iter().flatten().reduce(f64::max) else {
+                continue;
             };
-            if let Some(z) = top.filter(|z| !same(*z)) {
-                out.push([t, z]);
+            let q = [ends[0].0, z];
+            let same = |x: &Point| (x[0] - q[0]).abs() < 1e-6 && (x[1] - z).abs() < 1e-6;
+            if !out.last().is_some_and(same) {
+                out.push(q);
             }
         }
     }
@@ -5276,4 +5282,31 @@ pub fn pick(roofs: &[RoofGeometry], q: Point) -> Option<(ProjectId, usize)> {
         .iter()
         .rev()
         .find_map(|g| g.pan_at(q).map(|i| (g.roof_id, i)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Deux annexes accolées dont les verticales diffèrent d'un arrondi : le mur monté en garde une.
+    #[test]
+    fn profils_confondus_a_un_arrondi_pres() {
+        let a = [
+            [0.0, 100.0],
+            [1000.0, 200.0],
+            [1000.0, 300.0],
+            [2000.0, 300.0],
+        ];
+        let b = [
+            [0.0, 50.0],
+            [1000.004, 50.0],
+            [1000.004, 400.0],
+            [2000.0, 200.0],
+        ];
+        let top = highest_of(&a, &b);
+        let upright = top.iter().filter(|q| (q[0] - 1000.0).abs() < 0.01).count();
+        assert_eq!(upright, 2, "{top:?}");
+        assert!((top[1][1] - 200.0).abs() < 1e-3 && (top[2][1] - 400.0).abs() < 1e-3);
+        assert!((top[3][0] - 1500.0).abs() < 1.0, "{top:?}");
+    }
 }

@@ -6,8 +6,8 @@
 //! logement d'une porte à galandage sont calculés à la lecture (`plancraft-geom`).
 
 use plancraft_model::{
-    Arch, HingeSide, Lintel, Opening, OpeningKind, Project, ProjectId, Roof, Shutter, ShutterBox,
-    Wall, WallSide, WallType, WindowSetting, MIN_POCKET_WALL,
+    Arch, HingeSide, Lintel, Opening, OpeningKind, Project, ProjectId, Shutter, ShutterBox, Wall,
+    WallSide, WallType, WindowSetting, MIN_POCKET_WALL,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -69,12 +69,12 @@ pub(crate) fn height_at(p: &Project, li: usize, wi: usize, o: &Opening) -> f64 {
 /// si elle ne l'est pas plus que la baie d'avant.
 pub(crate) fn between_cheeks(
     types: &[WallType],
-    roofs: &[Roof],
+    cheeks: &[crate::wall_roof::Cheeks],
     w: &Wall,
     o: &Opening,
     before: Option<&Opening>,
 ) -> Result<(), CommandError> {
-    match crate::wall_roof::cut_by_cheek(types, roofs, w, o, before.map(|b| (roofs, b))) {
+    match crate::wall_roof::cut_by_cheek(types, cheeks, w, o, before.map(|b| (cheeks, b))) {
         Some(id) => Err(CommandError::new("bay_out_of_dormer").param("dormer_id", id.to_string())),
         None => Ok(()),
     }
@@ -304,7 +304,13 @@ impl Mutation<Workspace> for DoorPlace {
         };
         same_family(Self::NAME, o.kind, OpeningKind::Swing)?;
         let level = &p.levels[li];
-        between_cheeks(&p.wall_types, &level.roofs, &level.walls[wi], &o, None)?;
+        between_cheeks(
+            &p.wall_types,
+            &crate::wall_roof::cheeks(p, level),
+            &level.walls[wi],
+            &o,
+            None,
+        )?;
         let height = height_at(p, li, wi, &o);
         let w = &mut p.levels[li].walls[wi];
         check(Self::NAME, w, &o, None, height)?;
@@ -442,7 +448,13 @@ impl Mutation<Workspace> for WindowPlace {
             lintel: None,
         };
         let level = &p.levels[li];
-        between_cheeks(&p.wall_types, &level.roofs, &level.walls[wi], &o, None)?;
+        between_cheeks(
+            &p.wall_types,
+            &crate::wall_roof::cheeks(p, level),
+            &level.walls[wi],
+            &o,
+            None,
+        )?;
         let height = height_at(p, li, wi, &o);
         let w = &mut p.levels[li].walls[wi];
         check(Self::NAME, w, &o, None, height)?;
@@ -579,7 +591,13 @@ impl Mutation<Workspace> for OpeningFreePlace {
             lintel: input.lintel,
         };
         let level = &p.levels[li];
-        between_cheeks(&p.wall_types, &level.roofs, &level.walls[wi], &o, None)?;
+        between_cheeks(
+            &p.wall_types,
+            &crate::wall_roof::cheeks(p, level),
+            &level.walls[wi],
+            &o,
+            None,
+        )?;
         let height = height_at(p, li, wi, &o);
         let w = &mut p.levels[li].walls[wi];
         check(Self::NAME, w, &o, None, height)?;
@@ -784,7 +802,13 @@ impl Mutation<Workspace> for OpeningUpdate {
         }
         let level = &p.levels[li];
         let w = &level.walls[wi];
-        between_cheeks(&p.wall_types, &level.roofs, w, &o, w.openings.get(k))?;
+        between_cheeks(
+            &p.wall_types,
+            &crate::wall_roof::cheeks(p, level),
+            w,
+            &o,
+            w.openings.get(k),
+        )?;
         let height = height_at(p, li, wi, &o);
         let w = &mut p.levels[li].walls[wi];
         check(Self::NAME, w, &o, Some(k), height)?;
@@ -896,7 +920,7 @@ impl Mutation<Workspace> for OpeningRestore {
             let level = &p.levels[li];
             between_cheeks(
                 &p.wall_types,
-                &level.roofs,
+                &crate::wall_roof::cheeks(p, level),
                 &level.walls[wi],
                 &input.opening,
                 existing.map(|(l, w, k)| &p.levels[l].walls[w].openings[k]),

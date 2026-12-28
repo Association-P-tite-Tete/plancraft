@@ -325,7 +325,7 @@ fn slide_openings(
     let types = p.wall_types.clone();
     let rises = plancraft_geom::roof::level_rises(p, &p.levels[li]);
     let elevation = p.levels[li].elevation;
-    let roofs = p.levels[li].roofs.clone();
+    let cheeks = crate::wall_roof::cheeks(p, &p.levels[li]);
     for w in p.levels[li].walls.iter_mut() {
         let len = w.length();
         if len < 1e-6 {
@@ -357,7 +357,7 @@ fn slide_openings(
             if alone.contains(&o.id) {
                 let height = crate::wall_roof::height_over(elevation, w, &rises, o.span());
                 crate::opening::check(cmd, w, o, Some(k), height).map_err(|e| e.at("/vector"))?;
-                crate::opening::between_cheeks(&types, &roofs, w, o, before.get(k))
+                crate::opening::between_cheeks(&types, &cheeks, w, o, before.get(k))
                     .map_err(|e| e.at("/vector"))?;
             }
         }

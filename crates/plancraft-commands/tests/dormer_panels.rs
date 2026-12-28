@@ -514,6 +514,27 @@ fn baie_deja_derriere_une_joue() {
     assert_eq!(e.code, "bay_out_of_dormer");
 }
 
+/// Une cloison basse part de la façade dans l'axe de la lucarne : sa porte, plus haute qu'elle sous le
+/// toit qu'elle suit, n'est pas derrière une joue.
+#[test]
+fn porte_d_une_cloison_dans_l_axe() {
+    let mut t = T::new();
+    let l0 = t.level().id;
+    let wall = t.run("wall.create", json!({"level_id": l0, "points": [[5000, 200], [5000, 9800]], "closed": false, "thickness": 100, "height": 1500}))["wall_ids"][0].clone();
+    let roof = t.roof.clone();
+    t.run(
+        "wall.attach_to_roof",
+        json!({"wall_ids": [wall], "roof_id": roof}),
+    );
+    t.run(
+        "door.place",
+        json!({"wall_id": wall, "kind": "swing", "offset": 20, "width": 700, "height": 2040}),
+    );
+    let hung = json!({"placement": "hanging", "position": [5000, 300], "bay": null});
+    let d = t.create(hung).unwrap()["dormer_id"].clone();
+    t.update(&d, json!({"cheek_thickness_mm": 100})).unwrap();
+}
+
 /// Chien-assis : son toit descend vers l'intérieur ; la fenêtre reste sous lui aussi au nu intérieur
 /// de la façade, que le petit toit soit épais ou non.
 #[test]
