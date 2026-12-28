@@ -20,6 +20,7 @@ struct Service {
     /// Comme sous Windows : l'installation arrête l'application, ou échoue (`install_fails`).
     stops: bool,
     install_fails: bool,
+    install_panics: bool,
     /// Retient l'installation, une fois `ready` accepté.
     hold_install: Mutex<bool>,
     hold: Mutex<bool>,
@@ -68,6 +69,7 @@ impl Updater for Service {
         while *self.hold_install.lock().unwrap() {
             std::thread::sleep(std::time::Duration::from_millis(2));
         }
+        assert!(!self.install_panics, "panique d'essai");
         if self.install_fails {
             return Err(CommandError::new("update_unreachable"));
         }
@@ -327,6 +329,27 @@ fn fermeture_pendant_l_installation() {
     service.set_hold(false);
     d.update_wait(WAIT_MS);
     assert_eq!(service.calls(), ["check", "download 9.2.0"]);
+}
+
+/// Une panique pendant l'installation est un refus : l'application continue et se ferme.
+#[test]
+fn panique_pendant_l_installation() {
+    let (mut d, _, _dir) = app(Service {
+        stops: true,
+        install_panics: true,
+        ..published()
+    });
+    d.update_check(false);
+    d.update_wait(WAIT_MS);
+    d.update_install().unwrap();
+    let n = d.update_wait(WAIT_MS).unwrap();
+    assert_eq!(n.state, NoticeState::Available);
+    assert!(n.error.is_some());
+    assert!(!d.update_writing());
+    d.new_project("Maison").unwrap();
+    let start = std::time::Instant::now();
+    d.end_session();
+    assert!(start.elapsed().as_secs() < 10, "rien à attendre");
 }
 
 /// L'installateur n'a pas démarré : un arrêt brutal est de nouveau reconnu au démarrage suivant.

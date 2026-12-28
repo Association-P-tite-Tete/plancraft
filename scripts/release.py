@@ -251,6 +251,26 @@ UPDATE_PACKAGES = {
 }
 
 
+def update_pubkey(text: str | None = None) -> str:
+    """Clé publique des mises à jour (`text`, sinon celle de tauri.conf.json), en base64 ; vide sans
+    clé. ValueError si ce n'est pas une clé publique : la clé privée se présente presque pareil."""
+    if text is None:
+        conf = json.loads((ROOT / "apps/desktop/tauri.conf.json").read_text(encoding="utf-8"))
+        text = conf["plugins"]["updater"]["pubkey"]
+    if not text:
+        return ""
+    try:
+        lines = base64.b64decode(text, validate=True).decode("ascii").splitlines()
+        comment, key = lines
+        raw = base64.b64decode(key, validate=True)
+    except ValueError:
+        raise ValueError("pubkey : illisible, clé publique de Tauri attendue") from None
+    # 42 octets : « Ed », identifiant de 8 octets, clé Ed25519 de 32 octets.
+    if not comment.startswith("untrusted comment: minisign public key") or len(raw) != 42 or raw[:2] != b"Ed":
+        raise ValueError("pubkey : ce n'est pas une clé publique ; si c'est la clé privée, elle est à remplacer")
+    return text
+
+
 def _minisign(package: pathlib.Path, signature: bytes, pubkey: bytes) -> str:
     """Contrôle une signature et rend son commentaire signé ; ValueError si elle est fausse."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -371,11 +391,11 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if errors else 0
     if args.cmd == "update-manifest":
         if args.pubkey:
-            pubkey = pathlib.Path(args.pubkey).read_text(encoding="ascii")
+            pubkey = pathlib.Path(args.pubkey).read_text(encoding="ascii").strip()
         else:
-            conf = json.loads((ROOT / "apps/desktop/tauri.conf.json").read_text(encoding="utf-8"))
-            pubkey = conf["plugins"]["updater"]["pubkey"]
+            pubkey = None
         try:
+            pubkey = update_pubkey(pubkey)
             manifest = update_manifest(args.tag, args.repo, pathlib.Path(args.dist), pathlib.Path(args.sigs), pubkey)
         except ValueError as e:
             print(f"::error::{e}")

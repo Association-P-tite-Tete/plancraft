@@ -191,6 +191,21 @@ class Manifeste(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "autre version"):
             self.build(comment="timestamp:1\tfile:x\tversion:0.2.01")
 
+    def test_req08_cle_publique_seulement(self):
+        def key(comment, raw):
+            return base64.b64encode(f"{comment}\n{base64.b64encode(raw).decode()}\n".encode()).decode()
+        good = key("untrusted comment: minisign public key: 0123", b"Ed" + bytes(40))
+        self.assertEqual(release.update_pubkey(good), good)
+        self.assertEqual(release.update_pubkey(""), "")
+        for bad in (key("untrusted comment: rsign encrypted secret key", bytes(158)),
+                    key("untrusted comment: minisign public key: 0123", bytes(158)),
+                    key("untrusted comment: rsign encrypted secret key", b"Ed" + bytes(40)),
+                    good + "\n", "RWQ", "é"):
+            with self.assertRaisesRegex(ValueError, "pubkey"):
+                release.update_pubkey(bad)
+        # Celle de l'application.
+        release.update_pubkey()
+
     @unittest.skipUnless(shutil.which("minisign"), "outil minisign absent")
     def test_req08_signature_controlee_par_minisign(self):
         root = pathlib.Path(tempfile.mkdtemp())

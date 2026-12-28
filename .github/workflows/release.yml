@@ -64,7 +64,7 @@ jobs:
           python3 scripts/release.py check-version "$tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           # Clé publique des mises à jour présente dans l'application (S25.8).
-          python3 -c 'import json; print("update_key=" + str(bool(json.load(open("apps/desktop/tauri.conf.json", encoding="utf-8"))["plugins"]["updater"]["pubkey"])).lower())' >> "$GITHUB_OUTPUT"
+          python3 -c 'import sys; sys.path.insert(0, "scripts"); import release; print("update_key=" + str(bool(release.update_pubkey())).lower())' >> "$GITHUB_OUTPUT"
       # La clé des mises à jour n'a qu'une place : l'environnement protégé, que ce job n'utilise pas.
       - name: Clé des mises à jour hors du dépôt
         env:
@@ -276,6 +276,7 @@ jobs:
           if-no-files-found: ignore
 
   # S25.8/REQ-08 : signature des paquets que l'application télécharge, à part de toute construction.
+  # Actions épinglées par empreinte, ici et à la publication.
   # Vraie clé : étiquette v* seulement, dans l'environnement protégé `mises-a-jour`, qui attend
   # l'approbation du mainteneur. Pas de clé publique dans l'application : rien à signer.
   sign:
@@ -285,13 +286,13 @@ jobs:
     runs-on: ubuntu-24.04
     environment: mises-a-jour
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: desktop-*
           path: dist
@@ -304,7 +305,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: scripts/ci/sign_updates.sh "$TAG" dist sigs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sigs
           path: sigs/
@@ -317,13 +318,13 @@ jobs:
     if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: desktop-*
           path: dist
@@ -334,7 +335,7 @@ jobs:
         env:
           TAG: ${{ needs.version.outputs.tag }}
         run: scripts/ci/sign_updates.sh --trial "$TAG" dist sigs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sigs
           path: sigs/
@@ -398,39 +399,39 @@ jobs:
     env:
       TAG: ${{ needs.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - run: rustup toolchain install
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: bin-*
           path: dist
           merge-multiple: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: desktop-*
           path: dist
           merge-multiple: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: web
           path: dist
           merge-multiple: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: marks-*
           path: marks
           merge-multiple: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: sigs
           path: sigs
           merge-multiple: true
 
       # S00.6/REQ-03 : SBOM CycloneDX de chaque crate du workspace (dépendances transitives comprises)
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2
         with:
           tool: cargo-cyclonedx
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - name: SBOM
@@ -476,7 +477,7 @@ jobs:
           cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
 
       # REQ-07 : signature sigstore de chaque fichier publié (sommes comprises)
-      - uses: sigstore/cosign-installer@v3
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
       - name: Signatures
         working-directory: dist
         run: |
@@ -494,7 +495,7 @@ jobs:
           done
 
       # S00.6/REQ-05 : attestation de provenance SLSA des binaires, installateurs et SBOM
-      - uses: actions/attest-build-provenance@v3
+      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
         with:
           subject-path: |
             dist/*.tar.gz
@@ -528,7 +529,7 @@ jobs:
           fi
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: version-${{ github.run_id }}
           path: |

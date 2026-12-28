@@ -4,6 +4,7 @@
 //! (REQ-09).
 
 use std::cell::RefCell;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -90,6 +91,24 @@ impl UpdateJob {
     }
 }
 
+/// Remplacement terminé, même par une panique : l'application peut de nouveau se fermer.
+struct Writing<'a>(&'a UpdateJob);
+
+impl Drop for Writing<'_> {
+    fn drop(&mut self) {
+        self.0.gate().writing = false;
+    }
+}
+
+/// Travail terminé, même par une panique : un autre peut commencer.
+struct Busy(Arc<UpdateJob>);
+
+impl Drop for Busy {
+    fn drop(&mut self) {
+        *self.0.busy() = false;
+    }
+}
+
 /// Un export en cours serait coupé par l'arrêt de l'application.
 fn idle(export: &ExportJob) -> Result<(), CommandError> {
     match export.state() {
@@ -122,7 +141,8 @@ impl Updater for Live {
         // aucune modification ni sauvegarde automatique ne commence pour être perdue. Rendu si
         // l'installation échoue.
         let held = RefCell::new(None);
-        let result = self.inner.install(version, &|| {
+        let _writing = Writing(&self.job);
+        self.inner.install(version, &|| {
             ready()?;
             idle(&self.export)?;
             // Même ordre que la sauvegarde automatique.
@@ -138,9 +158,7 @@ impl Updater for Live {
                 *held.borrow_mut() = Some((ws, pass));
             }
             Ok(())
-        });
-        self.job.gate().writing = false;
-        result
+        })
     }
 
     fn can_install(&self) -> bool {
@@ -206,15 +224,19 @@ impl Desktop {
         let (registry, generation) = (self.registry.clone(), self.generation.clone());
         let (lang, mut ws) = (self.lang.clone(), self.ws().clone());
         let run = move || {
-            let result = registry
-                .execute_from(command, input, &mut ws, Origin::Ui)
-                .map(|o| o.output)
-                .map_err(|e| i18n::translate(&lang, &e.message_key, &e.params));
+            let busy = Busy(job.clone());
+            // Une panique devient un refus : le bandeau ne reste pas sur « Installation… ».
+            let result = catch_unwind(AssertUnwindSafe(|| {
+                registry.execute_from(command, input, &mut ws, Origin::Ui)
+            }))
+            .unwrap_or_else(|_| Err(not_applicable(Reason::Manual)))
+            .map(|o| o.output)
+            .map_err(|e| i18n::translate(&lang, &e.message_key, &e.params));
             {
                 let mut notice = job.notice();
                 *notice = done(result, notice.take());
             }
-            *job.busy() = false;
+            drop(busy);
             generation.fetch_add(1, Ordering::SeqCst);
         };
         #[cfg(not(target_arch = "wasm32"))]

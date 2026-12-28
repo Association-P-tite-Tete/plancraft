@@ -109,6 +109,8 @@ après approbation. Ce job ne compile rien. À faire une seule fois, sur un ordi
    `plancraft-maj.key`) et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Effacer ensuite le fichier de
    l'ordinateur.
 5. Mettre la clé publique dans `plugins.updater.pubkey`, par une PR.
+6. Réserver les étiquettes : Settings, Rules, Rulesets, *New tag ruleset*, cible `v*`, règles *Restrict
+   creations*, *Restrict updates* et *Restrict deletions*, dérogation pour *Repository admin*.
 
 À chaque version, l'exécution attend l'approbation avant de signer : n'approuver qu'une étiquette posée
 soi-même. Un refus arrête la version, sans brouillon.

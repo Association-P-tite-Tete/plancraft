@@ -57,12 +57,11 @@ impl<R: Runtime> Service<R> {
         }
         #[cfg(windows)]
         {
-            // L'espace de travail est retenu ici (`stops_application`) : ne pas le reprendre.
-            let (app, session) = (self.app.clone(), self.session.clone());
-            builder = builder.on_before_exit(move || {
-                session.lift();
-                app.cleanup_before_exit();
-            });
+            // L'espace de travail est retenu ici (`stops_application`) : ne pas le reprendre. Pas de
+            // `cleanup_before_exit` : il cache les fenêtres, et l'application continue si
+            // l'installateur ne démarre pas.
+            let session = self.session.clone();
+            builder = builder.on_before_exit(move || session.lift());
         }
         Ok(builder.configure_client(|c| c.connect_timeout(TIMEOUT).read_timeout(STALLED)))
     }
