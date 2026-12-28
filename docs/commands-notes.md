@@ -34,7 +34,10 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
   pour les scripts). Annuler, rétablir et rejouer ne redemandent jamais.
 - Historique : chaque commande `write` réussie est enregistrée dans l'historique du document
   visé par son champ `doc`, avec son origine (`ui`, `cli`, `mcp`). Une commande qui génère des
-  identifiants les ajoute à l'entrée enregistrée pour que le rejeu les réutilise.
+  identifiants les ajoute à l'entrée enregistrée pour que le rejeu les réutilise. Annuler, rétablir,
+  rejouer et `command.sequence` ne lancent que des commandes `write` (`step_not_allowed`) et ne
+  touchent qu'au projet (`outside_project`). L'essai d'une proposition peut lire un fichier de
+  l'hôte et la bibliothèque de l'utilisateur, sans rien y écrire.
 - Exemples : exécutés en CI sur un espace de travail neuf, avec une horloge et un aléa fixes ;
   une entrée qui vise `doc-1` trouve ouvert un projet neuf « Maison » (`maison.plancraft` dans
   l'appel CLI), avec l'image, le mur, l'équipement, la toiture ou la fenêtre de toit que
@@ -186,12 +189,13 @@ disque par l'hôte et relues à l'annulation. L'historique est écrit dans l'arc
 
 - En bref : entrée `{doc, to?}` ; sortie `{undone: [op_id]}` (de la plus récente à la plus ancienne) ; sans `to`, annule la dernière opération appliquée, ou tout son groupe
 - Retour ciblé (`to`) : annule toutes les opérations plus récentes que `to`, qui reste appliquée, une à une (un groupe peut être coupé) ; « Revenir ici » du panneau Journal de l'application
-- Erreurs : `nothing_to_undo` (rien d'appliqué après `to`), `op_not_found` (`to` absent de l'historique : rien n'est annulé)
+- Erreurs : `nothing_to_undo` (rien d'appliqué après `to`), `op_not_found` (`to` absent de l'historique : rien n'est annulé), `outside_project` et `step_not_allowed` (étape hors du projet)
 - Stories : S01.3, S14.11
 
 ## history.redo
 
 - En bref : entrée `{doc}` ; sortie `{redone: op_id}` ; rétablit la dernière opération annulée, ou tout son groupe ; une nouvelle commande `write` après une annulation efface ce qui restait à rétablir
+- Erreurs : `nothing_to_redo`, `outside_project`, `step_not_allowed`
 - Story : S01.3
 
 ## history.list
@@ -229,7 +233,7 @@ identifiants que dans l'aperçu.
 - En bref : entrée `{doc, title, steps: [{command, input}]}` ; sortie `{proposal_id, results}` (sortie de chaque étape) ; exécute les étapes sur une copie du projet, l'original et son historique ne changent pas ; hors historique
 - Étapes : commandes de nature `write` seulement ; leur champ `doc` est remplacé par la copie (il peut être omis) ; les validations des étapes prennent leur choix par défaut (l'accord porte sur la proposition entière)
 - Origine : une proposition créée par un agent connecté en MCP ou par l'assistant intégré le garde en mémoire ; l'application la montre dans le bandeau de proposition (S14.13)
-- Erreurs : `doc_not_found`, `step_failed` (`step`, `command`, `cause`, `cause_params` ; `cause` vaut `step_not_allowed` pour une commande qui n'est pas `write`) ; rien n'est créé
+- Erreurs : `doc_not_found`, `step_failed` (`step`, `command`, `cause`, `cause_params` ; `cause` vaut `step_not_allowed` pour une commande qui n'est pas `write` ou réservée à l'interface, `outside_project` pour une étape qui agit hors du projet) ; rien n'est créé
 - Story : S13.2
 
 ## proposal.preview
