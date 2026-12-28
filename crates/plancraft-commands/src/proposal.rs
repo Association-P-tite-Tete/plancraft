@@ -273,7 +273,7 @@ fn create(
             return Err(step_failed(i, &s.command, &e));
         }
         // Rien n'est encore accepté : l'essai lit, sans rien changer hors du projet.
-        let out = within(ws, Reach::Draft, &s.command, |ws| {
+        let out = within(ws, Reach::Draft, &s.command, Some(&scratch), |ws| {
             reg.execute_from(&s.command, aimed(&s.input, &scratch), ws, Origin::Ui)
         })
         .map_err(|e| step_failed(i, &s.command, &e))?;

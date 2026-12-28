@@ -32,10 +32,9 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 - Historique : chaque commande `write` réussie est enregistrée dans l'historique du document
   visé par son champ `doc`, avec son origine (`ui`, `cli`, `mcp`). Une commande qui génère des
   identifiants les ajoute à l'entrée enregistrée pour que le rejeu les réutilise. Annuler, rétablir,
-  rejouer et `command.sequence` ne lancent que des commandes `write`, jamais une commande réservée à
-  l'interface (`step_not_allowed`), sans réseau, fichier à écrire ni clé. Pour une opération lue dans
-  un fichier, seul le projet change (`outside_project` sinon) ; l'essai d'une proposition lit un
-  fichier, mais ne change pas le bordereau personnel et ne convertit aucun dessin.
+  rejouer et `command.sequence` ne lancent que des commandes `write` (`step_not_allowed`) et ne
+  touchent qu'au projet (`outside_project`). L'essai d'une proposition peut lire un fichier de
+  l'hôte et la bibliothèque de l'utilisateur, sans rien y écrire.
 - Exemples : exécutés en CI sur un espace de travail neuf, avec une horloge et un aléa fixes ;
   une entrée qui vise `doc-1` trouve ouvert un projet neuf « Maison » (`maison.plancraft` dans
   l'appel CLI), avec l'image, le mur, l'équipement, la toiture ou la fenêtre de toit que

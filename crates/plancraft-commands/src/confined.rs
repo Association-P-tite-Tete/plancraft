@@ -2,7 +2,7 @@
 //! rejouer, suite de commandes, essai d'une proposition. Elles restent dans le projet.
 //!
 //! Une telle commande modifie le projet et rien d'autre : ni commande de session, ni commande
-//! réservée à l'interface, et l'hôte qu'elle voit est réduit à ce que [`Reach`] permet.
+//! réservée à l'interface, aucun autre projet ouvert, et un hôte réduit à ce que [`Reach`] permet.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -67,7 +67,7 @@ impl Env for Confined {
     fn write_file_atomic(&self, path: &str, _: &[u8]) -> Result<(), IoError> {
         self.refuse(path)
     }
-    // Historique mis de côté par l'application elle-même, sous une clé qu'elle choisit.
+    // Blocs d'historique, sous une clé tirée par l'application (`History::spill`).
     fn spill_write(&self, key: &str, bytes: &[u8]) -> Result<(), IoError> {
         self.host.spill_write(key, bytes)
     }
@@ -79,9 +79,11 @@ impl Env for Confined {
         self.host.data_write(key, bytes)
     }
     fn data_read(&self, key: &str) -> Result<Vec<u8>, IoError> {
+        self.only(&[Reach::Session, Reach::Draft], key)?;
         self.host.data_read(key)
     }
     fn data_list(&self, prefix: &str) -> Result<Vec<(String, u64)>, IoError> {
+        self.only(&[Reach::Session, Reach::Draft], prefix)?;
         self.host.data_list(prefix)
     }
     fn data_delete(&self, key: &str) -> Result<(), IoError> {
@@ -110,12 +112,15 @@ impl Env for Confined {
     }
 }
 
-/// Exécute `run` avec un hôte réduit à `reach`. Un échec dû à cette réduction devient
-/// [`OUTSIDE_PROJECT`], avec le nom de la commande.
+/// Exécute `run` sur le seul document `doc`, avec un hôte réduit à `reach` et, pour une opération
+/// lue dans un fichier, sans le presse-papiers. Un échec dû à cette réduction devient
+/// [`OUTSIDE_PROJECT`], avec le nom de la commande ; une commande qui se passe de ce qui lui est
+/// refusé réussit.
 pub(crate) fn within(
     ws: &mut Workspace,
     reach: Reach,
     command: &str,
+    doc: Option<&str>,
     run: impl FnOnce(&mut Workspace) -> Result<Outcome, CommandError>,
 ) -> Result<Outcome, CommandError> {
     let host = ws.shared_env();
@@ -125,11 +130,27 @@ pub(crate) fn within(
         reach,
         refused: refused.clone(),
     }));
+    let mut others = std::mem::take(&mut ws.docs);
+    if let Some((name, target)) = doc.and_then(|d| others.remove_entry(d)) {
+        ws.docs.insert(name, target);
+    }
+    let clipboard = match reach {
+        Reach::File => ws.clipboard.take(),
+        _ => None,
+    };
     let out = run(ws);
+    ws.docs.append(&mut others);
+    if reach == Reach::File {
+        ws.clipboard = clipboard;
+    }
     ws.swap_env(host);
-    out.map_err(|e| match refused.load(Ordering::SeqCst) {
-        true => CommandError::new(OUTSIDE_PROJECT).param("command", command),
-        false => e,
+    out.map_err(|e| {
+        match refused.load(Ordering::SeqCst)
+            || (reach == Reach::File && e.code == "clipboard_empty")
+        {
+            true => CommandError::new(OUTSIDE_PROJECT).param("command", command),
+            false => e,
+        }
     })
 }
 
@@ -144,7 +165,8 @@ pub(crate) fn rerun(
     if reg.entry(command)?.kind() != Kind::Write || crate::interface_only(command) {
         return Err(CommandError::new("step_not_allowed").param("command", command));
     }
-    within(ws, reach, command, |ws| {
+    let doc = input.get("doc").and_then(Value::as_str).map(str::to_owned);
+    within(ws, reach, command, doc.as_deref(), |ws| {
         reg.execute_unrecorded(command, input, ws)
     })
 }

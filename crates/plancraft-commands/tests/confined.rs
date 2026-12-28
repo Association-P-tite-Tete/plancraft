@@ -90,6 +90,19 @@ impl T {
                 "unit_price_cents": 100, "vat_rate": 20 }),
         )
         .unwrap();
+        // Presse-papiers rempli depuis un autre projet.
+        let other = t.run("project.new", json!({ "name": "Autre" })).unwrap()["doc"].clone();
+        let level =
+            t.run("level.list", json!({ "doc": other })).unwrap()["levels"][0]["level_id"].clone();
+        let walls = t
+            .run(
+                "wall.create",
+                json!({ "doc": other, "level_id": level, "points": [[0, 0], [3000, 0]] }),
+            )
+            .unwrap()["wall_ids"]
+            .clone();
+        t.run("edit.copy", json!({ "doc": other, "ids": walls }))
+            .unwrap();
         t
     }
     fn run(&mut self, name: &str, input: Value) -> Result<Value, CommandError> {
@@ -107,8 +120,8 @@ impl T {
             self.host.conversions.load(Ordering::SeqCst),
         )
     }
-    /// Trois commandes qui agissent hors du projet.
-    fn outside(&self) -> [(&'static str, Value); 3] {
+    /// Commandes qui agissent hors du projet.
+    fn outside(&self) -> [(&'static str, Value); 7] {
         [
             (
                 "pricebook.restore",
@@ -122,6 +135,20 @@ impl T {
                 "import.dxf",
                 json!({ "doc": self.doc, "level_id": self.level, "path": "plan.dwg" }),
             ),
+            (
+                "pricebook.set",
+                json!({ "doc": self.doc, "scope": "project", "code": "MIEN" }),
+            ),
+            (
+                "pricebook.freeze",
+                json!({ "doc": self.doc, "codes": ["MIEN"] }),
+            ),
+            (
+                "block.place",
+                json!({ "doc": self.doc, "level_id": self.level, "point": [0, 0],
+                    "block_id": "00000000-0000-7000-8000-000000000001" }),
+            ),
+            ("edit.paste", json!({ "doc": self.doc })),
         ]
     }
 
@@ -136,7 +163,6 @@ impl T {
         .unwrap();
         let d = &self.ws.docs[&doc];
         let mut op = serde_json::to_value(&d.history.ops(self.ws.env()).unwrap()[0]).unwrap();
-        // Une suite cache la commande à un tri fait sur le nom de l'opération.
         let steps = json!({ "doc": doc, "steps": [{ "command": command, "input": input }] });
         let call = json!({ "command": "command.sequence", "input": steps });
         if relaunch == "history.undo" {
@@ -167,7 +193,7 @@ impl T {
 #[test]
 fn historique_d_un_fichier_reste_dans_le_projet() {
     for relaunch in ["history.undo", "history.redo", "history.replay"] {
-        for i in 0..3 {
+        for i in 0..7 {
             let mut t = T::new();
             let (command, input) = t.outside()[i].clone();
             let before = t.host();
@@ -183,6 +209,8 @@ fn historique_d_un_fichier_reste_dans_le_projet() {
             assert_eq!(t.host(), before, "{relaunch} {command}");
             assert_eq!(t.host.reads.load(Ordering::SeqCst), reads, "{command}");
             assert_eq!(t.ws.docs[&doc].project, project, "{relaunch} {command}");
+            assert_eq!(t.ws.docs.len(), 3, "{relaunch} {command}");
+            assert!(t.ws.clipboard.is_some(), "{relaunch} {command}");
         }
     }
 }
@@ -244,4 +272,47 @@ fn message_clair_dans_les_deux_langues() {
         let text = i18n::translate(lang, &e.message_key, &e.params);
         assert!(text.contains(word), "{text}");
     }
+}
+
+/// Enregistre le projet, le rouvre et rend son nouveau document.
+fn reopen(t: &mut T) {
+    t.run(
+        "project.save",
+        json!({ "doc": t.doc, "path": "p.plancraft" }),
+    )
+    .unwrap();
+    t.run("project.close", json!({ "doc": t.doc })).unwrap();
+    t.doc = t
+        .run("project.open", json!({ "path": "p.plancraft" }))
+        .unwrap()["doc"]
+        .clone();
+}
+
+#[test]
+fn prix_du_projet_et_collage_retablis_apres_reouverture() {
+    let mut t = T::new();
+    let set = json!({ "doc": t.doc, "scope": "project", "code": "MIEN" });
+    let freeze = json!({ "doc": t.doc, "codes": ["MIEN"] });
+    let paste = json!({ "doc": t.doc });
+    for (command, input) in [
+        ("pricebook.set", set),
+        ("pricebook.freeze", freeze),
+        ("edit.paste", paste),
+    ] {
+        t.run(command, input).unwrap();
+    }
+    let done = t.ws.docs[t.doc.as_str().unwrap()].project.clone();
+    for _ in 0..3 {
+        t.on_doc("history.undo").unwrap();
+    }
+    reopen(&mut t);
+    // Ni la bibliothèque ni le presse-papiers ne servent plus.
+    t.ws.clipboard = None;
+    t.host.data_delete(PRICES).unwrap();
+    for _ in 0..3 {
+        t.on_doc("history.redo").unwrap();
+    }
+    let project = &t.ws.docs[t.doc.as_str().unwrap()].project;
+    assert_eq!(project.prices, done.prices);
+    assert_eq!(project.levels, done.levels);
 }

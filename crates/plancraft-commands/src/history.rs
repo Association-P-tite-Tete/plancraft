@@ -154,7 +154,9 @@ impl History {
             if n == 0 {
                 return;
             }
-            let key = self.ops[0].op_id.clone();
+            // Jamais un identifiant d'opération : il peut venir d'un fichier et se répéter.
+            let id = env.random_bytes().map(|b| format!("{b:02x}")).concat();
+            let key = format!("{:x}-{id}", env.now_millis());
             if env.spill_write(&key, &to_jsonl(&self.ops[..n])).is_err() {
                 return;
             }
