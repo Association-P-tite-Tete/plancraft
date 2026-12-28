@@ -32,6 +32,8 @@ pub const DEFAULT_CUT_HEIGHT: f64 = 1000.0;
 pub const EMPTY_EXTENT: BBox = [-1000.0, -1000.0, 9000.0, 9000.0];
 /// Abords cadrés autour d'un repère de désordre par `view.fit`, en mm de chaque côté.
 const DEFECT_SURROUND: f64 = 2000.0;
+/// Abords cadrés autour d'un point par `view.fit`, en mm de chaque côté.
+const POINT_SURROUND: f64 = 3000.0;
 /// Marge laissée autour des objets par `view.fit`, en fraction de la fenêtre.
 const FIT_MARGIN: f64 = 0.05;
 
@@ -1309,6 +1311,9 @@ pub struct FitInput {
     /// Objets à cadrer ; par défaut tous les objets du niveau affiché.
     #[serde(default)]
     pub object_ids: Option<Vec<ProjectId>>,
+    /// Point du niveau affiché à cadrer avec ses abords, en mm, à la place d'objets.
+    #[serde(default)]
+    pub point: Option<[f64; 2]>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -1339,6 +1344,10 @@ impl Session<Workspace> for ViewFit {
                     .param("object_id", id.to_string())
                     .at(format!("/object_ids/{i}"))
             })?,
+            None if input.point.is_some() => input.point.map(|[x, y]| {
+                let r = POINT_SURROUND;
+                [x - r, y - r, x + r, y + r]
+            }),
             None if v.shows_roofs(&p) => roofs_extent(&p),
             None => v.active_level(&p).and_then(|l| level_extent(&p, l)),
         };

@@ -1020,6 +1020,7 @@ pub(crate) fn walls(
             openings: Vec::new(),
             niches: Vec::new(),
             contact: Default::default(),
+            photos: Vec::new(),
             ..w.clone()
         })
         .collect();

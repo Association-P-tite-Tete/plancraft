@@ -8,6 +8,7 @@ const REVOKE_MS = 60_000;
 
 const MIME = {
   ".pdf": "application/pdf",
+  ".html": "text/html",
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".dxf": "image/vnd.dxf",
@@ -51,7 +52,7 @@ export function pagePrinter(app, raw, { doc = document, openWorker = null, modul
 
   /** Export dans un worker (S14.22/REQ-11) : rend l'état « en cours » ; la suite se lit par
    *  `ui_export_status`, le fichier est téléchargé à la fin. */
-  function exportInWorker(request, name) {
+  function exportInWorker(request, name, path) {
     const w = openWorker();
     let detached;
     try {
@@ -83,7 +84,7 @@ export function pagePrinter(app, raw, { doc = document, openWorker = null, modul
         module,
         files,
         task: detached.task,
-        path: request.path,
+        path,
         lang: raw("ui_state").lang,
         prefs: raw("web_preferences"),
       },
@@ -102,10 +103,13 @@ export function pagePrinter(app, raw, { doc = document, openWorker = null, modul
   function exportFile(request) {
     const dialog = raw("ui_export_dialog");
     const { format, stem } = exportTarget(dialog, request.format);
-    const name = fileName(stem, format, request.options);
-    const path = `/export/${name}`;
-    if (openWorker && module) return exportInWorker({ ...request, path }, name);
-    const status = raw("ui_export_start", { request: { ...request, path } });
+    // Dossier (S14.17) : la page ne rend que le fichier à ouvrir, qui se suffit.
+    const target = `/export/${fileName(stem, format, request.options)}`;
+    const entry = format?.folder?.entry;
+    const path = entry ? `${target}/${entry}` : target;
+    const name = entry ? fileName(stem, { extensions: [entry.slice(entry.lastIndexOf("."))] }) : target.slice("/export/".length);
+    if (openWorker && module) return exportInWorker({ ...request, path: target }, name, path);
+    const status = raw("ui_export_start", { request: { ...request, path: target } });
     if (status.state === "done") {
       const bytes = app.file(path);
       if (bytes) download(bytes, name, doc);

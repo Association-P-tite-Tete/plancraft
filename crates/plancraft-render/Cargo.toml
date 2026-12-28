@@ -8,6 +8,7 @@ description = "Rendu de PlanCraft (wgpu) : vue plan 2D, hachures, index spatial"
 
 [dependencies]
 base64 = "0.23.1"
+sha2 = "0.11.3"
 bytemuck = { version = "1.25.2", features = ["derive"] }
 lyon = "1.0.19"
 plancraft-geom = { version = "0.0.3", path = "../plancraft-geom" }

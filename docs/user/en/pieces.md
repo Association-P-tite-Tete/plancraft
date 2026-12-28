@@ -18,6 +18,31 @@ No area shown? The outline is not closed: bring the wall ends together, see
 
 The use matters for areas: a garage does not count in the habitable area.
 
+## Survey a room on site
+
+On a phone, tap **{{t:nav-survey}}**: the room is measured wall by wall, and the plan is created at
+the end.
+
+1. Name the room, choose which way you go around it, then **{{t:survey-start}}**.
+2. Measure the first wall from corner to corner, against the finished wall, and type its length:
+   `3.20`, `3 m 20` or `320 cm`. Without a unit, it is meters, or feet in a project in feet and
+   inches. The length read is shown below; under 10 cm, a question checks for a unit mistake.
+3. If needed, add a **{{t:survey-door}}**, a **{{t:survey-window}}** or a **{{t:survey-photo}}**,
+   then **{{t:survey-next}}**. The angle is 90°; type 270 at an inward corner. The photo is kept
+   without its location or file name.
+4. Once around, **{{t:survey-finish}}** creates the walls, openings and room.
+
+To dictate, tap the microphone beside the length: the full keyboard, with its dictation key, replaces
+the number pad. Say the length then "next", or "retake" to remove the last measurement.
+A gap of 20 mm at most between the end and the start is spread over the walls; beyond that, the
+survey is refused with its gap. Doors and windows get a usual height, to adjust afterwards. The room
+is placed beside the walls already drawn. Undoing the created room gives the survey back.
+
+After each measurement, a backup copy is kept in this browser, apart from your saved projects: if
+the page is closed or reloaded, the home screen offers **{{t:web-resume}}** and the survey continues
+where it stopped (`survey.list`). Once the room is finished, it offers **{{t:web-resume-project}}**. The project still has to be saved; the copy goes away once it is. A
+warning is shown if the browser cannot keep it.
+
 ## Areas
 
 The **{{t:panel-rooms-name}}** panel gives two areas: floor area, and habitable area with the method of your

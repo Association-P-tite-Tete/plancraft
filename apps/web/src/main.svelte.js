@@ -52,14 +52,18 @@ async function start() {
   const props = $state({
     backend: null,
     strings: {},
+    lang: undefined,
     gpu: null,
     files: null,
+    keep: null,
+    rescue: null,
     projects: [],
     onopenstored: null,
     ondropfiles: null,
     leave: null,
     dialog: null,
     status: null,
+    proposal: null,
   });
   // Projets gardés dans le navigateur : la liste sert aussi aux récents (S25.1/REQ-13).
   const stored = async () => {
@@ -102,6 +106,16 @@ async function start() {
       props.backend.changed();
       return out;
     });
+  props.keep = files.keep;
+  props.rescue = {
+    list: files.rescues,
+    discard: files.discard,
+    resume: (file) =>
+      files.resume(file).then((found) => {
+        if (found) props.backend.changed();
+        return found;
+      }),
+  };
   props.onopenstored = (name) => files.openStored(name).then(() => props.backend.changed());
   // S25.9/REQ-07, REQ-10 : fichiers déposés, un `file.open_any` chacun.
   props.ondropfiles = (list) =>
@@ -118,12 +132,16 @@ async function start() {
   if (recent) props.backend.raw("web_load_recent", { entries: recent });
   const first = props.backend.raw("ui_state");
   props.strings = first.strings;
+  props.lang = first.lang;
   props.status = first.status;
+  props.proposal = first.proposal?.proposal?.id ?? null;
   // Langue changée à chaud (S22.2/REQ-02) : textes de la page repris après chaque changement.
   props.backend.listen("refresh", () => {
     const state = props.backend.raw("ui_state");
     props.strings = state.strings;
+    props.lang = state.lang;
     props.status = state.status;
+    props.proposal = state.proposal?.proposal?.id ?? null;
     prefsStore.save(props.backend.raw("web_preferences"));
     prefsStore.saveRecent(props.backend.raw("web_recent"));
   });

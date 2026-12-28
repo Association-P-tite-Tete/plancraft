@@ -379,23 +379,68 @@ pub fn plan_scene(
 
 /// Comme [`pick`], sans moteur de rendu : l'index des objets est refait à chaque appel.
 pub fn pick_scene(frame: &PlanFrame, px: [f64; 2]) -> Option<ProjectId> {
-    let ids = frame.scene.on_level(frame.level?).map(|(i, _)| i);
-    SpatialIndex::new(&frame.scene, ids)
-        .pick(
-            &frame.scene,
-            frame.view.to_world(px),
-            4.0 / frame.view.px_per_mm(),
-        )
+    pick_at(None, frame, px, PICK_PX)
+}
+
+/// Écart admis autour du pointeur, en pixels.
+pub(crate) const PICK_PX: f64 = 4.0;
+/// Anneaux essayés autour d'un doigt, du plus proche au plus lointain.
+const REACH_STEPS: u32 = 4;
+
+fn pick_at(
+    renderer: Option<&mut PlanRenderer>,
+    frame: &PlanFrame,
+    px: [f64; 2],
+    reach_px: f64,
+) -> Option<ProjectId> {
+    let found = match renderer {
+        Some(r) => r.pick_within(&frame.scene, &frame.view, frame.level, px, reach_px),
+        None => pick_indexed(frame, px, reach_px),
+    };
+    found
         .map(|i| frame.scene.items[i].object_id)
         .filter(|id| !id.is_nil())
 }
 
+fn pick_indexed(frame: &PlanFrame, px: [f64; 2], reach_px: f64) -> Option<usize> {
+    let ids = frame.scene.on_level(frame.level?).map(|(i, _)| i);
+    SpatialIndex::new(&frame.scene, ids).pick(
+        &frame.scene,
+        frame.view.to_world(px),
+        reach_px / frame.view.px_per_mm(),
+    )
+}
+
 /// Objet sous le pixel `px` de l'image, à 4 pixels près.
 pub fn pick(renderer: &mut PlanRenderer, frame: &PlanFrame, px: [f64; 2]) -> Option<ProjectId> {
-    renderer
-        .pick(&frame.scene, &frame.view, frame.level, px)
-        .map(|i| frame.scene.items[i].object_id)
-        .filter(|id| !id.is_nil())
+    pick_at(Some(renderer), frame, px, PICK_PX)
+}
+
+/// Comme [`pick`], pour un doigt : sans objet juste sous `px`, le plus proche à moins de
+/// `reach_px` pixels ; le fond d'une pièce ou d'un plancher ne compte que s'il n'y a rien d'autre.
+pub fn pick_near(
+    mut renderer: Option<&mut PlanRenderer>,
+    frame: &PlanFrame,
+    px: [f64; 2],
+    reach_px: f64,
+) -> Option<ProjectId> {
+    let item = |id: &ProjectId| frame.scene.items.iter().find(|i| i.object_id == *id);
+    let mut ground = None;
+    let steps = [PICK_PX]
+        .into_iter()
+        .chain((1..=REACH_STEPS).map(|i| reach_px * f64::from(i) / f64::from(REACH_STEPS)))
+        .filter(|r| (PICK_PX..=reach_px.max(PICK_PX)).contains(r));
+    for reach in steps {
+        let found = pick_at(renderer.as_deref_mut(), frame, px, reach);
+        match found {
+            Some(id) if item(&id).is_some_and(crate::index::ground) => {
+                ground = ground.or(Some(id));
+            }
+            Some(id) => return Some(id),
+            None => {}
+        }
+    }
+    ground
 }
 
 /// Traits d'une ligne brisée en tireté `[trait, vide]` ; le motif continue d'un segment à

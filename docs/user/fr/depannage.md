@@ -1,7 +1,7 @@
 ---
 title: Résoudre un problème
 help_id: guide.troubleshooting
-order: 27
+order: 28
 ---
 
 Les difficultés les plus courantes, et ce qu'il faut faire. Dans tous les cas, Ctrl+Z annule la

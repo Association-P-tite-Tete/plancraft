@@ -34,6 +34,7 @@ pub fn room_boundaries(walls: &[Wall], types: &[WallType]) -> Vec<Vec<Point>> {
             openings: Vec::new(),
             niches: Vec::new(),
             contact: Default::default(),
+            photos: Vec::new(),
             ..w.clone()
         })
         .collect();

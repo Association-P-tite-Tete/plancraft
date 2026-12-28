@@ -16,9 +16,11 @@
   const PLAN = "plan";
   /** Attente après la dernière lettre tapée, en ms. */
   const TYPING_MS = 150;
-  /** Hauteur d'une ligne au texte normal, et lignes dessinées hors de la fenêtre. */
+  /** Hauteur d'une ligne au texte normal ; au doigt ou au stylet, elle se touche (S14.15/REQ-07). */
   const ROW_PX = 28;
+  const TOUCH_ROW_PX = 44;
   const BASE_PX = 13;
+  /** Lignes dessinées hors de la fenêtre. */
   const OVERSCAN = 8;
 
   let group = $state("category");
@@ -50,7 +52,15 @@
   // Seules les lignes visibles sont dessinées : un projet peut compter des milliers d'objets.
   const textScale = () => Math.max(1, parseFloat(getComputedStyle(document.documentElement).fontSize) / BASE_PX || 1);
   let scale = $state(textScale());
-  let rowPx = $derived(Math.round(ROW_PX * scale));
+  // Une souris branchée ou retirée change le pointeur principal.
+  const coarse = globalThis.matchMedia?.("(pointer: coarse)");
+  let touched = $state(Boolean(coarse?.matches));
+  $effect(() => {
+    const change = () => (touched = coarse.matches);
+    coarse?.addEventListener?.("change", change);
+    return () => coarse?.removeEventListener?.("change", change);
+  });
+  let rowPx = $derived(Math.round((touched ? TOUCH_ROW_PX : ROW_PX) * scale));
   let scrollTop = $state(0);
   let height = $state(0);
   let first = $derived(Math.max(0, Math.floor(scrollTop / rowPx) - OVERSCAN));

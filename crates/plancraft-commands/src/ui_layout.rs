@@ -142,7 +142,7 @@ impl CommandInfo for UiPanelsList {
     const SUMMARY_KEY: &'static str = "ui-panels-list-summary";
     const EXAMPLES: &'static [Example] = &[Example {
         input: r#"{"mode": "simple"}"#,
-        output: r#"{"panels": [{"id": "outline", "component": "outline", "name": "Objets", "icon": "layers", "slot": "right", "refresh": ["project.tree", "view.visibility.get", "selection.get"]}, {"id": "inspector", "component": "inspector", "name": "Propriétés", "icon": "sliders", "slot": "right", "refresh": ["selection.get"]}, {"id": "library", "component": "library", "name": "Bibliothèque", "icon": "metier-furniture", "slot": "right", "refresh": ["library.search", "block.list"]}, {"id": "journal", "component": "journal", "name": "Journal", "icon": "history", "slot": "right", "refresh": ["history.list"]}, {"id": "levels", "component": "levels", "name": "Niveaux et calques", "icon": "levels", "slot": "right", "refresh": ["level.list", "layer.list"]}, {"id": "materials", "component": "materials", "name": "Matériaux", "icon": "brush", "slot": "right", "refresh": ["material.list", "material.areas"]}, {"id": "sheets", "component": "sheets", "name": "Feuilles", "icon": "sheet", "slot": "right", "refresh": ["sheet.list", "view.list"]}, {"id": "diagnostics", "component": "diagnostics", "name": "Diagnostics", "icon": "alert", "slot": "right", "refresh": ["diagnostic.list"]}, {"id": "defects", "component": "defects", "name": "Désordres", "icon": "defect", "slot": "right", "refresh": ["defect.list"]}, {"id": "dossier", "component": "dossier", "name": "Dossier acquéreur", "icon": "export", "slot": "right", "refresh": ["lot.report"]}, {"id": "rooms", "component": "rooms", "name": "Pièces", "icon": "metier-rooms", "slot": "right", "refresh": ["surface.report", "lot.report"]}, {"id": "takeoff", "component": "takeoff", "name": "Métrés", "icon": "table", "slot": "bottom", "refresh": ["takeoff.compute", "estimate.build"]}, {"id": "checks", "component": "checks", "name": "Conformité", "icon": "check", "slot": "right", "refresh": ["checks.run"]}, {"id": "help", "component": "help", "name": "Aide", "icon": "search", "slot": "right", "refresh": []}, {"id": "energy", "component": "energy", "name": "Énergie", "icon": "metier-hvac", "slot": "bottom", "refresh": ["thermal.report", "ventilation.check"]}, {"id": "site", "component": "site", "name": "Terrain", "icon": "metier-terrain", "slot": "right", "refresh": ["site.get"]}]}"#,
+        output: r#"{"panels": [{"id": "outline", "component": "outline", "name": "Objets", "icon": "layers", "slot": "right", "refresh": ["project.tree", "view.visibility.get", "selection.get"]}, {"id": "inspector", "component": "inspector", "name": "Propriétés", "icon": "sliders", "slot": "right", "refresh": ["selection.get"]}, {"id": "library", "component": "library", "name": "Bibliothèque", "icon": "metier-furniture", "slot": "right", "refresh": ["library.search", "block.list"]}, {"id": "journal", "component": "journal", "name": "Journal", "icon": "history", "slot": "right", "refresh": ["history.list"]}, {"id": "levels", "component": "levels", "name": "Niveaux et calques", "icon": "levels", "slot": "right", "refresh": ["level.list", "layer.list"]}, {"id": "materials", "component": "materials", "name": "Matériaux", "icon": "brush", "slot": "right", "refresh": ["material.list", "material.areas"]}, {"id": "sheets", "component": "sheets", "name": "Feuilles", "icon": "sheet", "slot": "right", "refresh": ["sheet.list", "view.list"]}, {"id": "diagnostics", "component": "diagnostics", "name": "Diagnostics", "icon": "alert", "slot": "right", "refresh": ["diagnostic.list"]}, {"id": "defects", "component": "defects", "name": "Désordres", "icon": "defect", "slot": "right", "refresh": ["defect.list"]}, {"id": "issues", "component": "issues", "name": "Remarques", "icon": "comment", "slot": "right", "refresh": ["issue.list"]}, {"id": "dossier", "component": "dossier", "name": "Dossier acquéreur", "icon": "export", "slot": "right", "refresh": ["lot.report"]}, {"id": "rooms", "component": "rooms", "name": "Pièces", "icon": "metier-rooms", "slot": "right", "refresh": ["surface.report", "lot.report"]}, {"id": "takeoff", "component": "takeoff", "name": "Métrés", "icon": "table", "slot": "bottom", "refresh": ["takeoff.compute", "estimate.build"]}, {"id": "checks", "component": "checks", "name": "Conformité", "icon": "check", "slot": "right", "refresh": ["checks.run"]}, {"id": "help", "component": "help", "name": "Aide", "icon": "search", "slot": "right", "refresh": []}, {"id": "energy", "component": "energy", "name": "Énergie", "icon": "metier-hvac", "slot": "bottom", "refresh": ["thermal.report", "ventilation.check"]}, {"id": "site", "component": "site", "name": "Terrain", "icon": "metier-terrain", "slot": "right", "refresh": ["site.get"]}]}"#,
     }];
 }
 
@@ -157,6 +157,54 @@ impl Query<Workspace> for UiPanelsList {
 
 // --- disposition ------------------------------------------------------------------------------
 
+/// Coin de la vue où se déploie l'éventail d'outils de la tablette (S14.15/REQ-02).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Corner {
+    #[default]
+    BottomLeft,
+    BottomRight,
+    TopLeft,
+    TopRight,
+}
+
+impl Corner {
+    pub const ALL: [Corner; 4] = [
+        Corner::BottomLeft,
+        Corner::BottomRight,
+        Corner::TopLeft,
+        Corner::TopRight,
+    ];
+}
+
+/// Forme de l'interface, d'après la taille de l'écran et le pointeur (S14.15).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Form {
+    /// Souris et clavier.
+    #[default]
+    Desktop,
+    /// Stylet et doigts : rail replié en éventail.
+    Tablet,
+    /// Écran tactile étroit.
+    Phone,
+}
+
+/// Petit côté sous lequel un écran tactile est un téléphone, en pixels de l'interface.
+const PHONE_SIDE: f64 = 600.0;
+
+impl Form {
+    /// Forme d'un écran de `width` × `height` pixels de l'interface ; `coarse` : le pointeur
+    /// principal est un doigt.
+    pub fn of(width: f64, height: f64, coarse: bool) -> Self {
+        match (coarse, width.min(height) < PHONE_SIDE) {
+            (false, _) => Form::Desktop,
+            (true, false) => Form::Tablet,
+            (true, true) => Form::Phone,
+        }
+    }
+}
+
 /// Disposition des panneaux : ouverts par emplacement, onglet actif, tailles en pixels.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -169,6 +217,9 @@ pub struct Layout {
     /// Taille de chaque emplacement, en pixels.
     #[serde(default)]
     pub sizes: BTreeMap<Slot, u32>,
+    /// Coin de l'éventail d'outils de la tablette.
+    #[serde(default)]
+    pub fan_corner: Corner,
 }
 
 /// Disposition par défaut : panneaux déclarés `open` dans leur emplacement.
@@ -185,6 +236,7 @@ pub fn default_layout() -> Layout {
         slots,
         active,
         sizes: BTreeMap::new(),
+        fan_corner: Corner::default(),
     }
 }
 
@@ -222,7 +274,13 @@ fn with_outline(mut layout: Layout) -> Layout {
 pub fn current(ws: &Workspace) -> Layout {
     let read = |key: &str| {
         let bytes = ws.env().data_read(key).ok()?;
-        serde_json::from_slice::<Layout>(&bytes).ok()
+        let mut stored: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+        // Un coin inconnu ne fait pas perdre les panneaux.
+        let corner = stored.get("fan_corner").cloned();
+        if corner.is_some_and(|c| serde_json::from_value::<Corner>(c).is_err()) {
+            stored.as_object_mut()?.remove("fan_corner");
+        }
+        serde_json::from_value::<Layout>(stored).ok()
     };
     read(LAYOUT_KEY)
         .or_else(|| read(OLD_LAYOUT_KEY).map(with_outline))
@@ -234,39 +292,75 @@ pub fn current(ws: &Workspace) -> Layout {
 #[serde(deny_unknown_fields)]
 pub struct GetInput {}
 
+/// Disposition et forme de l'interface.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct GetOutput {
+    #[serde(flatten)]
+    pub layout: Layout,
+    /// Forme de l'interface, déduite par l'application ; `desktop` hors de l'application.
+    pub form: Form,
+}
+
 /// `ui.layout.get` : disposition des panneaux.
 pub struct UiLayoutGet;
 impl CommandInfo for UiLayoutGet {
     type Input = GetInput;
-    type Output = Layout;
+    type Output = GetOutput;
     const NAME: &'static str = "ui.layout.get";
     const SUMMARY_KEY: &'static str = "ui-layout-get-summary";
 }
 
 impl Query<Workspace> for UiLayoutGet {
-    fn run(&self, _: GetInput, ws: &Workspace) -> Result<Layout, CommandError> {
-        Ok(current(ws))
+    fn run(&self, _: GetInput, ws: &Workspace) -> Result<GetOutput, CommandError> {
+        Ok(GetOutput {
+            layout: current(ws),
+            form: ws.ui_form,
+        })
     }
+}
+
+/// Disposition à enregistrer : ce qui est absent, emplacement compris, garde sa valeur.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetInput {
+    /// Panneaux ouverts par emplacement, dans l'ordre des onglets. Un panneau donné ici quitte
+    /// l'emplacement où il était.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slots: Option<BTreeMap<Slot, Vec<String>>>,
+    /// Onglet actif par emplacement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active: Option<BTreeMap<Slot, String>>,
+    /// Taille de chaque emplacement, en pixels.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sizes: Option<BTreeMap<Slot, u32>>,
+    /// Coin de l'éventail d'outils de la tablette (S14.15).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fan_corner: Option<Corner>,
+    /// Forme rendue par `ui.layout.get`, acceptée pour renvoyer sa sortie telle quelle et sans
+    /// effet : l'application la déduit de l'écran.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub form: Option<Form>,
 }
 
 /// `ui.layout.set` (REQ-09) : préférence de l'utilisateur, hors historique et hors projet.
 pub struct UiLayoutSet;
 impl CommandInfo for UiLayoutSet {
-    type Input = Layout;
+    type Input = SetInput;
     type Output = Layout;
     const NAME: &'static str = "ui.layout.set";
     const SUMMARY_KEY: &'static str = "ui-layout-set-summary";
     const EXAMPLES: &'static [Example] = &[Example {
         input: r#"{"slots": {"left": [], "right": ["inspector", "library"], "bottom": []}}"#,
-        output: r#"{"slots": {"left": [], "right": ["inspector", "library"], "bottom": []}, "active": {"right": "inspector"}, "sizes": {}}"#,
+        output: r#"{"slots": {"left": [], "right": ["inspector", "library"], "bottom": []}, "active": {"right": "inspector"}, "sizes": {}, "fan_corner": "bottom_left"}"#,
     }];
 }
 
 impl Session<Workspace> for UiLayoutSet {
-    fn run(&self, input: Layout, ws: &mut Workspace) -> Result<Layout, CommandError> {
+    fn run(&self, input: SetInput, ws: &mut Workspace) -> Result<Layout, CommandError> {
         if let Some((slot, id)) = input
             .slots
             .iter()
+            .flatten()
             .flat_map(|(s, ids)| ids.iter().map(move |id| (s, id)))
             .find(|(_, id)| !known(id))
         {
@@ -277,7 +371,18 @@ impl Session<Workspace> for UiLayoutSet {
                 .param("field", format!("slots.{slot}: {id}"))
                 .at(format!("/slots/{slot}")));
         }
-        let layout = clean(input);
+        let mut layout = current(ws);
+        if let Some(slots) = input.slots {
+            let moved: Vec<String> = slots.values().flatten().cloned().collect();
+            for ids in layout.slots.values_mut() {
+                ids.retain(|id| !moved.contains(id));
+            }
+            layout.slots.extend(slots);
+        }
+        layout.active.extend(input.active.unwrap_or_default());
+        layout.sizes.extend(input.sizes.unwrap_or_default());
+        layout.fan_corner = input.fan_corner.unwrap_or(layout.fan_corner);
+        let layout = clean(layout);
         let bytes = serde_json::to_vec(&layout).expect("disposition sérialisable");
         // Hôte sans stockage (navigateur sans persistance, tests) : rien n'est gardé.
         let _ = ws.env().data_write(LAYOUT_KEY, &bytes);

@@ -31,6 +31,7 @@ panel-library-name = Bibliothèque
 panel-journal-name = Journal
 panel-phases-name = Phases
 panel-defects-name = Désordres
+panel-issues-name = Remarques
 panel-levels-name = Niveaux et calques
 panel-help-name = Aide
 panel-outline-name = Objets

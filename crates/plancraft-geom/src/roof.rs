@@ -1579,6 +1579,7 @@ pub fn exterior_walls(level: &Level) -> Vec<Wall> {
             openings: Vec::new(),
             niches: Vec::new(),
             contact: Default::default(),
+            photos: Vec::new(),
             ..w.clone()
         })
         .collect()

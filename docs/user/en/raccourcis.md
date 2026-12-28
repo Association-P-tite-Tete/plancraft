@@ -1,7 +1,7 @@
 ---
 title: Keyboard and mouse shortcuts
 help_id: guide.shortcuts
-order: 26
+order: 27
 ---
 
 The gestures and keys to know to draw faster. On a Mac, Cmd replaces Ctrl.
@@ -17,6 +17,40 @@ The gestures and keys to know to draw faster. On a Mac, Cmd replaces Ctrl.
 | Click | select |
 | Shift+click | add to the selection or remove from it |
 | Right-click | object menu |
+
+## Stylus and fingers
+
+On a tablet, in the browser, a round button in a corner of the plan replaces the tool column on the
+left: touch it, then a trade, then a tool.
+
+| Gesture | Effect |
+| --- | --- |
+| Stylus stroke with a tool | draw: one stroke makes a wall or a partition |
+| Stylus tap | place a point, a device or a piece of furniture; select |
+| Finish button in the bar | end a drawing placed point by point |
+| One finger | move the view; without a stylus, draw |
+| Stylus button | object menu, or move the view |
+| Two fingers | move the view and zoom |
+| Long press on the chosen object | object menu |
+| Long press on the round button | choose the corner it sits in (`ui.layout.set`) |
+
+A hand resting on the screen during a stroke is ignored.
+
+## On a phone
+
+The plan takes the top of the screen; everything else is under the thumb. The bottom bar leads to
+**{{t:nav-plan}}**, **{{t:nav-survey}}**, **{{t:nav-sheets}}** and **{{t:nav-journal}}**. Just above
+it:
+
+- **{{t:nav-tools}}** opens the trades, then their tools;
+- **{{t:commandbar-ask}}** opens the request to the assistant, press and hold to dictate; in the browser,
+  the assistant still points to the desktop application;
+- **{{t:nav-menu}}** gathers files, levels, the mode, the saved state and the alerts.
+
+One finger moves the plan while no tool is chosen; two fingers zoom. On a chosen object, a finger on
+a handle moves that handle. With the phone on its side, the open sheet sits to the right of the plan.
+Typing the name of a tool to find it is not offered on a phone: use **{{t:nav-tools}}**. A very narrow
+window on a computer gets the same layout.
 
 ## Tools
 

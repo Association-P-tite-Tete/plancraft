@@ -31,6 +31,18 @@ fn forgive_undone(version: u32, base: &mut Project, empty: &mut Project) {
     }
 }
 
+/// Relevés en cours et leurs photos (S14.19) : hors de l'historique par contrat, ils restent quand
+/// on annule tout.
+fn forgive_surveys(base: &Project, empty: &mut Project) {
+    for survey in std::mem::take(&mut empty.surveys) {
+        for id in survey.walls.iter().flat_map(|w| &w.photos) {
+            if !base.assets.contains_key(id) {
+                empty.assets.remove(id);
+            }
+        }
+    }
+}
+
 /// Écarts connus après avoir tout rétabli.
 fn forgive_redone(version: u32, file: &mut Project, redone: &mut Project) {
     // Identifiants et dates des signalements, date de copie des prix : pas notés jusque-là.
@@ -117,6 +129,7 @@ fn tout_annuler_puis_retablir() {
             }
         };
         let mut empty = all("history.undo", "nothing_to_undo");
+        forgive_surveys(&base, &mut empty);
         forgive_undone(version, &mut base, &mut empty);
         check(&mut wrong, format!("v{version} annulé"), &base, &empty);
         if LAYERS_WITHOUT_ID.contains(&version) {
@@ -129,6 +142,7 @@ fn tout_annuler_puis_retablir() {
             check(&mut wrong, format!("v{version} rétabli"), &file, &redone);
         }
         let mut empty = all("history.undo", "nothing_to_undo");
+        forgive_surveys(&base, &mut empty);
         forgive_undone(version, &mut base, &mut empty);
         check(
             &mut wrong,

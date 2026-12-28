@@ -28,6 +28,16 @@
         },
         {
           "available": true,
+          "command": "sketch.recognize",
+          "help": "Les murs et les cloisons se tracent point par point, puis se coupent, se joignent, se prolongent ou se décalent.",
+          "help_id": "guide.walls",
+          "icon": "pencil",
+          "id": "sketch",
+          "level": "simple",
+          "rank": 21
+        },
+        {
+          "available": true,
           "command": "wall.split",
           "help": "Les murs et les cloisons se tracent point par point, puis se coupent, se joignent, se prolongent ou se décalent.",
           "help_id": "guide.walls",
@@ -1293,6 +1303,16 @@
           "level": "simple",
           "rank": 20,
           "shortcut": "C"
+        },
+        {
+          "available": true,
+          "command": "sketch.recognize",
+          "help": "Les murs et les cloisons se tracent point par point, puis se coupent, se joignent, se prolongent ou se décalent.",
+          "help_id": "guide.walls",
+          "icon": "pencil",
+          "id": "sketch",
+          "level": "simple",
+          "rank": 21
         },
         {
           "available": true,

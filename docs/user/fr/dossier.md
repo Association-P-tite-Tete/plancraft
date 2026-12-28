@@ -1,7 +1,7 @@
 ---
 title: Dossier acquéreur et diagnostics
 help_id: guide.dossier
-order: 22
+order: 23
 ---
 
 Rassemblez dans un seul PDF les plans, les surfaces, les images et les diagnostics du bien, pour un

@@ -174,6 +174,7 @@ impl Mutation<Workspace> for WallCreate {
                 shape: None,
                 niches: Vec::new(),
                 contact: Default::default(),
+                photos: Vec::new(),
             });
         }
         Ok(Done {

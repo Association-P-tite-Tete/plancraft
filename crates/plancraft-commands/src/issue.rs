@@ -7,7 +7,7 @@
 //! `issue.open` (caméra et sélection dans la vue 3D, REQ-04), `issue.restore` (inverse
 //! commun), `bcf.export` et `bcf.import`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use plancraft_io::bcf::{self, BcfError, Snapshot};
 use plancraft_io::ifc::step::{global_id, parse_global_id};
@@ -36,10 +36,10 @@ pub fn ifc_guid(id: ProjectId) -> String {
     global_id(*id.as_bytes())
 }
 
-/// Objet du projet désigné par un GlobalId IFC, s'il existe.
-pub fn object_of(p: &Project, guid: &str) -> Option<ProjectId> {
+/// Niveau désigné par un GlobalId IFC : la page de revue y rattache une remarque sans objet.
+fn level_by(p: &Project, guid: &str) -> Option<ProjectId> {
     let id = ProjectId::from_bytes(parse_global_id(guid)?);
-    crate::describe::find_object(p, id).map(|o| o.id)
+    p.levels.iter().any(|l| l.id == id).then_some(id)
 }
 
 fn issue_not_found(id: ProjectId) -> CommandError {
@@ -168,8 +168,9 @@ impl Mutation<Workspace> for IssueCreate {
                 .clone()
                 .unwrap_or_else(|| d.selection.clone()),
         };
+        let found = crate::describe::locate(&d.project, &ids);
         for (k, id) in ids.iter().enumerate() {
-            if crate::describe::find_object(&d.project, *id).is_none() {
+            if !found.contains_key(id) {
                 return Err(CommandError::new("object_not_found")
                     .param("object_id", id.to_string())
                     .at(format!("/object_ids/{k}")));
@@ -287,6 +288,16 @@ pub struct IssueSummary {
     pub object_ids: Vec<ProjectId>,
     /// GlobalId sans objet dans le projet.
     pub missing_guids: Vec<String>,
+    /// Premier commentaire écrit, sinon la description.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// Niveau de la remarque : celui du premier objet lié, sinon celui qu'elle désigne ou celui où
+    /// est la caméra.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub level_id: Option<ProjectId>,
+    /// Endroit montré sur ce niveau, en mm, quand la caméra regarde vers le bas.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub point: Option<[f64; 2]>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -294,17 +305,85 @@ pub struct ListOutput {
     pub issues: Vec<IssueSummary>,
 }
 
-fn links(p: &Project, i: &Issue) -> (Vec<ProjectId>, Vec<String>) {
-    let (mut ids, mut missing) = (Vec::new(), Vec::new());
-    for g in i.viewpoints.iter().flat_map(|v| &v.ifc_guids) {
-        match object_of(p, g) {
-            Some(id) if !ids.contains(&id) => ids.push(id),
-            Some(_) => {}
-            None if !missing.contains(g) => missing.push(g.clone()),
-            None => {}
-        }
+/// Objets du projet que désignent des GlobalId, avec leur niveau : le projet est parcouru une
+/// fois, quel que soit le nombre de remarques.
+struct Objects<'a> {
+    p: &'a Project,
+    levels: HashMap<ProjectId, ProjectId>,
+}
+
+impl<'a> Objects<'a> {
+    fn of<'g>(p: &'a Project, guids: impl Iterator<Item = &'g String>) -> Self {
+        let ids: Vec<ProjectId> = guids
+            .filter_map(|g| parse_global_id(g).map(ProjectId::from_bytes))
+            .collect();
+        let found = crate::describe::locate(p, &ids);
+        let levels = found.into_iter().map(|(id, (_, l))| (id, l)).collect();
+        Self { p, levels }
     }
-    (ids, missing)
+
+    fn of_issues(p: &'a Project, issues: &[Issue]) -> Self {
+        Self::of(p, issues.iter().flat_map(guids))
+    }
+
+    /// Objets désignés, sans doublon et dans l'ordre, puis GlobalId sans objet ni niveau.
+    fn links<'g>(&self, guids: impl Iterator<Item = &'g String>) -> (Vec<ProjectId>, Vec<String>) {
+        let (mut ids, mut missing) = (Vec::new(), Vec::new());
+        let mut seen = HashSet::new();
+        for g in guids.filter(|g| seen.insert(g.as_str())) {
+            match parse_global_id(g).map(ProjectId::from_bytes) {
+                Some(id) if self.levels.contains_key(&id) => ids.push(id),
+                Some(_) if level_by(self.p, g).is_some() => {}
+                _ => missing.push(g.clone()),
+            }
+        }
+        (ids, missing)
+    }
+}
+
+fn guids(i: &Issue) -> impl Iterator<Item = &String> {
+    i.viewpoints.iter().flat_map(|v| &v.ifc_guids)
+}
+
+/// Texte d'une remarque : premier commentaire écrit, sinon sa description.
+fn text(i: &Issue) -> Option<String> {
+    i.comments
+        .iter()
+        .find_map(|c| c.text.clone())
+        .or_else(|| i.description.clone())
+}
+
+/// Endroit montré par la caméra d'un point de vue : là où sa visée touche le plancher de `level`,
+/// si elle regarde vers le bas.
+fn point_of(p: &Project, v: &IssueViewpoint, level: ProjectId) -> Option<[f64; 2]> {
+    let c = v.camera.as_ref()?;
+    let floor = p.levels.iter().find(|l| l.id == level)?.elevation;
+    let [dx, dy, dz] = c.direction;
+    let k = (floor - c.position[2]) / dz;
+    let down = dz < -0.2 * (dx * dx + dy * dy + dz * dz).sqrt();
+    let at = [c.position[0] + k * dx, c.position[1] + k * dy];
+    (down && k >= 0.0 && at.iter().all(|x| x.is_finite())).then_some(at)
+}
+
+/// Niveau d'une remarque : celui du premier objet lié, celui qu'elle désigne, sinon le plus haut
+/// sous la caméra.
+fn level_of(objects: &Objects, i: &Issue, ids: &[ProjectId]) -> Option<ProjectId> {
+    let p = objects.p;
+    ids.first()
+        .and_then(|id| objects.levels.get(id).copied())
+        .or_else(|| guids(i).find_map(|g| level_by(p, g)))
+        .or_else(|| {
+            let z = i
+                .viewpoints
+                .iter()
+                .find_map(|v| v.camera.as_ref())?
+                .position[2];
+            p.levels
+                .iter()
+                .filter(|l| l.elevation <= z)
+                .max_by(|a, b| a.elevation.total_cmp(&b.elevation))
+                .map(|l| l.id)
+        })
 }
 
 pub struct IssueList;
@@ -322,13 +401,19 @@ impl CommandInfo for IssueList {
 impl Query<Workspace> for IssueList {
     fn run(&self, input: DocInput, ws: &Workspace) -> Result<ListOutput, CommandError> {
         let p = &ws.doc(&input.doc)?.project;
+        let objects = Objects::of_issues(p, &p.issues);
         Ok(ListOutput {
             issues: p
                 .issues
                 .iter()
                 .map(|i| {
-                    let (object_ids, missing_guids) = links(p, i);
+                    let (object_ids, missing_guids) = objects.links(guids(i));
+                    let level_id = level_of(&objects, i, &object_ids);
                     IssueSummary {
+                        text: text(i),
+                        point: level_id
+                            .and_then(|l| i.viewpoints.iter().find_map(|v| point_of(p, v, l))),
+                        level_id,
                         issue_id: i.id,
                         title: i.title.clone(),
                         status: i.status.clone(),
@@ -410,13 +495,8 @@ impl Session<Workspace> for IssueOpen {
                 }
             },
         };
-        let (mut ids, mut missing) = (Vec::new(), Vec::new());
-        for g in &vp.ifc_guids {
-            match object_of(&d.project, g) {
-                Some(id) => ids.push(id),
-                None => missing.push(g.clone()),
-            }
-        }
+        let (ids, missing) =
+            Objects::of(&d.project, vp.ifc_guids.iter()).links(vp.ifc_guids.iter());
         let camera = vp.camera.clone();
         let d = ws.doc_mut(&input.doc)?;
         if let (Some(c), Some(v)) = (&camera, d.views_3d.get_mut(DEFAULT_VIEW_3D)) {
@@ -614,6 +694,10 @@ fn read_bcf(ws: &Workspace, path: &str) -> Result<bcf::Archive, CommandError> {
         BcfError::Invalid(detail) => CommandError::new("invalid_bcf")
             .param("detail", detail)
             .at("/path"),
+        // Le détail technique nomme le fichier en cause dans l'archive.
+        BcfError::TooLarge(detail) => CommandError::new("bcf_too_large")
+            .param("detail", detail)
+            .at("/path"),
         BcfError::Unsupported(v) => CommandError::new("unsupported_version")
             .param("version", v)
             .param("supported", "3.0")
@@ -630,6 +714,7 @@ impl CommandInfo for BcfImport {
     const ERRORS: &'static [&'static str] = &[
         "doc_not_found",
         "invalid_bcf",
+        "bcf_too_large",
         "unsupported_version",
         "io_error",
         "file_not_found",
@@ -661,8 +746,9 @@ impl Mutation<Workspace> for BcfImport {
         let d = ws.doc_mut(&input.doc)?;
         let mut linked = 0;
         let mut warnings = Vec::new();
+        let objects = Objects::of_issues(&d.project, &issues);
         for i in &issues {
-            let (ids, missing) = links(&d.project, i);
+            let (ids, missing) = objects.links(guids(i));
             linked += ids.len();
             warnings.extend(missing.into_iter().map(|g| ImportWarning {
                 code: "object_not_found".into(),
@@ -686,10 +772,16 @@ impl Mutation<Workspace> for BcfImport {
         }
         let before = d.project.issues.clone();
         let topics = issues.len();
+        let mut at: HashMap<ProjectId, usize> =
+            (before.iter().enumerate().map(|(k, i)| (i.id, k))).collect();
         for i in issues.clone() {
-            match d.project.issues.iter_mut().find(|x| x.id == i.id) {
-                Some(x) => *x = i,
-                None => d.project.issues.push(i),
+            let list = &mut d.project.issues;
+            match at.get(&i.id) {
+                Some(k) => list[*k] = i,
+                None => {
+                    at.insert(i.id, list.len());
+                    list.push(i);
+                }
             }
         }
         Ok(Done {

@@ -18,6 +18,31 @@ Aucune surface ne s'affiche ? Le contour n'est pas fermé : rapprochez les bouts
 
 L'usage compte pour les surfaces : un garage n'entre pas dans la surface habitable.
 
+## Relever une pièce sur place
+
+Sur un téléphone, touchez **{{t:nav-survey}}** : la pièce se mesure mur après mur, et le plan se
+crée à la fin.
+
+1. Donnez son nom à la pièce, choisissez le sens du tour, puis **{{t:survey-start}}**.
+2. Mesurez le premier mur d'angle à angle, au ras du mur fini, et tapez sa longueur :
+   `3,20`, `3 m 20` ou `320 cm`. Sans unité, c'est le mètre. La longueur lue s'affiche en dessous ;
+   sous 10 cm, une question vérifie qu'il n'y a pas d'erreur d'unité.
+3. Ajoutez au besoin une **{{t:survey-door}}**, une **{{t:survey-window}}** ou une
+   **{{t:survey-photo}}**, puis **{{t:survey-next}}**. L'angle vaut 90° ; tapez 270 dans un angle
+   rentrant. La photo est gardée sans sa position ni son nom de fichier.
+4. Le tour fait, **{{t:survey-finish}}** crée les murs, les ouvertures et la pièce.
+
+Pour dicter, touchez le micro à côté de la longueur : le clavier complet, avec sa touche de dictée,
+remplace le pavé de chiffres. Dites la longueur puis « valider », ou « reprendre » pour retirer la
+dernière mesure. Un écart de 20 mm au plus entre l'arrivée et le départ est réparti sur les murs ;
+au-delà, le relevé est refusé avec son écart. Les portes et fenêtres reçoivent une hauteur courante, à
+ajuster ensuite. La pièce se pose à côté des murs déjà dessinés. Annuler la pièce créée rend le relevé.
+
+Après chaque mesure, une copie de secours est gardée dans ce navigateur, à part des projets
+enregistrés : page fermée ou rechargée, l'accueil propose **{{t:web-resume}}** et le relevé reprend
+où il en était (`survey.list`). Pièce déjà terminée, il propose **{{t:web-resume-project}}**. Le projet reste à enregistrer ; la copie disparaît une fois que c'est
+fait. Un avertissement s'affiche si le navigateur ne peut pas la garder.
+
 ## Surfaces
 
 Le panneau **{{t:panel-rooms-name}}** donne deux surfaces : au sol, et habitable selon la méthode de

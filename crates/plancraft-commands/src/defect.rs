@@ -73,7 +73,7 @@ fn restore(ws: &Workspace, doc: &str) -> Result<Inverse, CommandError> {
 }
 
 /// Noms de fichier connus des photos `ids`, par ressource.
-fn photo_names(
+pub(crate) fn photo_names(
     ws: &Workspace,
     doc: &str,
     ids: &[String],
@@ -83,8 +83,31 @@ fn photo_names(
     Ok(ids.iter().filter_map(name).collect())
 }
 
+/// Type de média d'une photo à joindre, nommée `label` dans l'erreur.
+pub(crate) fn photo_type(
+    bytes: &[u8],
+    max: u64,
+    label: &str,
+) -> Result<&'static str, CommandError> {
+    let unsupported = || CommandError::new("unsupported_image").param("path", label.to_owned());
+    let kind = plancraft_io::underlay::sniff(bytes).ok_or_else(unsupported)?;
+    if kind == plancraft_io::underlay::Kind::Pdf {
+        return Err(unsupported());
+    }
+    if bytes.len() as u64 > max {
+        return Err(CommandError::new("asset_too_large")
+            .param("size", bytes.len() as u64)
+            .param("max", max));
+    }
+    // Décodée en entier : une image illisible manquerait au rapport de visite sans un mot.
+    if plancraft_io::underlay::decode_image(bytes).is_err() {
+        return Err(unsupported());
+    }
+    Ok(kind.media_type())
+}
+
 /// Lit, contrôle et range les photos `paths` dans le document ; rend leurs ressources.
-fn add_photos(
+pub(crate) fn add_photos(
     ws: &mut Workspace,
     doc: &str,
     paths: &[String],
@@ -98,31 +121,13 @@ fn add_photos(
             .env()
             .read_file(path)
             .map_err(|e| e.into_command_error().at(format!("/photos/{i}")))?;
-        let unsupported = || {
-            CommandError::new("unsupported_image")
-                .param("path", path.clone())
-                .at(format!("/photos/{i}"))
-        };
-        let kind = plancraft_io::underlay::sniff(&bytes).ok_or_else(unsupported)?;
-        if kind == plancraft_io::underlay::Kind::Pdf {
-            return Err(unsupported());
-        }
-        if bytes.len() as u64 > max {
-            return Err(CommandError::new("asset_too_large")
-                .param("size", bytes.len() as u64)
-                .param("max", max)
-                .at(format!("/photos/{i}")));
-        }
-        // Décodée en entier : une image illisible manquerait au rapport de visite sans un mot.
-        if plancraft_io::underlay::decode_image(&bytes).is_err() {
-            return Err(unsupported());
-        }
+        let media_type = photo_type(&bytes, max, path).map_err(|e| e.at(format!("/photos/{i}")))?;
         let name = path
             .rsplit(['/', '\\'])
             .next()
             .filter(|n| !n.is_empty())
             .map(str::to_owned);
-        loaded.push((sha256_hex(&bytes), kind.media_type(), name, bytes));
+        loaded.push((sha256_hex(&bytes), media_type, name, bytes));
     }
     let direct = !ws.replaying();
     let d = ws.doc(doc)?;

@@ -24,11 +24,13 @@ const TEXTS = {
     living: "Séjour", bedroom: "Chambre", bathroom: "Salle de bain",
     floor: "Étage", room: /^Pièce \d$/, oak: "Parquet chêne clair",
     sheet: "Plan du rez-de-chaussée", proposal: "Ajouter une fenêtre à la chambre",
+    remark: "Agrandir cette fenêtre ?",
   },
   en: {
     living: "Living room", bedroom: "Bedroom", bathroom: "Bathroom",
     floor: "First floor", room: /^Room \d$/, oak: "Light oak parquet",
     sheet: "Ground floor plan", proposal: "Add a window to the bedroom",
+    remark: "Make this window larger?",
   },
 };
 
@@ -135,7 +137,7 @@ const SCENES = {
       ui(page, "door.place", { wall_id, offset, width, height: 2150, kind: "swing", ...more });
     await door(c.walls[3], 800, 900);
     await win(c.walls[0], 1500, 1800, 1350, 900);
-    await win(c.walls[0], 6200, 1200, 1350, 900);
+    c.window = (await win(c.walls[0], 6200, 1200, 1350, 900)).opening_id;
     await win(c.walls[2], 1200, 600, 750, 1350);
     await door(c.partition, 2600, 830);
     await door(c.partition, 5400, 830);
@@ -398,9 +400,19 @@ const SCENES = {
     await expect(page.locator("[data-export-dialog]")).toBeVisible();
     await page.locator('[data-format="pdf"]').click();
   },
-  async versions(page) {
+  async revue(page, c) {
     await page.locator("[data-export-dialog] [data-action=close]").click();
     await expect(page.locator("[data-export-dialog]")).toHaveCount(0);
+    // Remarque reçue sur la fenêtre de la chambre, vue de dessus : la liste du panneau, l'objet visé
+    // et la cible à l'endroit touché.
+    await page.locator('[data-view-tab="plan"] .pick').click();
+    await panels(page, ["issues"]);
+    await ui(page, "view.3d.set_camera", { view_id: "3d", position: [6800, 690, 10000], target: [6800, 700, 0] });
+    await ui(page, "issue.create", { title: c.text.remark, author: "Camille", object_ids: [c.window] });
+    await page.locator("[data-issue-go]").click();
+    await action(page, "fit");
+  },
+  async versions(page) {
     await panels(page, ["inspector"]);
     // Projet enregistré : le navigateur le garde et le propose dans sa liste.
     await page.locator("[data-file=save]").click();

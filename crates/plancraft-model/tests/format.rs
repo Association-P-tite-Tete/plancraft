@@ -402,6 +402,7 @@ fn s03_1_migration_v2_vers_v3_preferences_et_murs() {
         linings: Vec::new(),
         openings: Vec::new(),
         niches: Vec::new(),
+        photos: Vec::new(),
         shape: None,
         contact: Default::default(),
     });
@@ -2667,6 +2668,7 @@ fn s03_7_murs_anciens_v64() {
         linings: Vec::new(),
         openings: Vec::new(),
         niches: Vec::new(),
+        photos: Vec::new(),
         shape: Some(plancraft_model::WallShape {
             thickness_end: Some(400.0),
             batter_left: 30.0,
@@ -3120,4 +3122,24 @@ fn s15_15_batiment_couvert_et_annexe_v84() {
     assert!(serde_json::from_value::<Roof>(new).is_err());
     let v83 = json!({"levels": []});
     assert_eq!(plancraft_model::v83_to_v84(v83.clone()).unwrap(), v83);
+}
+
+/// S14.19 : relevé en cours et photos d'un mur (format v85), relus à l'identique ; un fichier v84
+/// n'a rien à réécrire, et un projet sans relevé n'écrit rien de plus.
+#[test]
+fn releve_en_cours_v85() {
+    let v84 = json!({"levels": []});
+    assert_eq!(plancraft_model::v84_to_v85(v84.clone()).unwrap(), v84);
+    let new = json!({
+        "id": "01a24f84-4c00-7000-8000-000000000001",
+        "level_id": "01a24f84-4c00-7000-8000-000000000002",
+        "room_name": "Chambre", "direction": "ccw", "wall_thickness_mm": 100.0,
+        "walls": [{
+            "length_mm": 3200.0, "angle_deg": 90.0,
+            "openings": [{"kind": "door", "offset_mm": 400.0, "width_mm": 830.0}],
+            "photos": ["aa"],
+        }],
+    });
+    let s: plancraft_model::Survey = serde_json::from_value(new.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&s).unwrap(), new);
 }

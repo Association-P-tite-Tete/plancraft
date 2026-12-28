@@ -200,6 +200,8 @@ pub(crate) fn instantiate(
         variants: Default::default(),
         // Désordres (S21.3) : constatés sur un bien, jamais repris dans un gabarit.
         defects: Vec::new(),
+        // Relevés en cours (S14.19) : propres au chantier.
+        surveys: Vec::new(),
         // Descriptif (S11.5) : propre à chaque projet.
         description: None,
         snap: Default::default(),
@@ -301,6 +303,15 @@ pub fn as_template(p: &Project, include_objects: bool) -> Project {
     t.info.site_address = None;
     t.info.cadastral_refs.clear();
     t.site = Default::default();
+    // Relevés et photos des murs (S14.19) : pris sur un chantier.
+    t.surveys.clear();
+    let walls = t.levels.iter_mut().flat_map(|l| &mut l.walls);
+    let photos: Vec<String> = walls.flat_map(|w| std::mem::take(&mut w.photos)).collect();
+    for id in photos {
+        if !crate::file::asset_used(&t, &id) {
+            t.assets.remove(&id);
+        }
+    }
     if !include_objects {
         for level in &mut t.levels {
             level.walls.clear();

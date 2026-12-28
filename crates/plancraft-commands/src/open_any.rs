@@ -16,7 +16,7 @@ use crate::{CommandError, CommandInfo, Registry};
 #[serde(deny_unknown_fields)]
 pub struct OpenAnyInput {
     /// Chemin du fichier : projet `.plancraft` ou fichier à importer (DXF, DWG, PDF, image,
-    /// glTF, OBJ).
+    /// glTF, OBJ, remarques BCF).
     #[schemars(length(min = 1))]
     pub path: String,
     /// Projet ouvert où importer. Sans lui, un fichier d'import crée d'abord un projet vide
@@ -52,7 +52,8 @@ pub struct OpenAnyOutput {
     pub format_id: String,
     /// Document ouvert ou qui a reçu l'import.
     pub doc: String,
-    /// Commande appelée (`project.open`, `import.dxf`, `underlay.import`, `import.model`).
+    /// Commande appelée (`project.open`, `import.dxf`, `underlay.import`, `import.model`,
+    /// `bcf.import`).
     pub command: String,
     /// Vrai si le projet était déjà ouvert : rien n'a été relu (REQ-04).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -89,6 +90,7 @@ pub fn command_for(format: FormatId) -> Option<&'static str> {
         "dxf" | "dwg" => "import.dxf",
         "pdf_underlay" => "underlay.import",
         "gltf" | "obj" => "import.model",
+        "bcf" => "bcf.import",
         _ => return None,
     })
 }
@@ -207,6 +209,7 @@ fn open_any(
                 }
             }
             "underlay.import" => args["level_id"] = level(ws, &doc)?,
+            "bcf.import" => {}
             _ => {
                 // Objet de bibliothèque : nom du fichier et première catégorie connue, sauf
                 // indication ; sans licence, `import.model` refuse (`license_required`).

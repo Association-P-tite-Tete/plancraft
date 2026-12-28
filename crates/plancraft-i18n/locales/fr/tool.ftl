@@ -30,6 +30,7 @@ tool-unavailable = Pas encore à la souris : passer par la ligne de commande ou 
 tool-active = Outil : { $tool }
 tool-unavailable-named = L'outil « { $tool } » ne se conduit pas encore à la souris.
 tool-partition = Cloison
+tool-sketch = Croquis
 tool-wall-split = Scinder
 tool-wall-join = Joindre
 tool-wall-extend = Prolonger

@@ -13,7 +13,7 @@
   // Aide des outils sans geste déclaré au registre.
   const HELP = { wall: "tool-wall-hint", partition: "tool-wall-hint", place: "tool-place-hint" };
 
-  let { bar, tool = "select", selectable = true, trades = [], disabled = false, t, pick, setParam, typeLength, applyTool, openAsk, inlineText = null, submitText, cancelText } = $props();
+  let { bar, tool = "select", selectable = true, trades = [], disabled = false, t, pick, setParam, typeLength, applyTool, redoTool, toggleAngles, openAsk, inlineText = null, submitText, cancelText } = $props();
   let query = $state("");
   let found = $derived(search(trades, t, query));
   let active = $derived(tool === "select" ? null : t("tool-active", { tool: t(`tool-${tool}`) }));
@@ -121,6 +121,22 @@
     }
   }
 
+  // Une longueur tapée sans Entrée compte aussi : c'est elle que l'utilisateur a sous les yeux.
+  async function accept() {
+    const text = length.trim();
+    if (text) {
+      await apply(typeLength(text));
+      if (error) return;
+      length = "";
+    }
+    await apply(applyTool());
+  }
+
+  async function redo() {
+    length = "";
+    await apply(redoTool());
+  }
+
   function searchKeys(e) {
     e.stopPropagation();
     if (e.key === "Enter" && found.length) {
@@ -168,7 +184,11 @@
         aria-label={help ? `${active}. ${help}` : active}
       >
         {#if bar?.icon}<Icon id={bar.icon} size={24} />{/if}
-        <span class="name" data-name>{t(`tool-${tool}`)}</span>
+        <span class="name">
+          <span data-name>{t(`tool-${tool}`)}</span>
+          <!-- Au téléphone, la bande défile : le nom de la commande reste sous celui de l'outil. -->
+          {#if bar?.command}<code data-command-under>{bar.command}</code>{/if}
+        </span>
       </span>
     {/if}
     <!-- Ce qui dépend de l'outil défile ici : chercher, dicter et demander restent en vue. -->
@@ -195,8 +215,9 @@
               <span class="key">{t("commandbar-length")}</span>
               <input
                 type="text"
+                aria-label={t("commandbar-length")}
                 size="9"
-                placeholder={t("commandbar-length-placeholder")}
+                placeholder={bar.length ?? t("commandbar-length-placeholder")}
                 bind:value={length}
                 onkeydown={lengthKeys}
               />
@@ -238,11 +259,7 @@
         {:else if bar.hint && !inlineText}
           <span class="hint" data-gesture-hint>{t(bar.hint)}</span>
         {/if}
-        {#if bar.apply === true}
-          <button type="button" class="chip apply" data-apply title={t("commandbar-apply-hint")} {disabled} onclick={() => apply(applyTool())}>
-            {t("commandbar-apply")}
-          </button>
-        {:else if bar.apply === false}
+        {#if bar.apply === false && !bar.finish}
           <span class="hint" data-place-hint>{t("commandbar-place-hint")}</span>
         {/if}
         <code class="command" data-command>{bar.command}</code>
@@ -264,6 +281,32 @@
       <button type="button" class="more right" tabindex="-1" data-more="right" title={t("commandbar-more-right")} aria-label={t("commandbar-more-right")} onclick={() => slide(1)}><Icon id="chev" size={16} /></button>
     {/if}
     </div>
+    <!-- Ce qui conclut le geste ne défile pas : toujours en vue et sous le doigt (S14.15). -->
+    {#if bar?.command && !query.trim()}
+      {#if bar.angles !== undefined}
+        <!-- Magnétisme du Croquis (S14.16) : même réglage que F10, sous le doigt. -->
+        <button type="button" class="chip" class:tool={bar.angles} data-angles aria-pressed={bar.angles} title={t("sketch-angles-hint")} {disabled} onclick={() => apply(toggleAngles())}>
+          {t("sketch-angles")}
+        </button>
+      {/if}
+      {#if bar.length}
+        <!-- Mur ou cloison reconnu (S14.16) : garder la proposition, ou refaire le trait. -->
+        <button type="button" class="chip apply done" data-accept title={t("sketch-accept-hint")} {disabled} onclick={accept}>
+          {t("sketch-accept")}
+        </button>
+        <button type="button" class="chip done" data-redo title={t("sketch-redo-hint")} {disabled} onclick={redo}>
+          {t("sketch-redo")}
+        </button>
+      {:else if bar.finish}
+        <button type="button" class="chip apply done" data-finish title={t("commandbar-finish-hint")} {disabled} onclick={accept}>
+          {t("commandbar-finish")}
+        </button>
+      {:else if bar.apply === true}
+        <button type="button" class="chip apply done" data-apply title={t("commandbar-apply-hint")} {disabled} onclick={() => apply(applyTool())}>
+          {t("commandbar-apply")}
+        </button>
+      {/if}
+    {/if}
     {#if error}
       <!-- Hors de la bande qui défile : toujours lisible (S14.10/REQ-04). -->
       <p class="error" role="alert" title={error}>{error}</p>
@@ -311,6 +354,7 @@
   button.chip:hover, .quit:hover { background: var(--bar-line); }
   .tool, button.tool:hover { border-color: transparent; background: var(--surface-panel); color: var(--ink); font-weight: 600; }
   .params { display: flex; flex: none; gap: var(--space-s); }
+  [data-command-under] { display: none; }
   .key, .hidden, .hint, .command { flex: none; color: var(--bar-muted); }
   .param input[type="text"] { width: 5.5em; }
   .length input[type="text"] { width: 7em; }
@@ -337,6 +381,9 @@
   @container (max-width: 62rem) {
     .active .ask .name { display: none; }
     .searching .aside, .searching .leave, .searching .current { display: none; }
+    /* Une proposition attend sa réponse (S14.16) : sa longueur, l'aimant, Valider et Refaire ont
+       toute la barre. */
+    .bar:has([data-accept]) :is(.current, .length .key, .aside, .search, .more) { display: none; }
   }
   @container (max-width: 40rem) {
     .search { width: 9em; }
@@ -348,11 +395,21 @@
     .square .name, .current, .leave { display: none; }
     .band { min-width: 0; }
     /* Le message prend la place des réglages, qui reviennent quand on le ferme. */
-    .bar:has(.error) .band { display: none; }
+    .bar:has(.error) :is(.band, .done) { display: none; }
     .error { flex: 1 1 0; max-width: none; }
     .more { width: 16px; }
     .bar:not(.active) .search { flex: 1 1 0; width: 0; }
     .active .search:focus-within { width: 8em; }
+    /* Croquis (S14.16) : l'aimant et la proposition prennent la place de la recherche. */
+    .bar:has([data-angles]) .search { display: none; }
+    .bar:has([data-accept]) .square { display: none; }
+    .bar:has([data-accept]) > .chip { padding-inline: var(--space-s); }
+    .length input[type="text"] { width: 6em; }
+  }
+  /* Tablette debout, panneau ouvert : la longueur entière à côté des trois boutons. */
+  @container (max-width: 22rem) {
+    .bar:has([data-accept]) .length { padding-inline: 2px; }
+    .bar:has([data-accept]) .length input[type="text"] { width: 5.3em; padding-inline: 0; text-align: center; }
   }
   /* Contour de focus lisible sur le fond sombre (S14.14/REQ-02). */
   .bar :global(:focus-visible) { outline-color: var(--bar-text); outline-offset: -2px; }

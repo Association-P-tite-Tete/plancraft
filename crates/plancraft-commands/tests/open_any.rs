@@ -165,3 +165,18 @@ fn format_reconnu_sans_lecture_livree() {
     assert_eq!(e.code, "format_not_supported");
     assert_eq!(e.params["format_id"], "ifc4_import");
 }
+
+/// S14.17/REQ-06 : un fichier de remarques déposé va dans le projet ouvert.
+#[test]
+fn remarques_bcf_dans_le_projet_ouvert() {
+    let mut t = T::new("bcf");
+    let doc = t.new_doc();
+    let path = t.copy("bcf/plancraft-deux-remarques.bcf", "remarques.bcf");
+    let out = t.ok("file.open_any", json!({"path": path, "doc": doc}));
+    assert_eq!(out["command"], "bcf.import");
+    assert_eq!(out["action"], "imported");
+    assert_eq!(t.ws.docs[&doc].project.issues.len(), 2);
+    // Le même fichier ouvert deux fois ne double rien.
+    t.ok("file.open_any", json!({"path": path, "doc": doc}));
+    assert_eq!(t.ws.docs[&doc].project.issues.len(), 2);
+}

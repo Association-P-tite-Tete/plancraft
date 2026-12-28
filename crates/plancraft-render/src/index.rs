@@ -88,7 +88,7 @@ fn bounds(item: &Item) -> bool {
 }
 
 /// Fond d'une pièce ou d'un plancher : ce qui est posé dessus passe avant.
-fn ground(item: &Item) -> bool {
+pub(crate) fn ground(item: &Item) -> bool {
     matches!(
         plain_category(&item.category),
         "room" | "room_not_closed" | "slab" | "floor_layout"

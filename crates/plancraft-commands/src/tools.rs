@@ -307,6 +307,21 @@ pub const TOOLS: &[ToolSpec] = &[
         ),
         "C",
     ),
+    // Trait à main levée reconnu en mur ou cloison (S14.16).
+    with(
+        by(
+            tool(
+                "sketch",
+                "sketch.recognize",
+                "structure",
+                "pencil",
+                21,
+                Simple,
+            ),
+            Polyline,
+        ),
+        r#"{"kind":"wall"}"#,
+    ),
     // Édition des murs (S03.11) : clic au point de coupe ; sélection ; mur choisi puis clic sur
     // la cible.
     on(

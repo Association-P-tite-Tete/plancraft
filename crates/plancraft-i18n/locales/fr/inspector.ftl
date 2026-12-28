@@ -74,6 +74,7 @@ inspector-value-balusters = Barreaux
 inspector-value-rails = Lisses
 inspector-value-panel = Panneau
 inspector-value-wall = Mur
+inspector-value-partition = Cloison
 inspector-value-ceiling = Plafond
 inspector-field-severity = Gravité (1 à 3)
 inspector-field-comment = Commentaire
