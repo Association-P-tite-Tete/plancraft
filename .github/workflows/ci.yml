@@ -353,7 +353,8 @@ jobs:
   # Chromium, Firefox et WebKit (REQ-07). wasm-bindgen-cli a la version du Cargo.lock.
   web:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # Environ 440 essais dans trois navigateurs, l'un après l'autre : près de 55 minutes.
+    timeout-minutes: 80
     # Écriture : les captures du guide régénérées sont commitées sur la branche de la PR (S25.5).
     permissions:
       contents: write

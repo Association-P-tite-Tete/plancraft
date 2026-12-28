@@ -232,12 +232,15 @@ test("S14.18/REQ-02 : écran partagé, les quatre destinations restent à porté
   await open(page);
   for (const [width, height] of [[390, 380], [422, 390], [568, 320], [320, 568]]) {
     await page.setViewportSize({ width, height });
-    for (const id of ["plan", "survey", "sheets", "journal"]) {
-      const b = await page.locator(`[data-nav="${id}"]`).boundingBox();
-      expect.soft(b.x, `${width} ${id}`).toBeGreaterThanOrEqual(0);
-      expect.soft(b.x + b.width, `${width} ${id}`).toBeLessThanOrEqual(width);
-      expect.soft(b.y + b.height, `${width} ${id}`).toBeLessThanOrEqual(height);
-    }
+    // La page prend sa nouvelle taille un instant après la fenêtre (WebKit).
+    await expect(async () => {
+      for (const id of ["plan", "survey", "sheets", "journal"]) {
+        const b = await page.locator(`[data-nav="${id}"]`).boundingBox();
+        expect(b.x, `${width} ${id}`).toBeGreaterThanOrEqual(0);
+        expect(b.x + b.width, `${width} ${id}`).toBeLessThanOrEqual(width);
+        expect(b.y + b.height, `${width} ${id}`).toBeLessThanOrEqual(height);
+      }
+    }).toPass({ timeout: 5_000 });
   }
 });
 
