@@ -36,7 +36,7 @@ impl Desktop {
             topic: out["topic"].as_str().map(str::to_owned),
             seq: self.help.seq + 1,
         };
-        self.show_help_panel()?;
+        self.show_panel(HELP_PANEL)?;
         Ok(self.help.clone())
     }
 
@@ -45,8 +45,8 @@ impl Desktop {
         &self.help
     }
 
-    /// Ouvre le panneau Aide dans son emplacement s'il est fermé, et l'active.
-    fn show_help_panel(&mut self) -> Result<(), UiError> {
+    /// Ouvre le panneau `panel` dans son emplacement s'il est fermé, et l'active.
+    pub(crate) fn show_panel(&mut self, panel: &str) -> Result<(), UiError> {
         let mut layout = self.execute("ui.layout.get", json!({}))?;
         let slot = layout["slots"]
             .as_object()
@@ -54,7 +54,7 @@ impl Desktop {
                 slots.iter().find_map(|(s, ids)| {
                     ids.as_array()?
                         .iter()
-                        .any(|id| id == HELP_PANEL)
+                        .any(|id| id == panel)
                         .then(|| s.clone())
                 })
             })
@@ -64,11 +64,11 @@ impl Desktop {
             *ids = json!([]);
         }
         if let Some(list) = ids.as_array_mut() {
-            if !list.iter().any(|id| id == HELP_PANEL) {
-                list.push(json!(HELP_PANEL));
+            if !list.iter().any(|id| id == panel) {
+                list.push(json!(panel));
             }
         }
-        layout["active"][&slot] = json!(HELP_PANEL);
+        layout["active"][&slot] = json!(panel);
         self.execute("ui.layout.set", layout).map(|_| ())
     }
 }

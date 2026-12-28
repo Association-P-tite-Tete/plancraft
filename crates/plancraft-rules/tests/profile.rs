@@ -99,6 +99,7 @@ fn project(profile: Option<RegulatoryProfile>, reference_date: Option<&str>) -> 
         shape: None,
         niches: Vec::new(),
         contact: Default::default(),
+        photos: Vec::new(),
     });
     p
 }

@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ouvre le relevé d'une pièce, mur après mur, sur un niveau.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "SurveyDirection": {
+        "description": "Sens dans lequel on fait le tour de la pièce, vu de dessus.",
+        "oneOf": [
+          {
+            "const": "cw",
+            "description": "Sens des aiguilles d'une montre.",
+            "type": "string"
+          },
+          {
+            "const": "ccw",
+            "description": "Sens inverse.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "direction": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SurveyDirection"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Sens du tour de la pièce, vu de dessus : `cw` (défaut, un angle d'équerre se prend à droite)\nou `ccw`.",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Niveau qui recevra la pièce.",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "room_name": {
+        "description": "Nom de la pièce ; par défaut celui que la détection lui donne.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "wall_thickness_mm": {
+        "description": "Épaisseur des murs à créer, en mm ; par défaut celle des préférences du projet.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "level_id"
+    ],
+    "title": "StartInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "survey_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "survey_id"
+    ],
+    "title": "StartOutput",
+    "type": "object"
+  },
+  "title": "survey.start"
+}

@@ -21,6 +21,7 @@ An export makes a file that other people can open without PlanCraft. Your projec
 | --- | --- |
 | Send or print a plan to scale | PDF (you need a [sheet](feuilles.md)) |
 | Put the plan in a message or a document | PNG or SVG image |
+| Getting feedback from a client or a contractor | [Share for review](revue.md) |
 | Work with a drafter, a surveyor, an engineer | DXF |
 | Work with an architect who uses a building model | IFC |
 | Open the house in 3D software | glTF or OBJ |

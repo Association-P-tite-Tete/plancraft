@@ -1,0 +1,55 @@
+/* Page de revue (S14.17) : les variables viennent de design/tokens.json, écrites par review.export. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { display: grid; grid-template: auto minmax(0, 1fr) / 208px minmax(0, 1fr) 320px; font: 14px/1.4 "Inter", system-ui, sans-serif; color: var(--ink); background: var(--surface-paper); }
+header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 16px; background: var(--surface-panel); border-bottom: 1px solid var(--line); }
+h1 { margin: 0; font-size: 1.15rem; }
+h2 { margin: 0 0 8px; font-size: 1rem; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.spacer { flex: 1; }
+.group { display: flex; flex-wrap: wrap; gap: 4px; }
+button { min-height: 44px; padding: 8px 12px; font: inherit; color: var(--ink); background: var(--surface-panel); border: 1px solid var(--line); border-radius: var(--radius-medium); cursor: pointer; }
+button:hover { background: var(--surface-hover); }
+button:focus-visible, textarea:focus-visible, input:focus-visible, #stage:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+button[aria-pressed="true"], button.primary { color: var(--surface-paper); background: var(--ink); border-color: var(--ink); }
+button:disabled { opacity: 0.5; cursor: default; }
+aside { padding: 12px; overflow: auto; background: var(--surface-panel); }
+#filters { border-right: 1px solid var(--line); }
+#thread { border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+#filters label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+#filters input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
+.dot { width: 14px; height: 14px; border-radius: var(--radius-small); }
+main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+#stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--surface-plan); cursor: grab; touch-action: none; }
+#stage[data-tool] { cursor: crosshair; }
+#stage svg { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; }
+#overlay { pointer-events: none; }
+#overlay line { stroke: var(--accent); stroke-width: 2; }
+#overlay circle { fill: var(--accent); }
+#cross { display: none; }
+#stage:focus-visible #cross { display: inline; stroke: var(--accent); stroke-width: 1; }
+#distance { position: absolute; transform: translate(-50%, -140%); padding: 2px 8px; font-weight: 600; color: var(--surface-paper); background: var(--ink); border-radius: var(--radius-small); pointer-events: none; white-space: nowrap; }
+.pin { position: absolute; width: 32px; min-height: 32px; height: 32px; margin: -16px 0 0 -16px; padding: 0; font-weight: 700; color: var(--surface-paper); background: var(--warn); border: 2px solid var(--surface-paper); border-radius: var(--radius-round); }
+.pin:hover, .pin.current { background: var(--ink); }
+#tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: var(--surface-panel); border-top: 1px solid var(--line); }
+#hint { padding: 4px 8px; }
+#hint:empty { display: none; }
+form { display: grid; gap: 8px; }
+form label { display: grid; gap: 4px; }
+textarea, input[type="text"] { width: 100%; padding: 8px; font: inherit; color: var(--ink); background: var(--surface-field); border: 1px solid var(--line); border-radius: var(--radius-medium); }
+textarea { min-height: 88px; resize: vertical; }
+ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+li { display: grid; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-medium); }
+li.current { border-color: var(--ink); }
+li .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  body { height: auto; grid-template: auto 62vh auto auto / minmax(0, 1fr); }
+  main { grid-row: 2; }
+  #filters, #thread { border: 0; border-top: 1px solid var(--line); }
+  #trades { display: flex; flex-wrap: wrap; gap: 0 16px; }
+  #tools { gap: 4px; }
+  #tools button { padding: 8px; }
+  #hint { order: -1; flex-basis: 100%; }
+}

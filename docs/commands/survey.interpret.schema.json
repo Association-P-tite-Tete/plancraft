@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Lit une longueur et un mot tapés ou dictés pendant un relevé.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "language": {
+        "description": "Langue des mots de commande ; par défaut celle du projet.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "text": {
+        "description": "Texte tapé ou dicté : « 3,20 m », « 3 m 20 valider », « reprendre »…",
+        "maxLength": 200,
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "text"
+    ],
+    "title": "InterpretInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Spoken": {
+        "description": "Ce que demande un mot dicté.",
+        "oneOf": [
+          {
+            "const": "accept",
+            "description": "Valider la longueur et passer au mur suivant.",
+            "type": "string"
+          },
+          {
+            "const": "retake",
+            "description": "Reprendre la dernière mesure.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "action": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Spoken"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "length_mm": {
+        "description": "Longueur lue, en mm ; absente : le texte n'en porte pas.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      }
+    },
+    "title": "InterpretOutput",
+    "type": "object"
+  },
+  "title": "survey.interpret"
+}

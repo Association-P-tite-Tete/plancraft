@@ -189,3 +189,45 @@ describe("outils exécutés d'un geste (plan de travail, crédence, découpe, to
     expect(container.querySelector("[data-apply]")).toBeNull();
   });
 });
+
+describe("tracé point à point (S14.15)", () => {
+  const wallBar = { ...generated.fr.bar, drawing: true, typed: "", finish: true };
+
+  it("montre Terminer, qui finit le tracé avec la longueur tapée", async () => {
+    const { container, backend } = mount("fr", wallBar);
+    await waitFor(() => expect(container.querySelector("[data-finish]")).toBeTruthy());
+    await fireEvent.input(container.querySelector("[data-length] input"), { target: { value: "260" } });
+    await fireEvent.click(container.querySelector("[data-finish]"));
+    await waitFor(() => expect(backend.calls.some(([c]) => c === "ui_apply_tool")).toBe(true));
+    const names = backend.calls.map(([c]) => c);
+    expect(names.indexOf("ui_type_length")).toBeLessThan(names.indexOf("ui_apply_tool"));
+  });
+});
+
+describe("croquis reconnu (S14.16)", () => {
+  const sketchBar = {
+    tool: "sketch", command: "sketch.recognize", icon: "pencil", trade: "structure", lengths: [], display: {},
+    hidden: 0, drawing: true, typed: "", apply: true, length: "257 cm", hint: "sketch-hint-check", fields: [],
+  };
+
+  it("montre la longueur proposée, Valider et Refaire", async () => {
+    const { container, backend } = mount("fr", sketchBar);
+    await waitFor(() => expect(container.querySelector("[data-accept]")).toBeTruthy());
+    expect(container.querySelector("[data-length] input").placeholder).toBe("257 cm");
+    expect(container.querySelector("[data-apply]")).toBeNull();
+    await fireEvent.click(container.querySelector("[data-redo]"));
+    expect(backend.calls).toContainEqual(["ui_key", { key: "Escape" }]);
+    expect(backend.calls.some(([c]) => c === "ui_apply_tool")).toBe(false);
+  });
+
+  it("valide avec la longueur tapée, même sans Entrée", async () => {
+    const { container, backend } = mount("fr", sketchBar);
+    await waitFor(() => expect(container.querySelector("[data-accept]")).toBeTruthy());
+    await fireEvent.input(container.querySelector("[data-length] input"), { target: { value: "260" } });
+    await fireEvent.click(container.querySelector("[data-accept]"));
+    await waitFor(() => expect(backend.calls.some(([c]) => c === "ui_apply_tool")).toBe(true));
+    const names = backend.calls.map(([c]) => c);
+    expect(names.indexOf("ui_type_length")).toBeLessThan(names.indexOf("ui_apply_tool"));
+    expect(backend.calls).toContainEqual(["ui_type_length", { text: "260" }]);
+  });
+});

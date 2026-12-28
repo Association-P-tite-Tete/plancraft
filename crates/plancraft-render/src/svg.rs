@@ -226,12 +226,21 @@ fn write_text(out: &mut String, text: &str, anchor: &[Point], extent: [f64; 4], 
     );
 }
 
-/// SVG de la scène : un groupe par calque, dans l'ordre de leur première apparition (repères
-/// `label…` en dernier, comme à l'écran).
-pub fn write(scene: &Scene, o: &SvgOptions<'_>) -> String {
-    let e = o.extent;
-    let (w, h) = ((e[2] - e[0]).max(1.0), (e[3] - e[1]).max(1.0));
-    let on_level = |it: &&Item| o.level.is_none_or(|l| it.level_id == l);
+/// Élément à écrire : dessin ou vrai texte.
+enum Entry<'s> {
+    Item(&'s Item),
+    Text(&'s str, &'s [Point], [u8; 4]),
+}
+
+/// Éléments du niveau `level` dans l'ordre du dessin (repères `label…` en dernier, comme à
+/// l'écran), chacun avec son calque et l'objet qu'il montre ; les traits de police d'un texte posé
+/// laissent la place au texte.
+fn entries<'s>(
+    scene: &'s Scene,
+    level: Option<ProjectId>,
+    style: &Style,
+) -> Vec<(&'s str, &'s Item, Entry<'s>)> {
+    let on_level = |it: &&Item| level.is_none_or(|l| it.level_id == l);
     let ordered: Vec<&Item> = scene
         .items
         .iter()
@@ -256,33 +265,82 @@ pub fn write(scene: &Scene, o: &SvgOptions<'_>) -> String {
             }
         }
     }
-    // Calques : éléments à dessiner et textes, dans l'ordre.
-    enum Entry<'s> {
-        Item(&'s Item),
-        Text(&'s str, &'s [Point], [u8; 4]),
-    }
-    let mut layers: Vec<(&str, Vec<Entry<'_>>)> = Vec::new();
-    let mut last: Option<(&str, [u8; 4])> = None;
-    for it in &ordered {
-        let (key, entry) = match (&it.text, &it.shape) {
+    let mut out = Vec::new();
+    let mut last: Option<(&str, [u8; 4], &Item)> = None;
+    for it in ordered {
+        match (&it.text, &it.shape) {
             (Some(t), Shape::Polyline(a)) if a.len() == 3 => {
-                let (key, color) = last.unwrap_or(("text", [0, 0, 0, 255]));
-                (key, Entry::Text(t.as_str(), a.as_slice(), color))
+                // Le texte suit l'élément dont il a les traits : même calque, même objet.
+                let (key, color, owner) = last.unwrap_or(("text", [0, 0, 0, 255], it));
+                out.push((key, owner, Entry::Text(t.as_str(), a.as_slice(), color)));
             }
             (Some(_), _) => continue,
             (None, shape) => {
                 let key = layer_key(&it.category);
-                let color = o
-                    .style
+                let color = style
                     .category(crate::scene::base_category(&it.category))
                     .color;
-                last = Some((key, color));
+                last = Some((key, color, it));
                 if matches!(shape, Shape::Polyline(pts) if it.stroke && glyphs.contains(pts)) {
                     continue;
                 }
-                (key, Entry::Item(it))
+                out.push((key, it, Entry::Item(it)));
             }
-        };
+        }
+    }
+    out
+}
+
+fn write_entry(out: &mut String, scene: &Scene, entry: &Entry<'_>, o: &SvgOptions<'_>) {
+    match entry {
+        Entry::Item(it) => {
+            let look = it
+                .category
+                .split_once('@')
+                .and_then(|(_, state)| scene.phase_looks.get(state));
+            let mut painter = SvgPainter {
+                out,
+                extent: o.extent,
+            };
+            paint_item(&mut painter, it, o.style, look, o.scale);
+        }
+        Entry::Text(t, a, color) => write_text(out, t, a, o.extent, *color),
+    }
+}
+
+/// Dessin du niveau dans l'ordre de l'écran, sans l'élément racine : `<g …>` autour des éléments
+/// voisins de mêmes attributs, donnés par `attributes` (S14.17).
+pub(crate) fn body(
+    scene: &Scene,
+    o: &SvgOptions<'_>,
+    attributes: &dyn Fn(&Item) -> String,
+) -> String {
+    let mut out = String::new();
+    let mut open: Option<String> = None;
+    for (_, it, entry) in entries(scene, o.level, o.style) {
+        let a = attributes(it);
+        if open.as_ref() != Some(&a) {
+            if open.is_some() {
+                out.push_str("</g>\n");
+            }
+            let _ = writeln!(out, "<g{a}>");
+            open = Some(a);
+        }
+        write_entry(&mut out, scene, &entry, o);
+    }
+    if open.is_some() {
+        out.push_str("</g>\n");
+    }
+    out
+}
+
+/// SVG de la scène : un groupe par calque, dans l'ordre de leur première apparition.
+pub fn write(scene: &Scene, o: &SvgOptions<'_>) -> String {
+    let e = o.extent;
+    let (w, h) = ((e[2] - e[0]).max(1.0), (e[3] - e[1]).max(1.0));
+    // Calques : éléments à dessiner et textes, dans l'ordre.
+    let mut layers: Vec<(&str, Vec<Entry<'_>>)> = Vec::new();
+    for (key, _, entry) in entries(scene, o.level, o.style) {
         match layers.iter_mut().find(|(k, _)| *k == key) {
             Some((_, v)) => v.push(entry),
             None => layers.push((key, vec![entry])),
@@ -315,25 +373,7 @@ pub fn write(scene: &Scene, o: &SvgOptions<'_>) -> String {
             escape(&layer_name(o.language, key))
         );
         for entry in entries {
-            match entry {
-                Entry::Item(it) => {
-                    let look = it
-                        .category
-                        .split_once('@')
-                        .and_then(|(_, state)| scene.phase_looks.get(state));
-                    paint_item(
-                        &mut SvgPainter {
-                            out: &mut out,
-                            extent: e,
-                        },
-                        it,
-                        o.style,
-                        look,
-                        o.scale,
-                    );
-                }
-                Entry::Text(t, a, color) => write_text(&mut out, t, a, e, *color),
-            }
+            write_entry(&mut out, scene, entry, o);
         }
         out.push_str("</g>\n");
     }

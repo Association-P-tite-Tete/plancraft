@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Retire la dernière mesure du relevé.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "survey_empty",
+    "survey_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "survey_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "survey_id"
+    ],
+    "title": "SurveyInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$defs": {
+      "SurveyOpening": {
+        "additionalProperties": false,
+        "description": "Ouverture relevée sur un mur.",
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/SurveyOpeningKind"
+          },
+          "offset_mm": {
+            "description": "Distance en mm entre l'angle de départ du mur et l'ouverture, dans le sens du parcours.",
+            "format": "double",
+            "type": "number"
+          },
+          "width_mm": {
+            "description": "Largeur en mm.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "offset_mm",
+          "width_mm"
+        ],
+        "type": "object"
+      },
+      "SurveyOpeningKind": {
+        "description": "Nature d'une ouverture relevée.",
+        "enum": [
+          "door",
+          "window"
+        ],
+        "type": "string"
+      },
+      "SurveyWall": {
+        "additionalProperties": false,
+        "description": "Mur mesuré, d'angle à angle, sur sa face intérieure.",
+        "properties": {
+          "angle_deg": {
+            "description": "Angle intérieur de la pièce, en degrés, entre le mur précédent et celui-ci.",
+            "format": "double",
+            "type": "number"
+          },
+          "length_mm": {
+            "format": "double",
+            "type": "number"
+          },
+          "openings": {
+            "items": {
+              "$ref": "#/$defs/SurveyOpening"
+            },
+            "type": "array"
+          },
+          "photos": {
+            "description": "Photos prises devant le mur (ressources du projet).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "length_mm",
+          "angle_deg"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "closure_gap_mm": {
+        "format": "double",
+        "type": "number"
+      },
+      "removed": {
+        "$ref": "#/$defs/SurveyWall",
+        "description": "Mesure retirée, à reprendre."
+      },
+      "walls": {
+        "description": "Murs encore dans le relevé.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "removed",
+      "walls",
+      "closure_gap_mm"
+    ],
+    "title": "RetakeOutput",
+    "type": "object"
+  },
+  "title": "survey.retake"
+}

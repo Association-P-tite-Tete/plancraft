@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Donne la disposition des panneaux : ouverts par emplacement, onglet actif, tailles.",
+  "description": "Donne la disposition des panneaux : ouverts par emplacement, onglet actif, tailles ; et le coin de l'éventail d'outils sur tablette.",
   "errors": [
     "command_not_found",
     "invalid_input"
@@ -14,9 +14,40 @@
   },
   "kind": "read",
   "output": {
+    "$defs": {
+      "Corner": {
+        "description": "Coin de la vue où se déploie l'éventail d'outils de la tablette (S14.15/REQ-02).",
+        "enum": [
+          "bottom_left",
+          "bottom_right",
+          "top_left",
+          "top_right"
+        ],
+        "type": "string"
+      },
+      "Form": {
+        "description": "Forme de l'interface, d'après la taille de l'écran et le pointeur (S14.15).",
+        "oneOf": [
+          {
+            "const": "desktop",
+            "description": "Souris et clavier.",
+            "type": "string"
+          },
+          {
+            "const": "tablet",
+            "description": "Stylet et doigts : rail replié en éventail.",
+            "type": "string"
+          },
+          {
+            "const": "phone",
+            "description": "Écran tactile étroit.",
+            "type": "string"
+          }
+        ]
+      }
+    },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "additionalProperties": false,
-    "description": "Disposition des panneaux : ouverts par emplacement, onglet actif, tailles en pixels.",
+    "description": "Disposition et forme de l'interface.",
     "properties": {
       "active": {
         "additionalProperties": false,
@@ -34,6 +65,15 @@
           }
         },
         "type": "object"
+      },
+      "fan_corner": {
+        "$ref": "#/$defs/Corner",
+        "default": "bottom_left",
+        "description": "Coin de l'éventail d'outils de la tablette."
+      },
+      "form": {
+        "$ref": "#/$defs/Form",
+        "description": "Forme de l'interface, déduite par l'application ; `desktop` hors de l'application."
       },
       "sizes": {
         "additionalProperties": false,
@@ -85,9 +125,10 @@
       }
     },
     "required": [
-      "slots"
+      "slots",
+      "form"
     ],
-    "title": "Layout",
+    "title": "GetOutput",
     "type": "object"
   },
   "title": "ui.layout.get"

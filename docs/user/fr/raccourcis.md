@@ -1,7 +1,7 @@
 ---
 title: Raccourcis clavier et souris
 help_id: guide.shortcuts
-order: 26
+order: 27
 ---
 
 Les gestes et les touches à connaître pour dessiner plus vite. Sur Mac, Cmd remplace Ctrl.
@@ -17,6 +17,40 @@ Les gestes et les touches à connaître pour dessiner plus vite. Sur Mac, Cmd re
 | Clic | sélectionner |
 | Maj+clic | ajouter à la sélection ou en retirer |
 | Clic droit | menu de l'objet |
+
+## Stylet et doigts
+
+Sur une tablette, dans le navigateur, une pastille ronde dans un coin du plan remplace la colonne
+d'outils de gauche : touchez-la, puis un métier, puis un outil.
+
+| Geste | Effet |
+| --- | --- |
+| Trait de stylet avec un outil | dessiner : un trait fait un mur ou une cloison |
+| Toucher de stylet | poser un point, un appareil ou un meuble ; sélectionner |
+| Bouton Terminer de la barre | finir un tracé posé point à point |
+| Un doigt | déplacer la vue ; sans stylet, dessiner |
+| Bouton du stylet | menu de l'objet, ou déplacer la vue |
+| Deux doigts | déplacer la vue et zoomer |
+| Appui long sur un objet choisi | menu de l'objet |
+| Appui long sur la pastille | choisir le coin où la placer (`ui.layout.set`) |
+
+La main posée sur l'écran pendant un trait est ignorée.
+
+## Sur un téléphone
+
+Le plan occupe le haut de l'écran, tout le reste est sous le pouce. La barre du bas mène au
+**{{t:nav-plan}}**, au **{{t:nav-survey}}**, aux **{{t:nav-sheets}}** et au **{{t:nav-journal}}**.
+Juste au-dessus :
+
+- **{{t:nav-tools}}** ouvre les métiers, puis leurs outils ;
+- **{{t:commandbar-ask}}** ouvre la demande à l'assistant, un appui long la dictée ; dans le navigateur,
+  l'assistant renvoie pour l'instant à l'application de bureau ;
+- **{{t:nav-menu}}** réunit les fichiers, les niveaux, le mode, l'état d'enregistrement et les alertes.
+
+Un doigt déplace le plan tant qu'aucun outil n'est choisi, deux doigts zooment. Sur un objet choisi,
+le doigt posé sur une poignée la déplace. Téléphone couché, le volet ouvert se range à droite du plan.
+Chercher un outil en tapant son nom n'est pas proposé sur téléphone : passez par
+**{{t:nav-tools}}**. Une fenêtre très étroite sur un ordinateur prend la même disposition.
 
 ## Outils
 

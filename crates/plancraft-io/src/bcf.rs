@@ -14,6 +14,17 @@ use quick_xml::XmlVersion;
 use sha2::{Digest, Sha256};
 use zip::write::SimpleFileOptions;
 
+/// Archive reçue d'un tiers : au-delà de ces bornes, elle est refusée avant de remplir la mémoire.
+/// Octets décompressés, toutes entrées comprises.
+const MAX_BYTES: u64 = 256 << 20;
+/// Octets décompressés d'un fichier XML.
+const MAX_XML_BYTES: u64 = 16 << 20;
+/// Éléments XML, tous fichiers compris, et leur imbrication.
+const MAX_ELEMENTS: usize = 200_000;
+const MAX_DEPTH: usize = 64;
+/// Objets liés, tous points de vue compris.
+const MAX_OBJECTS: usize = 50_000;
+
 /// Erreur de lecture.
 #[derive(Debug, Clone, PartialEq)]
 pub enum BcfError {
@@ -21,6 +32,8 @@ pub enum BcfError {
     Invalid(String),
     /// Version autre que 3.x (`VersionId` lu).
     Unsupported(String),
+    /// Au-delà des bornes ; le fichier en cause.
+    TooLarge(String),
 }
 
 /// Capture : type de média et octets.
@@ -282,7 +295,8 @@ fn local(name: &str) -> String {
     name.rsplit(':').next().unwrap_or_default().to_owned()
 }
 
-fn parse(bytes: &[u8], file: &str) -> Result<Node, BcfError> {
+/// Lit un fichier XML ; `left` : éléments encore permis dans l'archive.
+fn parse(bytes: &[u8], file: &str, left: &mut usize) -> Result<Node, BcfError> {
     let bad = |e: &dyn std::fmt::Display| BcfError::Invalid(format!("xml:{file}:{e}"));
     let mut r = quick_xml::Reader::from_reader(bytes);
     let mut stack: Vec<Node> = vec![Node::default()];
@@ -302,7 +316,14 @@ fn parse(bytes: &[u8], file: &str) -> Result<Node, BcfError> {
         Ok(n)
     };
     loop {
-        match r.read_event_into(&mut buf).map_err(|e| bad(&e))? {
+        let event = r.read_event_into(&mut buf).map_err(|e| bad(&e))?;
+        if matches!(event, Event::Start(_) | Event::Empty(_)) {
+            if *left == 0 || stack.len() > MAX_DEPTH {
+                return Err(BcfError::TooLarge(file.to_owned()));
+            }
+            *left -= 1;
+        }
+        match event {
             Event::Start(e) => stack.push(open(&e)?),
             Event::Empty(e) => {
                 let n = open(&e)?;
@@ -354,14 +375,25 @@ fn guid(s: Option<&str>, what: &str) -> Result<ProjectId, BcfError> {
         .ok_or_else(|| BcfError::Invalid(format!("guid:{what}")))
 }
 
-fn vec3(n: Option<&Node>, what: &str) -> Result<[f64; 3], BcfError> {
+/// Nombre fini : `NaN` ou l'infini, lus ou nés de la conversion, rendraient le projet illisible.
+fn finite(x: f64, what: &str) -> Result<f64, BcfError> {
+    if x.is_finite() {
+        Ok(x)
+    } else {
+        Err(BcfError::Invalid(format!("number:{what}")))
+    }
+}
+
+/// Vecteur en `unit` : 1 pour une direction, 1000 pour une position en mètres.
+fn vec3(n: Option<&Node>, unit: f64, what: &str) -> Result<[f64; 3], BcfError> {
     let n = n.ok_or_else(|| BcfError::Invalid(format!("missing:{what}")))?;
     let mut v = [0.0; 3];
     for (k, c) in ["X", "Y", "Z"].into_iter().enumerate() {
-        v[k] = n
+        let x: f64 = n
             .text_of(c)
             .and_then(|t| t.parse().ok())
             .ok_or_else(|| BcfError::Invalid(format!("number:{what}")))?;
+        v[k] = finite(x * unit, what)?;
     }
     Ok(v)
 }
@@ -375,23 +407,27 @@ fn camera(vis: &Node) -> Result<Option<IssueCamera>, BcfError> {
         (None, Some(c)) => (c, false),
         (None, None) => return Ok(None),
     };
-    let num = |name: &str| c.text_of(name).and_then(|t| t.parse::<f64>().ok());
-    let position = vec3(c.child("CameraViewPoint"), "CameraViewPoint")?.map(|x| x * 1000.0);
+    let num = |name: &str, unit: f64| {
+        c.text_of(name)
+            .and_then(|t| t.parse::<f64>().ok())
+            .map(|x| finite(x * unit, name))
+            .transpose()
+    };
     Ok(Some(IssueCamera {
-        position,
-        direction: vec3(c.child("CameraDirection"), "CameraDirection")?,
-        up: vec3(c.child("CameraUpVector"), "CameraUpVector")?,
+        position: vec3(c.child("CameraViewPoint"), 1000.0, "CameraViewPoint")?,
+        direction: vec3(c.child("CameraDirection"), 1.0, "CameraDirection")?,
+        up: vec3(c.child("CameraUpVector"), 1.0, "CameraUpVector")?,
         fov_deg: if perspective {
-            Some(num("FieldOfView").unwrap_or(60.0))
+            Some(num("FieldOfView", 1.0)?.unwrap_or(60.0))
         } else {
             None
         },
         view_height: if perspective {
             None
         } else {
-            num("ViewToWorldScale").map(|s| s * 1000.0)
+            num("ViewToWorldScale", 1000.0)?
         },
-        aspect_ratio: num("AspectRatio").filter(|a| *a > 0.0).unwrap_or(1.0),
+        aspect_ratio: num("AspectRatio", 1.0)?.filter(|a| *a > 0.0).unwrap_or(1.0),
     }))
 }
 
@@ -418,6 +454,7 @@ pub fn read(bytes: &[u8]) -> Result<Archive, BcfError> {
     let mut z = zip::ZipArchive::new(Cursor::new(bytes))
         .map_err(|e| BcfError::Invalid(format!("zip:{e}")))?;
     let mut files: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    let mut left = MAX_BYTES;
     for k in 0..z.len() {
         let mut f = z
             .by_index(k)
@@ -425,20 +462,33 @@ pub fn read(bytes: &[u8]) -> Result<Archive, BcfError> {
         if f.is_dir() {
             continue;
         }
-        let mut b = Vec::new();
-        f.read_to_end(&mut b)
-            .map_err(|e| BcfError::Invalid(format!("zip:{e}")))?;
         let name = f
             .name()
             .map_err(|e| BcfError::Invalid(format!("zip:{e}")))?
             .trim_start_matches("./")
             .to_owned();
+        let xml = [".version", ".bcf", ".bcfv"]
+            .iter()
+            .any(|e| name.ends_with(e));
+        let max = if xml { left.min(MAX_XML_BYTES) } else { left };
+        // La taille annoncée par l'archive ne fait pas foi : la lecture s'arrête à la borne.
+        let mut b = Vec::new();
+        f.by_ref()
+            .take(max + 1)
+            .read_to_end(&mut b)
+            .map_err(|e| BcfError::Invalid(format!("zip:{e}")))?;
+        if b.len() as u64 > max {
+            return Err(BcfError::TooLarge(name));
+        }
+        left -= b.len() as u64;
         files.insert(name, b);
     }
     let version = files
         .get("bcf.version")
         .ok_or_else(|| BcfError::Invalid("missing:bcf.version".into()))?;
-    let v = parse(version, "bcf.version")?;
+    let mut elements = MAX_ELEMENTS;
+    let mut objects = MAX_OBJECTS;
+    let v = parse(version, "bcf.version", &mut elements)?;
     let id = v.attr("VersionId").unwrap_or_default().trim().to_owned();
     if !id.starts_with("3.") && id != "3" {
         return Err(BcfError::Unsupported(id));
@@ -448,7 +498,7 @@ pub fn read(bytes: &[u8]) -> Result<Archive, BcfError> {
         let Some(dir) = name.strip_suffix("/markup.bcf") else {
             continue;
         };
-        let m = parse(bytes, name)?;
+        let m = parse(bytes, name, &mut elements)?;
         let t = m
             .child("Topic")
             .ok_or_else(|| BcfError::Invalid(format!("missing:{name}:Topic")))?;
@@ -505,7 +555,7 @@ pub fn read(bytes: &[u8]) -> Result<Archive, BcfError> {
                 let b = files
                     .get(&path)
                     .ok_or_else(|| BcfError::Invalid(format!("missing:{path}")))?;
-                let vis = parse(b, &path)?;
+                let vis = parse(b, &path, &mut elements)?;
                 v.camera = camera(&vis)?;
                 if let Some(sel) = vis.child("Components").and_then(|c| c.child("Selection")) {
                     v.ifc_guids = sel
@@ -514,6 +564,9 @@ pub fn read(bytes: &[u8]) -> Result<Archive, BcfError> {
                         .map(|g| g.trim().to_owned())
                         .filter(|g| !g.is_empty())
                         .collect();
+                    objects = objects
+                        .checked_sub(v.ifc_guids.len())
+                        .ok_or(BcfError::TooLarge(path))?;
                 }
             }
             if let Some(f) = vp.text_of("Snapshot") {

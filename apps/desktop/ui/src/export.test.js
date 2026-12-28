@@ -168,6 +168,38 @@ describe("dialogue Exporter", () => {
   });
 });
 
+describe("page à partager (S14.17)", () => {
+  const review = {
+    id: "review",
+    name: "Page à partager",
+    extensions: [],
+    command: "review.export",
+    fixed: {},
+    sheets: true,
+    long_running: true,
+    folder: { entry: "index.html", suffix: "revue", hint: "Un dossier à envoyer." },
+    options: [{ name: "include_hidden", label: "Inclure ce qui est masqué à l'écran", kind: "boolean", choices: [], value: null, required: false }],
+  };
+
+  it("montre la case « Inclure ce qui est masqué » et part sans feuille cochée", async () => {
+    const exporter = fake(dialog({ formats: [review], format: "review" }));
+    const { container } = render(ExportDialog, { exporter, t });
+    await waitFor(() => expect(container.querySelectorAll("[data-sheet]")).toHaveLength(3));
+    await fireEvent.click(container.querySelector('[data-option="include_hidden"] input'));
+    for (const box of container.querySelectorAll("[data-sheet]")) await fireEvent.click(box);
+    const go = container.querySelector('[data-action="export"]');
+    expect(go.disabled).toBe(false);
+    await fireEvent.click(go);
+    expect(exporter.calls[0]).toEqual(["start", { format: "review", options: { include_hidden: true }, sheet_ids: [] }]);
+  });
+
+  it("un format sans option n'a pas de cadre vide", async () => {
+    const { container } = render(ExportDialog, { exporter: fake(dialog({ format: "ifc4" })), t });
+    await waitFor(() => expect(container.querySelector('[data-format="ifc4"]')?.getAttribute("aria-pressed")).toBe("true"));
+    expect(container.querySelector("[data-options]")).toBeNull();
+  });
+});
+
 describe("dialogue Imprimer", () => {
   it("rappelle la taille réelle et imprime les feuilles cochées (REQ-09, REQ-12)", async () => {
     const exporter = fake();

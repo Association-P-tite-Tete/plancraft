@@ -354,6 +354,7 @@ pub fn solid_walls(walls: &[Wall]) -> Vec<Wall> {
             openings: Vec::new(),
             niches: Vec::new(),
             contact: Default::default(),
+            photos: Vec::new(),
             ..w.clone()
         })
         .collect()

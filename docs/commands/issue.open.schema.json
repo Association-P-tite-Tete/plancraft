@@ -38,7 +38,7 @@
     ],
     "title": "OpenInput",
     "type": "object",
-    "x-plancraft-mode": "advanced"
+    "x-plancraft-mode": "simple"
   },
   "kind": "session",
   "output": {

@@ -24,8 +24,9 @@
 
   /** `viewKeys` : la vue de dessin est hors de la page (bureau), un relais prend son focus.
    *  `inlineField` : le champ de texte en place s'ouvre dans la barre de commande ; le navigateur
-   *  le pose sur la vue. */
-  let { panel = "side", viewKeys = false, inlineField = true, keys = undefined } = $props();
+   *  le pose sur la vue. `only` : seul panneau montré par `side`, `dictate` : la demande ouverte
+   *  est dictée (téléphone, S14.18). */
+  let { panel = "side", viewKeys = false, inlineField = true, keys = undefined, only = null, dictate = false } = $props();
   let state = $state(null);
   let error = $state(null);
   let root = $state(null);
@@ -61,6 +62,9 @@
 
   // Bandeau de proposition (S14.13) : les erreurs s'affichent dans le bandeau.
   let dictating = $state(false);
+  $effect(() => {
+    dictating = dictate;
+  });
   const then = (f) => async (...args) => {
     try {
       await f(...args);
@@ -199,6 +203,14 @@
           await api.applyTool();
           await refresh();
         }}
+        redoTool={async () => {
+          await api.key("Escape");
+          await refresh();
+        }}
+        toggleAngles={async () => {
+          await api.key("F10");
+          await refresh();
+        }}
         inlineText={inlineField ? state.status.inline_text : null}
         submitText={async (text) => {
           try {
@@ -262,7 +274,7 @@
         }}
       />
     {:else}
-      <Side {state} {t} {run} />
+      <Side {state} {t} {run} {only} />
     {/if}
     {#if error}
       <p class="error" role="alert">{error}</p>

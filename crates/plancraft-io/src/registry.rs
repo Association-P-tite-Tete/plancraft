@@ -450,16 +450,18 @@ pub type FormatId = &'static str;
 /// Format lu reconnu par ses premiers octets (S25.9/REQ-06), sans regarder l'extension.
 ///
 /// Rend l'identifiant d'un format qui se lit (`plancraft`, `plancraft_block`, `project_json`,
-/// `pdf_underlay`, `ifc4_import`, `dxf`, `dwg`, `gltf`, `obj`, `e57`) ; `None` si aucun ne
+/// `pdf_underlay`, `ifc4_import`, `dxf`, `dwg`, `gltf`, `obj`, `e57`, `bcf`) ; `None` si aucun ne
 /// reconnaît le contenu. Le DXF binaire n'est pas reconnu (import non pris en charge).
 pub fn sniff(bytes: &[u8]) -> Option<FormatId> {
     let starts = |magic: &[u8]| bytes.starts_with(magic);
     if starts(b"PK\x03\x04") {
-        // Archive ZIP : le nom de l'entrée principale distingue projet et bloc.
+        // Archive ZIP : le nom de l'entrée principale distingue projet, bloc et remarques.
         return if zip_has_entry(bytes, b"project.json") {
             Some("plancraft")
         } else if zip_has_entry(bytes, b"block.json") {
             Some("plancraft_block")
+        } else if zip_has_entry(bytes, b"bcf.version") {
+            Some("bcf")
         } else {
             None
         };

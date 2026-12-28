@@ -21,6 +21,8 @@ use crate::{gesture, Desktop, Pointer, Strokes, Tool, UiError, NUDGE_MM, ROTATE_
 pub const DRAG_SLOP_PX: f64 = 4.0;
 /// Côté des poignées dessinées, en pixels, quelle que soit l'échelle.
 pub const SIZE_PX: f64 = 10.0;
+/// Rayon du repère d'une remarque ouverte, en pixels.
+const ISSUE_PX: f64 = 14.0;
 /// Distance (pixels) à laquelle une poignée se saisit.
 const GRAB_PX: f64 = 8.0;
 /// Hauteur (pixels) de la poignée de rotation au-dessus de la sélection.
@@ -50,7 +52,14 @@ pub(crate) enum Press {
     Pending([f64; 2]),
     /// Sur une poignée saisie : un clic la garde en main, un glissement la relâche.
     Handle([f64; 2]),
-    /// Bascule d'une poignée déjà faite : le relâchement ne fait rien.
+    /// Sur l'éventail d'outils (S14.15) : relâché sur la même cible, il la touche.
+    Fan([f64; 2]),
+    /// Trait de l'outil Croquis (S14.16) : relâché, il est reconnu.
+    Sketch,
+    /// Sur une bascule (sens d'une porte), saisie à cette distance : faite au relâchement, sans
+    /// déplacement ni abandon.
+    Toggle([f64; 2], f64),
+    /// Appui déjà traité : le relâchement ne fait rien.
     Done,
 }
 
@@ -220,14 +229,14 @@ impl Desktop {
     }
 
     /// Poignée sous le pixel `px`, la plus proche.
-    fn handle_at(&mut self, px: [f64; 2]) -> Option<Handle> {
+    pub(crate) fn handle_at(&mut self, px: [f64; 2], grab_px: f64) -> Option<Handle> {
         let mut all = self.selection_handles();
         all.extend(self.roof_handles());
         all.into_iter()
             .filter_map(|h| {
                 let s = self.to_screen(h.point)?;
                 let d = (s[0] - px[0]).hypot(s[1] - px[1]);
-                (d <= GRAB_PX).then_some((d, h))
+                (d <= grab_px).then_some((d, h))
             })
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map(|(_, h)| h)
@@ -236,20 +245,35 @@ impl Desktop {
     /// Bouton gauche enfoncé au pixel `px` : saisit une poignée, ou commence un rectangle de
     /// sélection si le pointeur s'éloigne ensuite.
     pub fn press(&mut self, px: [f64; 2]) -> Result<(), UiError> {
+        self.press_near(px, GRAB_PX)
+    }
+
+    /// Comme [`Self::press`], une poignée se saisissant à `grab_px` pixels au plus.
+    pub(crate) fn press_near(&mut self, px: [f64; 2], grab_px: f64) -> Result<(), UiError> {
         self.hide_keyboard_cursor();
+        if self.fan_target(px).is_some() {
+            self.press = Some(Press::Fan(px));
+            return Ok(());
+        }
         self.press = Some(Press::Pending(px));
         self.marquee = None;
+        self.sync_tool();
+        if matches!(self.tool, Tool::Sketch(_)) && self.drag.is_none() && !self.elsewhere(px) {
+            self.press = Some(Press::Sketch);
+            self.sketch_down(px);
+            return Ok(());
+        }
         if self.drag.is_some() || !matches!(self.tool, Tool::Select) || self.elsewhere(px) {
             return Ok(());
         }
-        let Some(h) = self.handle_at(px) else {
+        let Some(h) = self.handle_at(px, grab_px) else {
             return Ok(());
         };
-        self.press = Some(if h.kind == HandleKind::Toggle {
-            Press::Done
-        } else {
-            Press::Handle(px)
-        });
+        if h.kind == HandleKind::Toggle {
+            self.press = Some(Press::Toggle(px, grab_px));
+            return Ok(());
+        }
+        self.press = Some(Press::Handle(px));
         self.grab(h, px)
     }
 
@@ -335,6 +359,15 @@ impl Desktop {
         let near = |from: [f64; 2]| (px[0] - from[0]).hypot(px[1] - from[1]) <= DRAG_SLOP_PX;
         match press {
             Press::Done => Ok(()),
+            Press::Sketch => self.sketch_up(px),
+            Press::Fan(from) => match self.fan_target(from) {
+                Some(t) if Some(&t) == self.fan_target(px).as_ref() => self.fan_tap(t),
+                _ => Ok(()),
+            },
+            Press::Toggle(from, grab_px) => match self.handle_at(from, grab_px) {
+                Some(h) if h.kind == HandleKind::Toggle && near(from) => self.begin_handle(h, from),
+                _ => Ok(()),
+            },
             // Clic sur une poignée : elle reste en main, pour viser ou taper la valeur.
             Press::Handle(from) if near(from) => Ok(()),
             Press::Handle(_) => match self.drag {
@@ -360,6 +393,7 @@ impl Desktop {
 
     /// Bouton relâché hors de la vue, ou geste interrompu.
     pub fn cancel_press(&mut self) {
+        self.sketch_cancel();
         self.press = None;
         self.marquee = None;
     }
@@ -455,11 +489,41 @@ impl Desktop {
                 rgba: selection_rgba(),
             });
         }
+        out.extend(self.issue_overlay(px_per_mm));
         out.extend(self.demolition.clone());
         out.extend(self.demolish_cursor(px_per_mm));
         out.extend(self.keyboard_overlay(px_per_mm));
         out.retain(|o| !o.strokes.is_empty());
         out
+    }
+
+    /// Repère de la remarque ouverte (S14.17/REQ-06) : une cible, si son niveau est affiché.
+    fn issue_overlay(&self, px_per_mm: f64) -> Option<Overlaid> {
+        let m = self.issue_mark.as_ref()?;
+        let shown = {
+            let ws = self.ws();
+            let p = &ws.doc(&m.doc).ok()?.project;
+            let v = plancraft_commands::view::view(&ws, &m.doc, crate::PLAN_VIEW).ok()?;
+            !v.shows_roofs(p) && v.active_level(p) == Some(m.level)
+        };
+        if !shown || self.doc.as_deref() != Some(&m.doc) {
+            return None;
+        }
+        let r = ISSUE_PX / px_per_mm.max(1e-9);
+        let at = |x: f64, y: f64| [m.point[0] + r * x, m.point[1] + r * y];
+        let ring = (0..=32)
+            .map(|k| f64::from(k) * std::f64::consts::TAU / 32.0)
+            .map(|a| at(a.cos(), a.sin()))
+            .collect();
+        Some(Overlaid {
+            strokes: vec![
+                ring,
+                vec![at(-1.5, 0.0), at(1.5, 0.0)],
+                vec![at(0.0, -1.5), at(0.0, 1.5)],
+            ],
+            width: 3.0,
+            rgba: plancraft_render::interactive::selection_rgba(),
+        })
     }
 
     /// Mur étiré : de l'extrémité fixe au point visé.
@@ -537,9 +601,12 @@ impl Desktop {
             || !matches!(self.tool, Tool::Select)
             || self.elsewhere(px)
         {
+            self.touch.aimed();
             return Ok(Vec::new());
         }
-        if let Some(id) = self.pick_unlocked(px) {
+        let hit = self.pick_unlocked(px);
+        self.touch.aimed();
+        if let Some(id) = hit {
             let ids = self.selected_ids();
             // Une pièce sous un ensemble choisi ne le remplace pas.
             let room = self

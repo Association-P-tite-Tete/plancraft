@@ -439,7 +439,9 @@ impl Mutation<Workspace> for LevelDelete {
             + p.levels[i].appliances.len()
             + p.levels[i].drop_ceilings.len()
             + p.levels[i].boxings.len()
-            + p.levels[i].hvac.len();
+            + p.levels[i].hvac.len()
+            // Pièces en cours de relevé (S14.19), gardées dans le projet.
+            + p.surveys.iter().filter(|s| s.level_id == input.level_id).count();
         if objects > 0 && !input.force.unwrap_or(false) {
             return Err(CommandError::new("level_not_empty")
                 .param("name", p.levels[i].name.clone())

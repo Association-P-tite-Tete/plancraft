@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Redresse un trait à main levée en segment et propose le mur ou la cloison à créer, sans rien modifier.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found",
+    "not_recognized"
+  ],
+  "input": {
+    "$defs": {
+      "StrokeKind": {
+        "description": "Élément que le trait représente.",
+        "oneOf": [
+          {
+            "const": "wall",
+            "description": "Mur",
+            "type": "string"
+          },
+          {
+            "const": "partition",
+            "description": "Cloison",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "kind": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/StrokeKind"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Élément représenté : `wall` (défaut) ou `partition`.",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Niveau sur lequel le trait est tracé.",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "points": {
+        "description": "Points du trait `[x, y]` en mm, du départ à l'arrivée.",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "maxItems": 100000,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "snap": {
+        "description": "Distance en mm sous laquelle une extrémité rejoint celle d'un mur (150 par défaut, et au\nplus) ; 0 : ni accroche ni angle redressé.",
+        "format": "double",
+        "maximum": 150.0,
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "level_id",
+      "points"
+    ],
+    "title": "RecognizeInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Snapped": {
+        "properties": {
+          "end": {
+            "type": "boolean"
+          },
+          "start": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "command": {
+        "description": "Commande qui crée l'élément : `wall.create` ou `partition.create`.",
+        "type": "string"
+      },
+      "input": {
+        "description": "Entrée à lui passer, telle quelle."
+      },
+      "length_mm": {
+        "description": "Longueur du segment en mm, au centimètre ; entre deux murs accrochés, leur distance exacte.",
+        "format": "double",
+        "type": "number"
+      },
+      "snapped": {
+        "$ref": "#/$defs/Snapped",
+        "description": "Extrémités posées sur celle d'un mur."
+      }
+    },
+    "required": [
+      "command",
+      "input",
+      "length_mm",
+      "snapped"
+    ],
+    "title": "RecognizeOutput",
+    "type": "object"
+  },
+  "title": "sketch.recognize"
+}

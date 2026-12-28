@@ -301,6 +301,10 @@
    "levels[].roofs[].place",
    "levels[].roofs[].rooms",
    "levels[].roofs[].walls"
+  ],
+  "v85": [
+   "levels[].walls[].photos",
+   "surveys"
   ]
  },
  "exempt": {

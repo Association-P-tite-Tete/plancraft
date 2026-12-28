@@ -313,6 +313,7 @@ fn boundaries(walls: &[Wall]) -> Vec<Wall> {
             openings: Vec::new(),
             niches: Vec::new(),
             contact: Default::default(),
+            photos: Vec::new(),
             ..w.clone()
         })
         .collect()
@@ -332,6 +333,9 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
     for (name, doc) in after.docs.iter_mut() {
         let p = &mut doc.project;
         let old = before.docs.get(name).map(|d| &d.project);
+        if let Some(old) = old {
+            crate::survey::keep_photos(old, p);
+        }
         let types = p.wall_types.clone();
         let language = p.language.clone();
         let types_changed = old.is_none_or(|o| o.wall_types != p.wall_types);

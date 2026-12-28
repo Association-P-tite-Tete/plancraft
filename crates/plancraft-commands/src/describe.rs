@@ -6,6 +6,8 @@
 //! doublages d'un mur) sont des objets à part ; les contours détaillés ne sont donnés que par
 //! `object.get`. Longueurs en millimètres, surfaces en mm² (INV-8).
 
+use std::collections::{HashMap, HashSet};
+
 use plancraft_geom::slabs::{area, ring_region};
 use plancraft_model::{
     LayerCategory, Level, Project, ProjectId, RoofEdgeKind, RoofShape, RoomState, WallCategory,
@@ -449,6 +451,51 @@ pub fn find_object(p: &Project, id: ProjectId) -> Option<ObjectRef> {
         .or_else(|| crate::roof_opening::object(p, id))
         .or_else(|| p.defects.iter().find(|d| d.id == id).map(defect_object))
         .or_else(|| dimension_object(p, id))
+}
+
+/// Catégorie et niveau de chacun des objets `ids` présents dans le projet : comme [`find_object`],
+/// mais le projet n'est parcouru qu'une fois.
+pub fn locate(p: &Project, ids: &[ProjectId]) -> HashMap<ProjectId, (&'static str, ProjectId)> {
+    // Quelques objets : la recherche directe s'arrête au premier niveau qui les porte.
+    if ids.len() <= 3 {
+        return ids
+            .iter()
+            .filter_map(|id| find_object(p, *id))
+            .map(|o| (o.id, (o.category, o.level_id)))
+            .collect();
+    }
+    let mut all = HashMap::new();
+    for l in &p.levels {
+        for o in level_objects(p, l) {
+            all.entry(o.id).or_insert((o.category, o.level_id));
+        }
+    }
+    for l in &p.levels {
+        for r in &l.roofs {
+            for d in &r.dormers {
+                all.entry(d.id).or_insert(("dormer", l.id));
+            }
+            for w in &r.windows {
+                all.entry(w.id).or_insert(("roof_window", l.id));
+            }
+        }
+    }
+    for d in &p.defects {
+        all.entry(d.id).or_insert(("defect", d.level_id));
+    }
+    for (view, vd) in &p.dimensions {
+        if p.levels.iter().any(|l| l.id == *view) {
+            for d in &vd.manual {
+                all.entry(d.id).or_insert(("dimension", *view));
+            }
+            for m in &vd.level_marks {
+                all.entry(m.id).or_insert(("level_mark", *view));
+            }
+        }
+    }
+    let wanted: HashSet<ProjectId> = ids.iter().copied().collect();
+    all.retain(|id, _| wanted.contains(id));
+    all
 }
 
 /// Cote ou repère d'altitude posé dans le plan d'un niveau. Son emprise est celle des points

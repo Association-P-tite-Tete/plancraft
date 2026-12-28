@@ -1,7 +1,7 @@
 ---
 title: Solving a problem
 help_id: guide.troubleshooting
-order: 27
+order: 28
 ---
 
 The most common difficulties, and what to do. In every case, Ctrl+Z undoes the last action.

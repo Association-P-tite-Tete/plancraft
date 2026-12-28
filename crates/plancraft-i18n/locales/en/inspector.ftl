@@ -74,6 +74,7 @@ inspector-value-balusters = Balusters
 inspector-value-rails = Rails
 inspector-value-panel = Panel
 inspector-value-wall = Wall
+inspector-value-partition = Partition
 inspector-value-ceiling = Ceiling
 inspector-field-severity = Severity (1 to 3)
 inspector-field-comment = Comment

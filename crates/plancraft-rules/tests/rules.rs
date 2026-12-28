@@ -181,6 +181,7 @@ fn project_with(openings: Vec<Opening>) -> Project {
         shape: None,
         niches: Vec::new(),
         contact: Default::default(),
+        photos: Vec::new(),
     });
     p
 }

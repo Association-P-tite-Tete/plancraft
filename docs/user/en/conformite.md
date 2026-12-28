@@ -1,7 +1,7 @@
 ---
 title: Compliance
 help_id: guide.checks
-order: 21
+order: 22
 ---
 
 ## Reading the results

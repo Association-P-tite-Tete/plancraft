@@ -1,7 +1,7 @@
 ---
 title: Buyer's pack and diagnostics
 help_id: guide.dossier
-order: 22
+order: 23
 ---
 
 Gather the plans, the areas, the images and the diagnostics of a property in a single PDF, for a buyer

@@ -2,8 +2,8 @@
 
 # Panneaux déclarés et disposition (S24.2)
 ui-panels-list-summary = Donne les panneaux de l'interface visibles dans le mode courant : nom, icône, emplacement, commandes qui les rafraîchissent.
-ui-layout-get-summary = Donne la disposition des panneaux : ouverts par emplacement, onglet actif, tailles.
-ui-layout-set-summary = Enregistre la disposition des panneaux ; préférence de l'utilisateur, hors du projet.
+ui-layout-get-summary = Donne la disposition des panneaux : ouverts par emplacement, onglet actif, tailles ; et le coin de l'éventail d'outils sur tablette.
+ui-layout-set-summary = Enregistre la disposition des panneaux ou le coin de l'éventail d'outils ; préférence de l'utilisateur, hors du projet.
 
 # Onglets de vues (S24.3)
 ui-views-list-summary = Donne les onglets de vues ouverts dans la zone de dessin, le partage et l'onglet actif de chaque moitié.

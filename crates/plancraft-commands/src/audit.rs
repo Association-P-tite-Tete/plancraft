@@ -242,6 +242,23 @@ pub fn example_workspace(
                 Origin::Cli,
             )?;
         }
+        // Un relevé visé, premier objet créé après le niveau : une pièce de 3,20 × 2,57 m, ou son
+        // seul premier mur quand l'exemple mesure le suivant.
+        if input.get("survey_id").is_some() {
+            let level_id = ws.docs[EXAMPLE_DOC].project.levels[0].id;
+            let start = json!({ "doc": EXAMPLE_DOC, "level_id": level_id });
+            let survey = reg.execute_from("survey.start", start, &mut ws, Origin::Cli)?;
+            let lengths = [3200, 2570, 3200, 2570];
+            let measured = match input.get("length_mm") {
+                Some(_) => &lengths[..1],
+                None => &lengths[..],
+            };
+            for length_mm in measured {
+                let wall = json!({ "doc": EXAMPLE_DOC, "length_mm": length_mm,
+                    "survey_id": survey.output["survey_id"] });
+                reg.execute_from("survey.measure", wall, &mut ws, Origin::Cli)?;
+            }
+        }
         // Un équipement de chauffage visé : un radiateur au sol, sous l'identifiant demandé.
         if let Some(id) = input.get("equipment_id") {
             let level_id = ws.docs[EXAMPLE_DOC].project.levels[0].id;

@@ -3,6 +3,7 @@
   "description": "Importe un fichier BCF 3.0 : crée les remarques et les relie aux objets de même GlobalId IFC.",
   "errors": [
     "asset_not_found",
+    "bcf_too_large",
     "command_not_found",
     "doc_not_found",
     "file_not_found",
@@ -269,7 +270,7 @@
     ],
     "title": "ImportInput",
     "type": "object",
-    "x-plancraft-mode": "advanced"
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

@@ -53,9 +53,12 @@
   {#if palette}
     <div class="drawer">
     <h2>{t(tradeKey(palette.id))}</h2>
+    <!-- Sans projet, tous les outils sont éteints : la liste, qui peut défiler, prend le foyer. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <ul
       class="palette"
       data-palette={palette.id}
+      tabindex={disabled ? 0 : undefined}
       aria-label={t("tool-palette", { trade: t(tradeKey(palette.id)) })}
     >
       {#each palette.tools as tool (tool.id)}

@@ -3835,6 +3835,13 @@
             },
             "type": "array"
           },
+          "photos": {
+            "description": "Photos prises devant le mur pendant un relevé (S14.19), ressources du projet.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "reference": {
             "anyOf": [
               {
