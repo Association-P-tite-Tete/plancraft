@@ -394,6 +394,7 @@ const SCENES = {
     await panels(page, ["sheets"]);
     await action(page, "fit");
     await ui(page, "ui.views.open", { view: { kind: "sheet", id: sheet_id } });
+    c.sheet = sheet_id;
   },
   async export(page) {
     await page.keyboard.press("Control+e");
@@ -412,7 +413,10 @@ const SCENES = {
     await page.locator("[data-issue-go]").click();
     await action(page, "fit");
   },
-  async versions(page) {
+  async versions(page, c) {
+    // La scène d'avant laisse le plan ouvert et une fenêtre choisie : retour à la feuille.
+    await deselect(page);
+    await ui(page, "ui.views.open", { view: { kind: "sheet", id: c.sheet } });
     await panels(page, ["inspector"]);
     // Projet enregistré : le navigateur le garde et le propose dans sa liste.
     await page.locator("[data-file=save]").click();
