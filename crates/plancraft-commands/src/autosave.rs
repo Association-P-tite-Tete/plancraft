@@ -62,6 +62,40 @@ fn next_key(id: ProjectId) -> String {
     format!("{}/recovery-next.plancraft", project_dir(id))
 }
 
+/// Lit la récupération du projet ; si elle manque, celle qui allait prendre sa place quand
+/// l'application s'est arrêtée.
+pub(crate) fn read_recovery(env: &dyn Env, id: ProjectId) -> Result<Vec<u8>, IoError> {
+    match env.data_read(&recovery_key(id)) {
+        Err(e) if e.code == "file_not_found" => env.data_read(&next_key(id)).map_err(|_| e),
+        read => read,
+    }
+}
+
+/// Termine un remplacement interrompu par un arrêt brutal : la récupération prête prend la place
+/// libre, ou part dans les archives si l'ancienne n'a pas bougé. Illisible elle aussi, elle se
+/// déplace sans être lue : elle ne bloque pas les sauvegardes suivantes.
+pub(crate) fn settle(env: &dyn Env, id: ProjectId) -> Result<(), IoError> {
+    let (key, next) = (recovery_key(id), next_key(id));
+    let read = env.data_read(&next);
+    if matches!(&read, Err(e) if e.code == "file_not_found") {
+        return Ok(());
+    }
+    if absent(env, &key) {
+        return env.data_rename(&next, &key);
+    }
+    match read {
+        Ok(bytes) => {
+            store_archive(env, id, &bytes)?;
+            env.data_delete(&next)
+        }
+        Err(_) => keep_unread(env, id, &next).map(|_| ()),
+    }
+}
+
+fn absent(env: &dyn Env, key: &str) -> bool {
+    matches!(env.data_read(key), Err(e) if e.code == "file_not_found")
+}
+
 /// Le fichier `path` est une récupération ou une archive : PlanCraft l'efface ou le remplace
 /// lui-même, un projet n'y est jamais enregistré.
 pub(crate) fn is_stored(ws: &Workspace, path: &str) -> bool {
@@ -101,7 +135,7 @@ pub(crate) fn recovery_newer_than(
     project: &Project,
     file_saved_at: &Timestamp,
 ) -> Option<Timestamp> {
-    let bytes = ws.env().data_read(&recovery_key(project.id)).ok()?;
+    let bytes = read_recovery(ws.env(), project.id).ok()?;
     saved_at(&bytes).filter(|at| at > file_saved_at)
 }
 
@@ -161,17 +195,19 @@ fn owner(ws: &Workspace, doc: &str) -> Option<(ProjectId, bool)> {
 /// ne doit ni la remplacer ni la retirer.
 pub(crate) fn archive_recovery(env: &dyn Env, id: ProjectId) -> Result<Option<String>, IoError> {
     let key = recovery_key(id);
+    // Refusé : elle reste où elle est, et n'empêche pas de ranger l'autre.
+    let _ = settle(env, id);
     match env.data_read(&key) {
         Ok(previous) => store_archive(env, id, &previous).map(Some),
         Err(e) if e.code == "file_not_found" => Ok(None),
-        Err(_) => move_recovery(env, id).map(Some),
+        Err(_) => keep_unread(env, id, &key).map(Some),
     }
 }
 
-/// Déplace la récupération dans les archives sans la lire ; rend l'identifiant de l'archive.
-fn move_recovery(env: &dyn Env, id: ProjectId) -> Result<String, IoError> {
+/// Déplace la récupération `key` dans les archives sans la lire ; rend l'identifiant de l'archive.
+fn keep_unread(env: &dyn Env, id: ProjectId, key: &str) -> Result<String, IoError> {
     let archive_id = free_archive_id(env, &list(env, id)?) + KEPT;
-    env.data_rename(&recovery_key(id), &archive_key(id, &archive_id))?;
+    env.data_rename(key, &archive_key(id, &archive_id))?;
     Ok(archive_id)
 }
 
@@ -458,11 +494,17 @@ impl Snapshot {
         let mut unread = false;
         if self.foreign {
             // Récupération que l'utilisateur n'a pas reprise : gardée comme archive datée.
+            let settled = settle(env, id);
             match env.data_read(key) {
                 Ok(previous) => store_archive(env, id, &previous).map(|_| ()),
                 Err(e) => {
                     unread = e.code != "file_not_found";
-                    Ok(())
+                    // Son remplacement écrit d'abord à la place de l'autre : il la faut libre.
+                    if unread {
+                        settled
+                    } else {
+                        Ok(())
+                    }
                 }
             }
             .map_err(|e| self.failed(e.path, e.detail))?;
@@ -485,14 +527,15 @@ impl Snapshot {
         let id = self.project.id;
         let next = next_key(id);
         let done = env.data_write(&next, bytes).and_then(|()| {
-            let archive_id = move_recovery(env, id)?;
+            let archive_id = keep_unread(env, id, key)?;
             crate::recovery::note_recovery(env, id, self.path.as_deref())
                 .and_then(|()| env.data_rename(&next, key))
                 .inspect_err(|_| {
                     let _ = env.data_rename(&archive_key(id, &archive_id), key);
                 })
         });
-        if done.is_err() {
+        // L'ancienne n'a pas pu revenir : la nouvelle reste, elle est proposée à sa place.
+        if done.is_err() && !absent(env, key) {
             let _ = env.data_delete(&next);
         }
         done
@@ -624,7 +667,14 @@ impl Session<Workspace> for ArchiveRestore {
         } else {
             return Err(not_found(&input.archive_id));
         };
-        let bytes = ws.env().data_read(&key).map_err(|e| match e.code {
+        let read = match recovery {
+            true => {
+                let _ = settle(ws.env(), id);
+                read_recovery(ws.env(), id)
+            }
+            false => ws.env().data_read(&key),
+        };
+        let bytes = read.map_err(|e| match e.code {
             "file_not_found" => not_found(&input.archive_id),
             _ => e.into_command_error(),
         })?;

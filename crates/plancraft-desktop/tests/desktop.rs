@@ -1437,6 +1437,13 @@ fn s25_10_reprise_sans_fichier_connu() {
     let path = dir.0.join("reprise.plancraft");
     d.save(path.to_str()).unwrap();
     assert_eq!(d.status().autosave_warning, None);
+    // Récupération choisie à la main par « Ouvrir » : même avertissement.
+    let stored = dir.0.join("donnees/projects/essai/recovery.plancraft");
+    std::fs::create_dir_all(stored.parent().unwrap()).unwrap();
+    std::fs::copy(&path, &stored).unwrap();
+    d.open_any(stored.to_str().unwrap()).unwrap();
+    let text = d.status().autosave_warning.expect("avertissement");
+    assert!(text.contains("Enregistrer"), "{text}");
 }
 
 /// S01.7/REQ-10 : stockage refusé, la barre d'état le dit, le travail continue, puis

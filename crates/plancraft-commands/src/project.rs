@@ -333,11 +333,18 @@ impl Env for SystemEnv {
             };
             Some(parent.canonicalize().ok()?.join(path.file_name()?))
         })?;
-        let inside = full.strip_prefix(&dir).ok()?.components();
-        let parts: Vec<_> = inside
-            .map(|c| c.as_os_str().to_string_lossy().into_owned())
-            .collect();
-        Some(parts.join("/"))
+        let key = |inside: &Path| {
+            let parts = inside.components();
+            let parts = parts.map(|c| c.as_os_str().to_string_lossy().into_owned());
+            parts.collect::<Vec<_>>().join("/")
+        };
+        if let Ok(inside) = full.strip_prefix(&dir) {
+            return Some(key(inside));
+        }
+        // Dossier des projets déplacé ailleurs, un lien à sa place.
+        let projects = dir.join("projects").canonicalize().ok()?;
+        let inside = full.strip_prefix(projects).ok()?;
+        Some(format!("projects/{}", key(inside)))
     }
 
     fn data_rename(&self, from: &str, to: &str) -> Result<(), IoError> {

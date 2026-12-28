@@ -21,6 +21,7 @@ struct SimEnv {
     recovery_broken: AtomicBool,
     /// Récupération présente, lecture refusée.
     recovery_unread: AtomicBool,
+    next_unread: AtomicBool,
     rename_refused: AtomicBool,
     /// Fin de la clé dont l'écriture est refusée.
     refused: Mutex<Option<&'static str>>,
@@ -111,6 +112,9 @@ impl Env for SimEnv {
     }
     fn data_read(&self, key: &str) -> Result<Vec<u8>, IoError> {
         if self.recovery_unread.load(Ordering::SeqCst) && key.ends_with("recovery.plancraft") {
+            return Err(broken(key));
+        }
+        if self.next_unread.load(Ordering::SeqCst) && key.ends_with("recovery-next.plancraft") {
             return Err(broken(key));
         }
         let data = self.data.lock().unwrap();
@@ -382,6 +386,20 @@ impl T {
         let out = self.run("project.open", json!({"path": "maison.plancraft"}));
         out["doc"].as_str().unwrap().to_owned()
     }
+    /// Copie la récupération sous le nom qu'elle porte avant de prendre sa place ; rend les deux
+    /// clés.
+    fn next_copy(&self) -> (String, String) {
+        let mut data = self.env.data.lock().unwrap();
+        let key = data
+            .keys()
+            .find(|k| k.ends_with("/recovery.plancraft"))
+            .unwrap()
+            .clone();
+        let next = key.replace("recovery.plancraft", "recovery-next.plancraft");
+        let bytes = data[&key].clone();
+        data.insert(next.clone(), bytes);
+        (key, next)
+    }
 
     /// Récupération d'une session arrêtée net, que la nouvelle session n'a pas reprise.
     fn ignored_recovery(&mut self) {
@@ -575,6 +593,92 @@ fn illisible_puis_ecriture_refusee() {
         assert_eq!(t.tick()["written"], json!([doc]));
         assert!(t.archived(&before.unwrap()));
         assert_eq!(t.keys("recovery-next"), 0);
+    }
+}
+
+/// Arrêt brutal pendant le remplacement d'une récupération illisible, l'ancienne déjà partie : la
+/// nouvelle, prête, est proposée et reprise, puis elle disparaît comme une autre.
+#[test]
+fn arret_brutal_apres_le_deplacement() {
+    let mut t = T::new();
+    t.ignored_recovery();
+    let (key, next) = t.next_copy();
+    let bytes = t.env.data.lock().unwrap().remove(&key).unwrap();
+    let items = t.run("recovery.list", json!({}))["items"].clone();
+    assert_eq!(items.as_array().unwrap().len(), 1);
+    assert_eq!(items[0]["newer_than_file"], true);
+    let out = t.run(
+        "recovery.open",
+        json!({"project_id": items[0]["project_id"]}),
+    );
+    let doc = out["doc"].as_str().unwrap().to_owned();
+    t.run("project.save", json!({"doc": doc}));
+    assert_eq!(t.keys("recovery.plancraft") + t.keys("recovery-next"), 0);
+    assert_eq!(t.run("recovery.list", json!({}))["items"], json!([]));
+    // Pas reprise : gardée dans les archives dès que le projet est modifié de nouveau.
+    t.modify(&doc, 5);
+    t.env.advance(1500);
+    t.tick();
+    t.restart();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let mut data = t.env.data.lock().unwrap();
+    data.remove(&key);
+    data.insert(next, bytes.clone());
+    drop(data);
+    let doc = t.open();
+    t.modify(&doc, 6);
+    t.env.advance(1500);
+    assert_eq!(t.tick()["written"], json!([doc]));
+    assert!(t.archived(&bytes));
+    assert_eq!(t.keys("recovery-next"), 0);
+}
+
+/// Arrêt brutal avant le déplacement : l'illisible et la nouvelle sont gardées toutes les deux.
+#[test]
+fn arret_brutal_avant_le_deplacement() {
+    let mut t = T::new();
+    t.ignored_recovery();
+    let (key, next) = t.next_copy();
+    let ready = b"nouvelle".to_vec();
+    t.env.data.lock().unwrap().insert(next, ready.clone());
+    let old = t.env.data.lock().unwrap()[&key].clone();
+    t.env.recovery_unread.store(true, Ordering::SeqCst);
+    let doc = t.open();
+    t.modify(&doc, 2);
+    t.env.advance(1500);
+    assert_eq!(t.tick()["written"], json!([doc]));
+    assert!(t.archived(&old) && t.archived(&ready));
+    assert_eq!(t.keys("recovery-next"), 0);
+}
+
+/// Récupération interrompue, illisible pour toujours : mise de côté sans être lue, que l'ancienne
+/// soit lisible, illisible ou partie. Les sauvegardes et l'abandon continuent.
+#[test]
+fn recovery_next_illisible_pour_toujours() {
+    for old in ["lisible", "illisible", "partie"] {
+        let mut t = T::new();
+        t.ignored_recovery();
+        let (key, next) = t.next_copy();
+        let ready = b"abimee".to_vec();
+        t.env.data.lock().unwrap().insert(next, ready.clone());
+        t.env.next_unread.store(true, Ordering::SeqCst);
+        let ignored = t.entry("/recovery.plancraft").unwrap();
+        match old {
+            "illisible" => t.env.recovery_unread.store(true, Ordering::SeqCst),
+            "partie" => drop(t.env.data.lock().unwrap().remove(&key)),
+            _ => {}
+        }
+        let doc = t.open();
+        for n in 2..4 {
+            t.modify(&doc, n);
+            t.env.advance(1500);
+            assert_eq!(t.tick()["written"], json!([doc]), "{old}");
+        }
+        assert!(t.archived(&ready), "{old}");
+        assert!(old == "partie" || t.archived(&ignored), "{old}");
+        assert_eq!(t.keys("recovery-next"), 0, "{old}");
+        t.run("project.save", json!({"doc": doc}));
+        assert!(t.archived(&ready), "{old}");
     }
 }
 

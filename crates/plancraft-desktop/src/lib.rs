@@ -1022,7 +1022,7 @@ impl Desktop {
             input["doc"] = doc.clone().into();
         }
         let out = self.execute("file.open_any", input)?;
-        self.note_path(&out);
+        self.note_path(&out["result"]);
         let doc = out["doc"].as_str().unwrap_or_default().to_owned();
         if self.doc.as_deref() != Some(doc.as_str()) {
             self.show(&doc)?;

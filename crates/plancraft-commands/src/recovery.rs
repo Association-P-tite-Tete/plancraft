@@ -153,7 +153,7 @@ impl Query<Workspace> for RecoveryList {
             .map_err(IoError::into_command_error)?;
         for (key, _) in sheets {
             let Some(id) = indexed(&key) else { continue };
-            let archive = match env.data_read(&recovery_key(id)) {
+            let archive = match crate::autosave::read_recovery(env, id) {
                 Ok(bytes) => read_archive(&bytes).ok(),
                 // Fiche sans récupération (arrêt entre les deux écritures) : ignorée, jamais
                 // retirée ici, car un dossier absent un moment donne la même réponse.
@@ -222,7 +222,9 @@ impl Session<Workspace> for RecoveryOpen {
     fn run(&self, input: OpenInput, ws: &mut Workspace) -> Result<OpenOutput, CommandError> {
         let id = input.project_id;
         let key = recovery_key(id);
-        let bytes = ws.env().data_read(&key).map_err(|e| unread(id, &e))?;
+        // Déplacement refusé : la récupération se lit où elle est.
+        let _ = crate::autosave::settle(ws.env(), id);
+        let bytes = crate::autosave::read_recovery(ws.env(), id).map_err(|e| unread(id, &e))?;
         // Illisible (REQ-10) : rien n'est retiré, le dossier est donné pour l'ouvrir à la main.
         let (mut document, mut warnings, _, _) =
             load_document(&bytes, &key).map_err(|e| unreadable(id, &e.code))?;

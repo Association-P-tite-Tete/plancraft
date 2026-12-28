@@ -463,6 +463,23 @@ fn ouverte_a_la_main_depuis_le_stockage() {
         assert_eq!(e.code, "path_reserved");
     }
     assert!(stored.exists());
+    // Dossier des projets déplacé sur un autre disque, un lien à sa place.
+    #[cfg(unix)]
+    {
+        let moved = dir.join("ailleurs");
+        std::fs::rename(dir.join("data/projects"), &moved).unwrap();
+        std::os::unix::fs::symlink(&moved, dir.join("data/projects")).unwrap();
+        for path in [&stored, &moved.join("essai/recovery.plancraft")] {
+            let out = run("project.open", json!({ "path": path })).unwrap();
+            let e = run("project.save", json!({ "doc": out["doc"] })).unwrap_err();
+            assert_eq!(e.code, "path_required");
+            let input = json!({ "doc": doc, "path": path });
+            assert_eq!(
+                run("project.save", input).unwrap_err().code,
+                "path_reserved"
+            );
+        }
+    }
     let recent = run("recent.list", json!({})).unwrap().to_string();
     assert!(!recent.contains("recovery.plancraft"), "{recent}");
     let kept = dir.join("reprise.plancraft");
