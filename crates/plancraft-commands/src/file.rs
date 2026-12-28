@@ -328,21 +328,36 @@ pub struct AddOutput {
     pub asset_id: String,
 }
 
-/// Refus d'une image nommée `label` : trop grande, avec la taille admise, ou illisible.
+/// Refus d'une image nommée `label` (vide : sans nom) : trop grande, avec la taille admise, ou
+/// illisible.
 pub(crate) fn image_refused(e: UnderlayError, label: &str) -> CommandError {
+    let refused = |code| {
+        let e = CommandError::new(code).param("path", label);
+        if label.is_empty() {
+            return e.param("named", false);
+        }
+        e
+    };
     let UnderlayError::TooLarge {
         width,
         height,
         max_megapixels,
+        grey,
     } = e
     else {
-        return CommandError::new("unsupported_image").param("path", label);
+        return refused("unsupported_image");
     };
-    CommandError::new("image_too_many_pixels")
-        .param("path", label)
+    refused("image_too_many_pixels")
         .param("width", width)
         .param("height", height)
         .param("max_megapixels", max_megapixels)
+        .param("grey", grey)
+}
+
+/// Nom affiché de la ressource `id` ; vide si elle n'en a pas.
+pub(crate) fn asset_name<'a>(p: &'a plancraft_model::Project, id: &str) -> &'a str {
+    let asset = p.assets.get(id);
+    asset.and_then(|a| a.name.as_deref()).unwrap_or_default()
 }
 
 pub struct AssetAdd;
@@ -426,7 +441,7 @@ impl Mutation<Workspace> for AssetAdd {
                 };
                 let clean = clean.map_err(|e| {
                     let from = [&input.path, &input.name].into_iter().flatten().next();
-                    image_refused(e, from.unwrap_or(&input.media_type)).at(match input.path {
+                    image_refused(e, from.map_or("", String::as_str)).at(match input.path {
                         Some(_) => "/path",
                         None => "/base64",
                     })

@@ -50,6 +50,13 @@ describe("Panneau Remarques (S14.17)", () => {
     expect(row(2).querySelector("[data-issue-missing]").textContent).toBe("Objet absent");
   });
 
+  it("dit ce que le fichier reçu n'a pas pu apporter", async () => {
+    const state = appState();
+    state.status = { ...state.status, issue_notes: ["2 captures n'ont pas pu être reprises."] };
+    const { container } = render(IssuesPanel, { state, t, run: async (p) => p });
+    expect(container.querySelector("[data-issue-note]").textContent).toContain("2 captures");
+  });
+
   it("REQ-06 : un clic montre l'endroit, sur le niveau de la remarque", async () => {
     const c = await panel();
     await fireEvent.click(c.querySelector("[data-issue-go=I1]"));

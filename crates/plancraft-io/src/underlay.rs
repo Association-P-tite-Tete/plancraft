@@ -79,11 +79,12 @@ pub enum UnderlayError {
     /// Fichier illisible (contenu abîmé).
     Invalid(String),
     /// Image entière mais trop grande pour être décodée ; `max_megapixels` : millions de pixels
-    /// admis pour ses couleurs.
+    /// admis pour ses couleurs ; `grey` : déjà en niveaux de gris.
     TooLarge {
         width: u32,
         height: u32,
         max_megapixels: u32,
+        grey: bool,
     },
 }
 
@@ -99,6 +100,7 @@ impl std::fmt::Display for UnderlayError {
                 width,
                 height,
                 max_megapixels,
+                ..
             } => write!(
                 f,
                 "image trop grande : {width} × {height} pixels, {max_megapixels} millions admis"
@@ -180,6 +182,7 @@ fn open(bytes: &[u8]) -> Result<impl image::ImageDecoder + '_, UnderlayError> {
             width,
             height,
             max_megapixels: (MAX_DECODED_BYTES / per_pixel / 1_000_000) as u32,
+            grey: !decoder.color_type().has_color(),
         });
     }
     // La limite s'ajoute aux pixels, déjà comptés : elle borne ce que le décodeur garde à côté, au
@@ -909,6 +912,7 @@ mod tests {
                 width: 600_000,
                 height: 600_000,
                 max_megapixels: 134,
+                grey: false,
             };
             assert_eq!(decode_image(&big), Err(refused.clone()), "{kind:?}");
             assert_eq!(reduced_image(&big, 64), Err(refused.clone()));

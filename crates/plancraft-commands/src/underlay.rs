@@ -202,7 +202,10 @@ impl Mutation<Workspace> for UnderlayImport {
         }
         let source = match (&input.path, &input.asset_id) {
             (Some(path), _) => (path.as_str(), "/path"),
-            (None, id) => (id.as_deref().unwrap_or_default(), "/asset_id"),
+            (None, id) => {
+                let id = id.as_deref().unwrap_or_default();
+                (crate::file::asset_name(&d.project, id), "/asset_id")
+            }
         };
         let convert = |e, page| convert(e, page, source);
         let (bytes, file_name): (Arc<Vec<u8>>, Option<String>) =

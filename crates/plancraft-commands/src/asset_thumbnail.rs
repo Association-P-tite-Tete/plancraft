@@ -64,14 +64,16 @@ impl Query<Workspace> for AssetThumbnail {
                 .param("detail", size.to_string())
                 .at("/size_px"));
         }
-        let bytes = ws.doc(&input.doc)?.assets.get(&input.asset_id);
+        let d = ws.doc(&input.doc)?;
+        let bytes = d.assets.get(&input.asset_id);
         let bytes = bytes.ok_or_else(|| {
             CommandError::new("asset_not_found")
                 .param("asset_id", input.asset_id.clone())
                 .at("/asset_id")
         })?;
+        let name = crate::file::asset_name(&d.project, &input.asset_id);
         let raster = reduced_image(bytes, size)
-            .map_err(|e| crate::file::image_refused(e, &input.asset_id).at("/asset_id"))?;
+            .map_err(|e| crate::file::image_refused(e, name).at("/asset_id"))?;
         Ok(ThumbnailOutput {
             asset_id: input.asset_id,
             png_base64: base64::engine::general_purpose::STANDARD

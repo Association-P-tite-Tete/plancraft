@@ -405,4 +405,28 @@ fn s14_17_remarques_recues() {
     let list = d.execute("issue.list", json!({ "doc": doc })).unwrap();
     assert_eq!(list["issues"].as_array().unwrap().len(), 2);
     assert_eq!(d.layout().unwrap()["active"]["right"], "issues");
+
+    // Ce qui n'a pas été repris se dit dans le panneau, tant que l'import n'est pas annulé.
+    let missing = list["issues"].as_array().unwrap().iter();
+    let missing: usize = missing
+        .map(|i| i["missing_guids"].as_array().unwrap().len())
+        .sum();
+    let notes = d.status().issue_notes;
+    assert_eq!(notes.len(), usize::from(missing > 0), "{notes:?}");
+    assert!(notes.iter().all(|n| n.contains("gardée")), "{notes:?}");
+    let broken = dir.file("capture.bcf");
+    // La capture change de nom dans l'archive : la remarque ne la trouve plus.
+    let mut bytes = include_bytes!("../../../tests/corpus/bcf/bcf-client-mur.bcf").to_vec();
+    let name = b"snapshot.png";
+    for at in 0..bytes.len() - name.len() {
+        if bytes[at..].starts_with(name) {
+            bytes[at] = b'x';
+        }
+    }
+    std::fs::write(&broken, bytes).unwrap();
+    d.open_any(&broken).unwrap();
+    let notes = d.status().issue_notes;
+    assert!(notes[0].contains("pas pu être reprise"), "{notes:?}");
+    d.execute("history.undo", json!({ "doc": doc })).unwrap();
+    assert!(d.status().issue_notes.is_empty());
 }

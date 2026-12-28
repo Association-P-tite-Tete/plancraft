@@ -240,8 +240,9 @@ pub(crate) fn add_photos(
         // Une photo déjà portée par un désordre a été contrôlée à son ajout.
         let known = d.project.defects.iter().any(|x| x.photos.contains(id));
         if let Some(bytes) = d.assets.get(id).filter(|_| !known) {
+            let name = crate::file::asset_name(&d.project, id);
             plancraft_io::underlay::decode_image(bytes)
-                .map_err(|e| image_refused(e, id).at(format!("/asset_ids/{i}")))?;
+                .map_err(|e| image_refused(e, name).at(format!("/asset_ids/{i}")))?;
         }
     }
     let d = ws.doc_mut(doc)?;

@@ -215,8 +215,17 @@ error-invalid-thickness = Épaisseur de mur impossible ({ $thickness } mm) : cha
 error-invalid-format = Format de pose invalide : les dimensions de l'élément doivent être positives ({ $w } × { $h } mm) et le joint positif ou nul ({ $joint } mm).
 error-layout-not-found = La pièce « { $room_id } » n'a pas de calepinage.
 error-defect-not-found = Le désordre « { $defect_id } » n'existe pas.
-error-unsupported-image = Le fichier « { $path } » n'est pas une image reconnue (PNG, JPEG, WebP, TIFF), ou il est abîmé.
-error-image-too-many-pixels = L'image « { $path } » est trop grande : { $width } × { $height } pixels. Pour cette sorte d'image, PlanCraft admet { $max_megapixels } millions de pixels. Réduisez ses dimensions ou convertissez-la en niveaux de gris, puis recommencez.
+error-unsupported-image = { $named ->
+    [false] Ce fichier n'est pas une image reconnue (PNG, JPEG, WebP, TIFF), ou il est abîmé.
+   *[other] Le fichier « { $path } » n'est pas une image reconnue (PNG, JPEG, WebP, TIFF), ou il est abîmé.
+}
+error-image-too-many-pixels = { $named ->
+    [false] Cette image est trop grande
+   *[other] L'image « { $path } » est trop grande
+} : { $width } × { $height } pixels. Pour cette sorte d'image, PlanCraft admet { $max_megapixels } millions de pixels. { $grey ->
+    [true] Réduisez ses dimensions, puis recommencez.
+   *[other] Réduisez ses dimensions ou convertissez-la en niveaux de gris, puis recommencez.
+}
 error-paragraph-not-found = Le paragraphe « { $paragraph_id } » n'existe pas dans le descriptif.
 error-revision-description-required = L'objet de la révision est vide : décrivez la modification.
 error-revision-scheme-locked = La feuille « { $sheet_id } » a déjà des indices dans une autre suite.

@@ -46,7 +46,7 @@ fn asset_bytes<'a>(ws: &'a Workspace, doc: &str, u: &Underlay) -> Result<&'a [u8
 
 /// Nom d'un fond de plan dans une erreur.
 fn label(u: &Underlay) -> &str {
-    u.name.as_deref().unwrap_or(&u.asset_id)
+    u.name.as_deref().unwrap_or_default()
 }
 
 /// Fond de plan `name` illisible ou trop grand.

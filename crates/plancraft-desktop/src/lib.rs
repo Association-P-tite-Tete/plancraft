@@ -409,6 +409,19 @@ pub struct Status {
     /// Récupération qui n'a pas pu être écrite (S01.7/REQ-10) : texte de l'avertissement.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub autosave_warning: Option<String>,
+    /// Ce que le dernier fichier de remarques ouvert n'a pas pu apporter (S14.17) : captures
+    /// laissées de côté, objets absents du projet.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub issue_notes: Vec<String>,
+}
+
+/// Fichier de remarques ouvert : ce qui n'a pas pu être repris.
+struct ReceivedIssues {
+    doc: String,
+    /// Opérations appliquées juste après l'import : annulé, son compte rendu ne s'affiche plus.
+    applied: usize,
+    skipped_snapshots: u64,
+    missing_objects: usize,
 }
 
 /// L'application : espace de travail, document affiché, outil, journal, rendu.
@@ -421,6 +434,7 @@ pub struct Desktop {
     files_dir: Option<std::path::PathBuf>,
     /// Fichiers écrits depuis l'ouverture de l'application, les seuls montrés par le système.
     written: std::collections::BTreeSet<String>,
+    received: Option<ReceivedIssues>,
     log: Arc<Mutex<CommandLog>>,
     /// Incrémenté à chaque changement venu d'ailleurs que l'interface (assistant) : la coquille
     /// rafraîchit la vue et les panneaux quand il bouge.
@@ -681,6 +695,7 @@ impl Desktop {
             pose_note: None,
             path_note: None,
             doc: None,
+            received: None,
             log: Arc::default(),
             generation: Arc::default(),
             assistants: Arc::default(),
@@ -1200,9 +1215,38 @@ impl Desktop {
         }
         // Remarques reçues (S14.17/REQ-06) : montrées tout de suite.
         if out["command"] == "bcf.import" {
+            let result = &out["result"];
+            self.received = Some(ReceivedIssues {
+                doc,
+                applied: self.history_applied(),
+                skipped_snapshots: result["skipped_snapshots"].as_u64().unwrap_or(0),
+                missing_objects: result["warnings"].as_array().map_or(0, Vec::len),
+            });
             let _ = self.show_panel(ISSUES_PANEL);
         }
         Ok(out)
+    }
+
+    /// Lignes du panneau Remarques sur le dernier fichier ouvert dans le projet affiché.
+    fn issue_notes(&self) -> Vec<String> {
+        let shown = self.received.as_ref().filter(|r| {
+            self.doc.as_deref() == Some(r.doc.as_str()) && self.history_applied() >= r.applied
+        });
+        let Some(r) = shown else {
+            return Vec::new();
+        };
+        let note = |key: &str, count: u64| {
+            let mut params = serde_json::Map::new();
+            params.insert("count".into(), count.into());
+            (count > 0).then(|| i18n::translate(&self.lang, key, &params))
+        };
+        [
+            note("issue-panel-skipped-snapshots", r.skipped_snapshots),
+            note("issue-panel-missing-objects", r.missing_objects as u64),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
 
     /// Plan entier dans la vue.
@@ -5051,6 +5095,7 @@ impl Desktop {
                 | Tool::Link(_) => None,
             },
             inline_text: self.inline_text(),
+            issue_notes: self.issue_notes(),
             assistants: self.assistants.load(Ordering::SeqCst),
             log_len: self.log_len(),
             history_len: self.history_len(),

@@ -11,3 +11,11 @@ issue-panel-import = Ouvrir des remarques reçues
 issue-panel-empty = Aucune remarque. Partagez le plan, puis ouvrez ici le fichier que l'on vous renvoie.
 issue-panel-see = Voir la remarque : { $title }
 issue-panel-missing = L'objet visé n'est plus dans le projet.
+issue-panel-skipped-snapshots = { $count ->
+    [one] Une capture n'a pas pu être reprise (illisible ou trop grande). La remarque est gardée.
+   *[other] { $count } captures n'ont pas pu être reprises (illisibles ou trop grandes). Les remarques sont gardées.
+}
+issue-panel-missing-objects = { $count ->
+    [one] Un objet visé par une remarque n'est pas dans ce projet. La remarque est gardée.
+   *[other] { $count } objets visés par les remarques ne sont pas dans ce projet. Les remarques sont gardées.
+}

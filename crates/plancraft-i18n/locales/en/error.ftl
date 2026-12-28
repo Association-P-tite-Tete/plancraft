@@ -214,8 +214,17 @@ error-invalid-thickness = Impossible wall thickness ({ $thickness } mm): each en
 error-invalid-format = Invalid layout format: the piece dimensions must be positive ({ $w } × { $h } mm) and the joint zero or more ({ $joint } mm).
 error-layout-not-found = Room "{ $room_id }" has no floor layout.
 error-defect-not-found = Defect "{ $defect_id }" does not exist.
-error-unsupported-image = The file "{ $path }" is not a recognised image (PNG, JPEG, WebP, TIFF), or it is damaged.
-error-image-too-many-pixels = The image "{ $path }" is too large: { $width } × { $height } pixels. For this kind of image, PlanCraft accepts { $max_megapixels } million pixels. Reduce its dimensions or convert it to greyscale, then try again.
+error-unsupported-image = { $named ->
+    [false] This file is not a recognised image (PNG, JPEG, WebP, TIFF), or it is damaged.
+   *[other] The file "{ $path }" is not a recognised image (PNG, JPEG, WebP, TIFF), or it is damaged.
+}
+error-image-too-many-pixels = { $named ->
+    [false] This image is too large
+   *[other] The image "{ $path }" is too large
+}: { $width } × { $height } pixels. For this kind of image, PlanCraft accepts { $max_megapixels } million pixels. { $grey ->
+    [true] Reduce its dimensions, then try again.
+   *[other] Reduce its dimensions or convert it to greyscale, then try again.
+}
 error-paragraph-not-found = Paragraph "{ $paragraph_id }" does not exist in the description.
 error-revision-description-required = The revision description is empty: describe the change.
 error-revision-scheme-locked = Sheet "{ $sheet_id }" already has revisions in another scheme.

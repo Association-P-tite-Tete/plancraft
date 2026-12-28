@@ -627,6 +627,11 @@ fn photo_trop_grande_d_un_ancien_projet() {
         for lang in ["fr", "en"] {
             let text = e.message(lang);
             assert!(text.contains("178") && text.contains("16000"), "{text}");
+            // La photo est nommée, jamais par son empreinte.
+            assert!(
+                text.contains("photo.jpg") && !text.contains(&u.asset_id),
+                "{text}"
+            );
         }
     }
     assert_eq!(t.underlays().len(), 1);
