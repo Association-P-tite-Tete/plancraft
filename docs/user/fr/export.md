@@ -30,6 +30,12 @@ Un export fait un fichier que les autres peuvent ouvrir sans PlanCraft. Votre pr
 | Voir la maison en réalité augmentée sur un téléphone | USDZ |
 | Une maquette à l'imprimante 3D | STL ou 3MF, avec une échelle à choisir |
 
+L'IFC contient les murs, planchers, ouvertures, pièces, toitures, garde-corps, faux plafonds et doublages,
+le mobilier, les sanitaires, l'électricité, les canalisations, le chauffage et la ventilation. Les pignons,
+les lucarnes et les fenêtres de toit y sont aussi ; une lucarne y est dessinée par ses surfaces, avec
+l'épaisseur des parois où vous l'avez saisie, et la porte-fenêtre d'une terrasse de toit y est une fenêtre. La charpente, les plans de
+travail et les coffrages n'y sont pas encore. Un escalier y figure sans sa forme.
+
 ## Imprimer
 
 **{{t:menu-file-print}}** (Ctrl+P) imprime les feuilles cochées ; gardez la taille réelle (100 %) pour que

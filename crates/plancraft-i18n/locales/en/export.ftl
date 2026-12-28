@@ -1,6 +1,7 @@
 # English catalogue, domain "export". Fluent format: key = text, variables { $name }.
 
-export-ifc-summary = Exports the project to IFC4 (walls, slabs, openings, spaces).
+export-ifc-summary = Exports the project to IFC4: walls, slabs, openings, spaces, roofs, railings, furniture and equipment.
+export-ifc-opening = Opening
 # PDF export (S11.3)
 export-pdf-summary = Exports sheets as a vector PDF, one page per sheet, at exact scale (embedded fonts, optional PDF/A-2b).
 export-pdf-subject = Sheets of project "{ $project }"

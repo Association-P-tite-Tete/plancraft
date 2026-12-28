@@ -592,7 +592,16 @@ fn wall_band(fp: &Footprint) -> Option<(P2, P2, f64, f64)> {
         let n = r.len();
         for i in 0..n {
             let (p, q) = (r[i], r[(i + 1) % n]);
-            let (sp, sq) = (p[0] * v[0] + p[1] * v[1] - c, q[0] * v[0] + q[1] * v[1] - c);
+            // Un mur coupé le long de son axe (faîtage) y a ses sommets, aux arrondis près.
+            let side = |x: P2| {
+                let s = x[0] * v[0] + x[1] * v[1] - c;
+                if s.abs() < 0.01 {
+                    0.0
+                } else {
+                    s
+                }
+            };
+            let (sp, sq) = (side(p), side(q));
             if (sp > 0.0 && sq > 0.0) || (sp < 0.0 && sq < 0.0) {
                 continue;
             }
@@ -1336,6 +1345,8 @@ struct Rels {
     voids: HashMap<u32, Vec<u32>>,
     /// Remplissage (porte, fenêtre) → ouverture.
     filled: HashMap<u32, u32>,
+    /// Mur prolongé jusqu'au toit → sa hauteur propre, dans l'unité du fichier.
+    own_height: HashMap<u32, f64>,
 }
 
 fn rels(f: &File) -> Rels {
@@ -1368,6 +1379,19 @@ fn rels(f: &File) -> Rels {
             "IFCRELFILLSELEMENT" => {
                 if let (Some(o), Some(fl)) = (e.arg(4).as_ref(), e.arg(5).as_ref()) {
                     r.filled.insert(fl, o);
+                }
+            }
+            "IFCRELDEFINESBYPROPERTIES" => {
+                let set = e.arg(5).as_ref().and_then(|s| f.get(s));
+                let set = set.filter(|s| s.arg(2).as_str() == Some(super::OWN_HEIGHT[0]));
+                let height = set.and_then(|s| {
+                    let props = s.arg(4).refs();
+                    let mut props = props.iter().filter_map(|p| f.get(*p));
+                    let own = props.find(|p| p.arg(0).as_str() == Some(super::OWN_HEIGHT[1]))?;
+                    own.arg(2).as_f64()
+                });
+                if let Some(h) = height.filter(|h| h.is_finite() && *h > 0.0) {
+                    r.own_height.extend(e.arg(4).refs().iter().map(|w| (*w, h)));
                 }
             }
             _ => {}
@@ -1475,9 +1499,23 @@ pub fn read(bytes: &[u8], progress: &mut dyn FnMut(usize, usize)) -> Result<Impo
         let si = storey_of(*id, z);
         let elev = storeys[si].1.elevation;
         let gid = label(e, 0).unwrap_or_default();
+        // Joues et façade d'une lucarne : rangées sous une toiture, elles ne sont pas des murs du
+        // niveau.
+        let in_roof = std::iter::successors(r.parent.get(id), |p| r.parent.get(p))
+            .take(8)
+            .any(|p| f.get(*p).is_some_and(|x| x.name == "IFCROOF"));
         let fate = match (e.name.as_str(), &fp) {
+            (_, Some(_)) if in_roof => Fate::Mesh,
             (_, None) if !e.name.starts_with("IFCSPACE") => Fate::Skip,
             ("IFCWALL" | "IFCWALLSTANDARDCASE" | "IFCWALLELEMENTEDCASE", Some(fp)) => {
+                // Un pignon ajouté au-dessus des extrusions n'en change ni l'axe ni la hauteur.
+                let body: Vec<Solid> = solids
+                    .iter()
+                    .filter(|s| matches!(s, Solid::Ext { .. }))
+                    .cloned()
+                    .collect();
+                let body = footprint(&body);
+                let fp = body.as_ref().unwrap_or(fp);
                 match wall_band(fp) {
                     Some((start, u, length, t)) => Fate::Wall(WallIn {
                         global_id: gid,
@@ -1486,7 +1524,7 @@ pub fn read(bytes: &[u8], progress: &mut dyn FnMut(usize, usize)) -> Result<Impo
                         start,
                         end: [start[0] + u[0] * length, start[1] + u[1] * length],
                         thickness: t,
-                        height: fp.zmax - fp.zmin,
+                        height: r.own_height.get(id).map_or(fp.zmax - fp.zmin, |h| h * k),
                         openings: Vec::new(),
                     }),
                     None => Fate::Mesh,

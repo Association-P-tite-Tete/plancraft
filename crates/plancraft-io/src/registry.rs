@@ -211,8 +211,8 @@ pub fn formats() -> Vec<Format> {
             level: Level::Partial,
             missing: vec![
                 "classification par pays : aucun pack n'en fournit encore",
-                "doublages exportés en objets génériques",
                 "escaliers sans forme",
+                "charpente, coffrages, plans de travail et isolant des faux plafonds absents ; lucarnes en surfaces tant que leur épaisseur n'est pas saisie",
             ],
             extension: ".ifc",
             library: OWN,

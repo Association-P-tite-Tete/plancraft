@@ -131,6 +131,10 @@ jobs:
       - if: always()
         run: cat target/ids-suite-report.txt >> "$GITHUB_STEP_SUMMARY" || true
       - run: python3 -c "import glob, xmlschema; s = xmlschema.XMLSchema('target/ids-suite/ids.xsd'); [s.validate(f) for f in sorted(glob.glob('tests/corpus/ids/*.ids'))]"
+      # S12.19 : projet équipé (toiture, garde-corps, mobilier, sanitaires, électricité, réseaux).
+      - run: python3 scripts/ci/check_ifc.py target/tmp/plancraft-reference-complet.ifc data/ids/export-ifc.ids
+      # S12.20 : pignons, chaque forme et chaque pose de lucarne, chaque fenêtre de toit.
+      - run: python3 scripts/ci/check_ifc.py target/tmp/plancraft-toitures.ifc data/ids/export-ifc.ids
 
   # Export DXF du projet de référence relu par une bibliothèque DXF indépendante (S12.4) : audit,
   # version R2013, calques, mur de 5000, textes, cotes et hachures. ezdxf (MIT) est un outil de

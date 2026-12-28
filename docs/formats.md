@@ -29,7 +29,7 @@ Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), 
 ## Manques des formats partiels
 
 - **PDF ou image en calque de décalque** : PDF protégé par mot de passe ; calques facultatifs du PDF : affichés tels que le document les règle ; traits vectoriels : tracés seulement, sans le texte ni les images ; TIFF : stocké converti en PNG ; GIF et BMP refusés
-- **IFC (export)** : classification par pays : aucun pack n'en fournit encore ; doublages exportés en objets génériques ; escaliers sans forme
+- **IFC (export)** : classification par pays : aucun pack n'en fournit encore ; escaliers sans forme ; charpente, coffrages, plans de travail et isolant des faux plafonds absents ; lucarnes en surfaces tant que leur épaisseur n'est pas saisie
 - **BCF (remarques liées aux objets)** : lignes, plans de coupe, images posées et couleurs des points de vue ignorés ; documents joints et extraits de modèle ignorés
 - **IFC (import)** : IFCXML et IFCZIP ; IFC2X3 refusé ; murs courbes ou en L : objets maillés ; découpes booléennes : emprise de l'opérande principal ; profils paramétrés autres que rectangle et cercle (I, L, T, U…) : objet ignoré ; escaliers, toitures, réseaux : objets maillés
 - **DXF** : import: TEXT, MTEXT, HATCH, 3D ; import: binaire
