@@ -40,7 +40,7 @@ const NOT_CHAT: &[&str] = &[
     "veo",
     "live",
     "search",
-    "instruct",
+    "turbo-instruct",
 ];
 
 pub struct Compatible {
@@ -456,6 +456,15 @@ mod tests {
         assert_eq!(
             pick(info(ProviderId::Mistral), &mistral).as_deref(),
             Some("avec-outil")
+        );
+        // Adresse saisie : « instruct » y désigne des modèles de conversation.
+        assert_eq!(
+            pick(
+                info(ProviderId::Custom),
+                &list(&["nomic-embed", "Exemple-70B-Instruct"])
+            )
+            .as_deref(),
+            Some("Exemple-70B-Instruct")
         );
     }
 
