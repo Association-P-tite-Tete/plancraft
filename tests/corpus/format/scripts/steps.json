@@ -2304,6 +2304,16 @@
     "front_thickness_mm": 150,
     "roof_thickness_mm": 100
    }
+  },
+  {
+   "since": 87,
+   "id": "hangh",
+   "command": "dormer.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "dormer_id": "$ref:hang.dormer_id",
+    "height_mm": null
+   }
   }
  ]
 }

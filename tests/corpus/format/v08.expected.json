@@ -385,7 +385,7 @@
   "preferences": {
     "wall_thickness": 200.0
   },
-  "schema_version": 86,
+  "schema_version": 87,
   "views": [
     {
       "builtin": "general",

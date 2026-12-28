@@ -92,33 +92,39 @@ impl CommandInfo for RoofOpeningTypes {
     }];
 }
 
+/// Formes de lucarne, les plus courantes d'abord : largeur et hauteur de départ, en mm.
+const STARTS: [(DormerKind, f64, f64); 10] = [
+    (DormerKind::Gable, 1200.0, 1000.0),
+    (DormerKind::Hip, 1200.0, 1000.0),
+    (DormerKind::Shed, 1800.0, 900.0),
+    (DormerKind::Reverse, 1000.0, 700.0),
+    (DormerKind::HalfHip, 1200.0, 1000.0),
+    (DormerKind::Trapezoid, 1200.0, 900.0),
+    (DormerKind::Pediment, 1200.0, 1200.0),
+    (DormerKind::Arched, 1200.0, 900.0),
+    (DormerKind::Oculus, 600.0, 600.0),
+    (DormerKind::Vent, 600.0, 400.0),
+];
+
+/// Largeur et hauteur de départ d'une forme de lucarne, en mm.
+pub(crate) fn start_size(kind: DormerKind) -> [f64; 2] {
+    let found = STARTS.iter().find(|s| s.0 == kind);
+    found.map_or([1200.0, 1000.0], |s| [s.1, s.2])
+}
+
 impl Query<Workspace> for RoofOpeningTypes {
     fn run(&self, _: TypesInput, _: &Workspace) -> Result<TypesOutput, CommandError> {
-        use DormerKind::{
-            Arched, Gable, HalfHip, Hip, Oculus, Pediment, Reverse, Shed, Trapezoid, Vent,
-        };
         use RoofWindowOperation::{Balcony, Fixed, GlazedRoof, Pivot, TopHung};
         Ok(TypesOutput {
-            dormers: [
-                (Gable, 1200.0, 1000.0),
-                (Hip, 1200.0, 1000.0),
-                (Shed, 1800.0, 900.0),
-                (Reverse, 1000.0, 700.0),
-                (HalfHip, 1200.0, 1000.0),
-                (Trapezoid, 1200.0, 900.0),
-                (Pediment, 1200.0, 1200.0),
-                (Arched, 1200.0, 900.0),
-                (Oculus, 600.0, 600.0),
-                (Vent, 600.0, 400.0),
-            ]
-            .map(|(kind, width_mm, height_mm)| DormerType {
-                kind,
-                name_key: format!("dormer-kind-{}", slug(&kind)),
-                icon: format!("dormer-{}", slug(&kind)),
-                width_mm,
-                height_mm,
-            })
-            .into(),
+            dormers: STARTS
+                .map(|(kind, width_mm, height_mm)| DormerType {
+                    kind,
+                    name_key: format!("dormer-kind-{}", slug(&kind)),
+                    icon: format!("dormer-{}", slug(&kind)),
+                    width_mm,
+                    height_mm,
+                })
+                .into(),
             placements: [
                 PlacementChoice::Roof,
                 PlacementChoice::Wall,
@@ -569,7 +575,14 @@ fn rectangle(
     let (dir, inward) = g.outline[edge].frame();
     let slope = g.outline[edge].slope_deg.to_radians();
     let size = |k: &str| params.get(k).and_then(Value::as_f64).unwrap_or(0.0);
-    let (half, height) = (size("width_mm") / 2.0, size("height_mm"));
+    // Lucarne sans hauteur saisie : celle de départ de sa forme.
+    let kind = params.get("kind").cloned();
+    let start = || {
+        let kind = serde_json::from_value(kind.unwrap_or_default());
+        kind.map_or(0.0, |k| start_size(k)[1])
+    };
+    let given = params.get("height_mm").and_then(Value::as_f64);
+    let (half, height) = (size("width_mm") / 2.0, given.unwrap_or_else(start));
     let recessed = params.get("placement").is_some_and(|p| p == "recessed");
     let (u0, u1) = if recessed {
         let depth = params.get("depth_mm").and_then(Value::as_f64);

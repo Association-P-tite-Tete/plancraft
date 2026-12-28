@@ -1559,6 +1559,9 @@ pub struct Dormer {
     /// Hauteur de la façade au-dessus du pan, en mm.
     #[schemars(range(min = 1.0))]
     pub height: f64,
+    /// Hauteur pas saisie : pendante, la lucarne monte juste au-dessus de sa fenêtre et la suit.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub height_follows_bay: bool,
     /// Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine, capucine, normande), 30°
     /// (à fronton), un tiers de celle du pan (rampante, trapèze), 15° (chien-assis). Sans objet pour les autres formes.
     #[serde(default, skip_serializing_if = "Option::is_none")]

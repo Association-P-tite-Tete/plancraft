@@ -47,7 +47,9 @@ export function changes(command, group, value, values = {}) {
   const size = (v) => group.items.find((x) => x.value === v)?.size ?? {};
   const was = size(current(group, values));
   const typed = (k) => values[k] !== undefined && values[k] !== null && values[k] !== was[k];
-  const own = Object.entries(size(value)).filter(([k, v]) => v !== undefined && !typed(k));
+  // Hauteur laissée vide : la commande la règle elle-même.
+  const blank = (k) => values[k] === undefined || values[k] === null;
+  const own = Object.entries(size(value)).filter(([k, v]) => v !== undefined && !typed(k) && !(k === "height_mm" && blank(k)));
   const slope = group.field === "kind" && typeof values.slope_deg === "number" && value !== values.kind;
   return [[group.field, value], ...(placed(command) ? [] : own), ...(slope && !placed(command) ? [["slope_deg", null]] : [])];
 }

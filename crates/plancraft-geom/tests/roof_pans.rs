@@ -230,6 +230,7 @@ fn dormer(kind: DormerKind, plane: u32, at: Point, w: f64, h: f64) -> Dormer {
         position: at,
         width: w,
         height: h,
+        height_follows_bay: false,
         slope_deg: None,
         placement: Default::default(),
         opening_id: None,

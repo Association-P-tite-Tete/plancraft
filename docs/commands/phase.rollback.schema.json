@@ -606,6 +606,10 @@
             "minimum": 1.0,
             "type": "number"
           },
+          "height_follows_bay": {
+            "description": "Hauteur pas saisie : pendante, la lucarne monte juste au-dessus de sa fenêtre et la suit.",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "type": "string"

@@ -74,6 +74,11 @@ In **{{t:trade-roof}}**, choose **{{t:tool-dormer}}** or **{{t:tool-roof-window}
 place you want on a slope (`dormer.create`, `roof_window.place`). For a dormer, the click sets the foot
 of its front. It must fit within the slope: otherwise, click lower or make it smaller.
 
+A dormer that starts from the wall adjusts to its window: its small roof starts 20 cm above it, a little
+more in a thick wall, and
+follows it when you change it. To choose the height yourself, enter **{{t:inspector-field-height_mm}}**;
+clear the field to go back to the window. Dormers already in your projects keep their height.
+
 To change a dormer you have placed, click it with **{{t:tool-select}}**: **{{t:inspector-title}}** shows
 its shapes and dimensions. Another shape starts again from its usual slope; clear the
 **{{t:inspector-field-slope_deg}}** field to return to it.

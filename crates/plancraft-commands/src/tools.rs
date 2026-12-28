@@ -1025,7 +1025,7 @@ pub const TOOLS: &[ToolSpec] = &[
             tool("dormer", "dormer.create", "roof", "dormer", 30, Simple),
             Point,
         ),
-        r#"{"kind": "gable", "width_mm": 1200.0, "height_mm": 1000.0}"#,
+        r#"{"kind": "gable", "width_mm": 1200.0}"#,
     ),
     // Cotation et vues : cotes et annotations à la souris (S24.10/REQ-01)
     key(

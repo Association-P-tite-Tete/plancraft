@@ -50,6 +50,11 @@ describe("types par petits dessins (S15.10)", () => {
       ["slope_deg", null],
     ]);
     expect(changes("dormer.update", kinds, "shed", values)).toEqual([["kind", "shed"]]);
+    // Hauteur laissée vide : elle suit la fenêtre, la forme ne l'écrit pas.
+    expect(changes("dormer.create", kinds, "shed", { kind: "gable", width_mm: 1200 })).toEqual([
+      ["kind", "shed"],
+      ["width_mm", 1800],
+    ]);
   });
 
   it("lucarne posée : l'aplomb du mur est un bouton, pas un état coché (REQ-04)", async () => {
@@ -101,7 +106,7 @@ describe("types par petits dessins (S15.10)", () => {
     return { ...s, status: { ...s.status, command_bar } };
   };
 
-  it("inspecteur : les dessins de l'outil actif règlent la pose, dimensions de départ comprises", async () => {
+  it("inspecteur : les dessins de l'outil actif règlent la pose, largeur de départ comprise", async () => {
     const calls = [];
     const types = { ...TYPES, dormers: TYPES.dormers.map((x) => ({ ...x, width_mm: 1800, height_mm: 900 })) };
     setBackend({
@@ -115,11 +120,10 @@ describe("types par petits dessins (S15.10)", () => {
     await waitFor(() => expect(container.querySelector("[data-type=shed]")).toBeTruthy());
     expect(container.querySelector("[data-type=hip]").getAttribute("aria-checked")).toBe("true");
     await fireEvent.click(container.querySelector("[data-type=shed]"));
-    await waitFor(() => expect(calls.filter(([c]) => c === "ui_set_tool_param").length).toBe(3));
+    await waitFor(() => expect(calls.filter(([c]) => c === "ui_set_tool_param").length).toBe(2));
     expect(calls.filter(([c]) => c === "ui_set_tool_param").map(([, a]) => [a.name, a.value])).toEqual([
       ["kind", "shed"],
       ["width_mm", 1800],
-      ["height_mm", 900],
     ]);
   });
 
