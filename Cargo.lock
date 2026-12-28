@@ -3012,7 +3012,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "plancraft-bench"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "criterion",
  "flate2",
@@ -3028,7 +3028,7 @@ dependencies = [
 
 [[package]]
 name = "plancraft-cli"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "assert_cmd",
  "clap",
@@ -3046,7 +3046,7 @@ dependencies = [
 
 [[package]]
 name = "plancraft-commands"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "apple-native-keyring-store",
  "base64 0.23.1",
@@ -3076,7 +3076,7 @@ dependencies = [
 
 [[package]]
 name = "plancraft-desktop"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "base64 0.23.1",
  "plancraft-commands",
@@ -3092,7 +3092,7 @@ dependencies = [
 
 [[package]]
 name = "plancraft-geom"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "i_overlay",
  "plancraft-model",
@@ -3102,7 +3102,7 @@ dependencies = [
 
 [[package]]
 name = "plancraft-i18n"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "fixed_decimal",
  "fluent-bundle",
@@ -3121,7 +3121,7 @@ dependencies = [
 
 [[package]]
 name = "plancraft-io"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "base64 0.23.1",
  "gltf",
@@ -3144,7 +3144,7 @@ dependencies = [
 
 [[package]]
 name = "plancraft-mcp"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -3164,7 +3164,7 @@ dependencies = [
 
 [[package]]
 name = "plancraft-model"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "jsonschema",
  "schemars",
@@ -3177,7 +3177,7 @@ dependencies = [
 
 [[package]]
 name = "plancraft-render"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "base64 0.23.1",
  "bytemuck",
@@ -3205,7 +3205,7 @@ dependencies = [
 
 [[package]]
 name = "plancraft-rules"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "jsonschema",
  "plancraft-model",
@@ -3216,7 +3216,7 @@ dependencies = [
 
 [[package]]
 name = "plancraft-trace"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "plancraft-geom",
  "plancraft-model",
@@ -3226,7 +3226,7 @@ dependencies = [
 
 [[package]]
 name = "plancraft-web"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "base64 0.23.1",
  "js-sys",
