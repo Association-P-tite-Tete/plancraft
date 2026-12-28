@@ -4,6 +4,7 @@
   // avertissements à relire avant de remettre le dossier.
   import { onMount } from "svelte";
   import { api } from "../../../../desktop/ui/src/lib/api.js";
+  import WrittenFile from "../../export/WrittenFile.svelte";
   import { SECTION_KEYS, WARNING_KEYS, generateArgs, lotLabel, validPath } from "./dossier.js";
 
   let { state: app, t } = $props();
@@ -86,7 +87,8 @@
   {/if}
   {#if result}
     <div class="result" data-dossier-result>
-      <p>{t("panel-dossier-done", { pages: result.pages, path: result.path })}</p>
+      <p>{t("panel-dossier-done", { pages: result.pages })}</p>
+      <WrittenFile path={result.path} {t} />
       {#if result.missing_sections?.length}
         <p data-dossier-missing>
           {t("panel-dossier-missing")}

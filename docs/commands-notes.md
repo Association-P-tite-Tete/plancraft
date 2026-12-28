@@ -3773,6 +3773,12 @@ cuisine d'une sélection, à leurs positions relatives au point d'insertion, ave
 Réglages de l'application propres à l'utilisateur, gardés dans ses préférences et jamais dans le
 projet.
 
+## app.about
+
+- En bref : entrée `{}` ; sortie `{name, version, system?, summary, publisher, license, site}` ; lecture
+- `summary` est la ligne à joindre à un signalement (« PlanCraft 0.0.4 (macos aarch64) ») ; `system` manque dans un navigateur
+- Affiché par « À propos de PlanCraft » : menu PlanCraft sur Mac, menu Aide ailleurs, barre des fichiers de la page web
+
 ## app.language.set
 
 - En bref : entrée `{lang}` (langue livrée : `fr`, `en` ; casse indifférente) ; sortie `{lang}` ; hors historique (préférence `language` de l'utilisateur, `preferences/app.json`, S25.2) ; pour revenir en arrière, rappeler la commande avec la langue précédente

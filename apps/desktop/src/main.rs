@@ -14,6 +14,7 @@ mod layout;
 #[cfg(target_os = "linux")]
 mod linux;
 mod menu;
+mod reveal;
 mod view;
 
 use std::collections::BTreeMap;
@@ -822,6 +823,20 @@ async fn ui_print(app: tauri::AppHandle, sheet_ids: Option<Vec<String>>) -> Resu
     export::print(&app, sheet_ids)
 }
 
+/// Montre un fichier écrit par PlanCraft depuis son ouverture dans le gestionnaire de fichiers du système, sélectionné. Hors du fil de
+/// la fenêtre : le gestionnaire peut mettre du temps à répondre.
+#[tauri::command]
+async fn ui_reveal(shell: tauri::State<'_, Arc<Shell>>, path: String) -> Result<(), UiError> {
+    let (written, missing) = {
+        let d = shell.desktop();
+        (d.wrote(&path), d.missing_file(&path))
+    };
+    if !written {
+        return Err(missing);
+    }
+    reveal::reveal(&path).map_err(|_| missing)
+}
+
 #[tauri::command]
 fn ui_close_dialog(window: tauri::Window) {
     let _ = window.close();
@@ -1037,6 +1052,7 @@ fn main() {
             ui_export_status,
             ui_export_cancel,
             ui_print,
+            ui_reveal,
             ui_close_dialog,
             ui_help,
             ui_open_url,
@@ -1054,6 +1070,11 @@ fn main() {
         .setup(move |app| {
             let shell = setup_shell.clone();
             *shell.app.lock().unwrap_or_else(|e| e.into_inner()) = Some(app.handle().clone());
+            // Fichier donné sans dossier : dans les documents, pas là où l'application a été lancée.
+            let paths = app.path();
+            if let Ok(dir) = paths.document_dir().or_else(|_| paths.home_dir()) {
+                shell.desktop().set_files_dir(dir);
+            }
             app.wry_plugin(input::Input::new(shell.clone(), app.handle().clone()));
             let menu = menu::build(app.handle(), &shell)?;
             app.set_menu(menu)?;

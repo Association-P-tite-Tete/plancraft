@@ -77,6 +77,7 @@ pub const PLAN_VIEW: &str = "plan";
 /// Préfixes des clés de l'interface (catalogues `app`, `menu`, `inspector`, `dialog`, `tool`,
 /// `status`, `log`).
 pub const UI_PREFIXES: &[&str] = &[
+    "about-",
     "app-",
     "menu-",
     "inspector-",
@@ -231,6 +232,28 @@ pub struct UiError {
     pub code: String,
     pub message: String,
     pub path: Option<String>,
+}
+
+/// Nom à l'écran du fichier `path` : un chemin entier, souvent très long, déformait les fenêtres.
+fn file_label(path: &str) -> &str {
+    path.trim_end_matches(['/', '\\'])
+        .rsplit(['/', '\\'])
+        .next()
+        .filter(|name| !name.is_empty())
+        .unwrap_or(path)
+}
+
+/// Paramètres du message affiché pour `e` : les fichiers par leur nom ([`file_label`]). Un réglage
+/// qui ne s'enregistre pas garde son chemin : c'est le dossier à débloquer.
+pub(crate) fn shown_params(e: &CommandError) -> serde_json::Map<String, Value> {
+    let mut params = e.params.clone();
+    if e.code == "storage_failed" {
+        return params;
+    }
+    if let Some(Value::String(path)) = params.get_mut("path") {
+        *path = file_label(path).to_owned();
+    }
+    params
 }
 
 /// Outil actif de la vue plan.
@@ -394,6 +417,10 @@ pub struct Desktop {
     workspace: Arc<Mutex<Workspace>>,
     lang: String,
     doc: Option<String>,
+    /// Dossier des fichiers donnés sans chemin entier, tant que le projet n'a pas le sien.
+    files_dir: Option<std::path::PathBuf>,
+    /// Fichiers écrits depuis l'ouverture de l'application, les seuls montrés par le système.
+    written: std::collections::BTreeSet<String>,
     log: Arc<Mutex<CommandLog>>,
     /// Incrémenté à chaque changement venu d'ailleurs que l'interface (assistant) : la coquille
     /// rafraîchit la vue et les panneaux quand il bouge.
@@ -689,6 +716,8 @@ impl Desktop {
             conflicts: None,
             annotation_view: PLAN_VIEW.to_owned(),
             editing: None,
+            files_dir: None,
+            written: Default::default(),
         }
     }
 
@@ -779,9 +808,67 @@ impl Desktop {
     fn error(&self, e: &CommandError) -> UiError {
         UiError {
             code: e.code.clone(),
-            message: i18n::translate(&self.lang, &e.message_key, &e.params),
+            message: i18n::translate(&self.lang, &e.message_key, &shown_params(e)),
             path: (!e.path.is_empty()).then(|| e.path.clone()),
         }
+    }
+
+    /// Dossier où vont les fichiers donnés sans chemin entier (documents de l'utilisateur).
+    pub fn set_files_dir(&mut self, dir: std::path::PathBuf) {
+        self.files_dir = Some(dir);
+    }
+
+    /// Prend la place du fichier `path` donné sans dossier : dans celui du projet, sinon dans les
+    /// documents, sous un nom libre. Le fichier est créé vide, pour qu'aucun autre programme ne
+    /// prenne ce nom entre-temps. `None` pour un chemin entier, déjà choisi, et sans système de
+    /// fichiers (navigateur).
+    pub(crate) fn reserve(&self, path: &str) -> Option<String> {
+        /// Noms essayés avant de laisser la commande dire son erreur.
+        const TRIES: usize = 1000;
+        let documents = self.files_dir.as_ref()?;
+        let given = std::path::Path::new(path);
+        if given.is_absolute() {
+            return None;
+        }
+        let project = self.path().map(std::path::PathBuf::from);
+        let beside = project
+            .as_ref()
+            .and_then(|p| p.parent())
+            .filter(|p| p.is_absolute());
+        let first = beside.unwrap_or(documents).join(given);
+        let stem = first.file_stem().unwrap_or_default().to_string_lossy();
+        let extension = first.extension().unwrap_or_default().to_string_lossy();
+        let named = |n: usize| match (n, extension.as_ref()) {
+            (1, _) => first.clone(),
+            (n, "") => first.with_file_name(format!("{stem} {n}")),
+            (n, e) => first.with_file_name(format!("{stem} {n}.{e}")),
+        };
+        let mut new = std::fs::OpenOptions::new();
+        new.write(true).create_new(true);
+        let free = (1..=TRIES).map(named).find(|p| {
+            let taken = new.open(p).err().map(|e| e.kind());
+            taken != Some(std::io::ErrorKind::AlreadyExists)
+        });
+        Some(free.unwrap_or(first).to_string_lossy().into_owned())
+    }
+
+    /// Retient un fichier écrit à la demande de l'utilisateur ([`Desktop::wrote`]).
+    pub(crate) fn note_written(&mut self, path: &str) {
+        self.written.insert(path.to_owned());
+    }
+
+    /// `path` a-t-il été écrit depuis l'ouverture de l'application ?
+    pub fn wrote(&self, path: &str) -> bool {
+        self.written.contains(path)
+    }
+
+    /// Fichier que le système ne trouve plus.
+    pub fn missing_file(&self, path: &str) -> UiError {
+        self.ui_error(
+            "file_not_found",
+            "error-file-not-found",
+            json!({ "path": file_label(path) }),
+        )
     }
 
     /// Exécute une commande du registre avec l'origine `ui` et la note au journal.
@@ -5104,4 +5191,31 @@ pub fn ui_strings(lang: &str) -> BTreeMap<String, String> {
         UI_PREFIXES.iter().any(|p| k.starts_with(p)) && !k.starts_with(journal::DONE)
     });
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fichier_par_son_nom() {
+        assert_eq!(file_label("/home/exemple/Plans/Maison.pdf"), "Maison.pdf");
+        assert_eq!(file_label("C:\\Users\\exemple\\Maison.pdf"), "Maison.pdf");
+        assert_eq!(file_label("/tmp/Maison - revue/"), "Maison - revue");
+        assert_eq!(file_label("Maison.pdf"), "Maison.pdf");
+        assert_eq!(file_label("/"), "/");
+    }
+
+    #[test]
+    fn chemin_garde_pour_un_reglage_refuse() {
+        let shown = |code: &str| {
+            let e = CommandError::new(code).param("path", "/plans/a.json");
+            shown_params(&e)["path"].clone()
+        };
+        assert_eq!(shown("file_not_found"), "a.json");
+        assert_eq!(shown("storage_failed"), "/plans/a.json");
+        // Paramètre qui n'est pas un fichier.
+        let e = CommandError::new("invalid_input").param("field", "a/b");
+        assert_eq!(shown_params(&e), e.params);
+    }
 }

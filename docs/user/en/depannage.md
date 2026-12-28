@@ -66,3 +66,6 @@ In the print window, choose the actual size (100%), never “fit to page” ([ex
 Describe what you were doing and what happened on
 [the issues page](https://github.com/Association-P-tite-Tete/plancraft/issues). This page is public: do
 not add any address, name or plan of a real home.
+
+Give the version number too: **{{t:about-menu}}** (PlanCraft menu on Mac, **{{t:menu-help}}** menu
+elsewhere, top of the page in the browser), then **{{t:about-copy}}**.

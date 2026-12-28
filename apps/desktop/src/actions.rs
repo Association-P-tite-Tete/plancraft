@@ -77,6 +77,7 @@ pub fn run(app: &AppHandle, name: &str) {
             report(app, r);
         }
         "cheatsheet" => cheatsheet(app),
+        "about" => about(app),
         "save" => save(app, |_| {}),
         "save_as" => save_as(app, |_| {}),
         // Ctrl+W : l'onglet de la vue ; le projet seulement s'il ne reste que le plan.
@@ -229,6 +230,28 @@ fn cheatsheet(app: &AppHandle) {
             }
         });
 }
+
+/// Fenêtre À propos : une seule, remise au premier plan si elle est déjà ouverte.
+fn about(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(ABOUT) {
+        let _ = w.set_focus();
+        return;
+    }
+    let built = tauri::WebviewWindowBuilder::new(
+        app,
+        ABOUT,
+        tauri::WebviewUrl::App("index.html#about".into()),
+    )
+    .title(shell(app).t("about-menu"))
+    .inner_size(380.0, 440.0)
+    .resizable(false);
+    if let Err(e) = crate::below_title_bar(built).build() {
+        eprintln!("fenêtre À propos : {e}");
+    }
+}
+
+/// Étiquette de la fenêtre À propos.
+pub const ABOUT: &str = "about";
 
 fn save_as(app: &AppHandle, done: impl FnOnce(bool) + Send + 'static) {
     let s = shell(app);

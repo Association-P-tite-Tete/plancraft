@@ -86,6 +86,11 @@ disposition et les entrées changent.
 Contraste d'au moins 4,5:1 pour le texte et 3:1 pour les éléments graphiques, tout au clavier au
 bureau, noms accessibles sur chaque bouton à icône, états jamais portés par la seule couleur.
 
+Une fenêtre posée sur la page (Préférences, À propos, Imprimer, Exporter) emploie l'action
+`use:modal` de `apps/shared/ui/a11y/modal.js`, avec `role="dialog"` et `aria-modal="true"` : le
+clavier y entre à l'ouverture, Tab n'en sort pas, et il revient d'où il venait à la fermeture. Si
+deux fenêtres se superposent, celle du dessus tient seule le clavier.
+
 ## 8. Présentation de la fenêtre
 
 Validée sur image le 2026-12-24 (S24.25). Fonds blancs pour la barre du haut, le rail et le panneau
