@@ -82,6 +82,10 @@ pub struct ImportReport {
     pub rooms: usize,
     /// Objets maillés posés.
     pub meshed_objects: usize,
+    /// Objets maillés dont le bas était sous le sol de leur niveau, reposés au sol : le modèle n'a
+    /// pas de hauteur négative pour un objet de bibliothèque.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub raised_objects: Vec<ProjectId>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -490,11 +494,16 @@ fn fill_level(
             },
         });
         let level = &mut p.levels[li];
+        let id = ids.next();
+        let bottom = center[2] - elevation;
+        if bottom < -0.5 {
+            report.raised_objects.push(id);
+        }
         level.objects.push(PlacedObject {
-            id: ids.next(),
+            id,
             item_id,
             point: [center[0], center[1]],
-            elevation: (center[2] - elevation).max(0.0),
+            elevation: bottom.max(0.0),
             rotation_deg: 0.0,
             size,
             wall: None,

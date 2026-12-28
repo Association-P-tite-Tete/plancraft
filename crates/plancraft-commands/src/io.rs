@@ -1,13 +1,14 @@
 //! Formats d'échange (E12) : `io.formats.list` (S12.8), registre des formats de `plancraft-io` ;
 //! `export.ifc` (S12.2) ; `import.ifc` vit dans [`crate::ifc_import`] (S12.3).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use plancraft_io::ifc::Category;
+use plancraft_io::ifc::{Category, Detail};
 use plancraft_io::{Direction, Format};
-use plancraft_model::{ProjectId, ViewPhase};
+use plancraft_model::{Project, ProjectId, Room, ViewPhase};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use crate::project::Workspace;
 use crate::{CommandError, CommandInfo, Query, Registry};
@@ -125,8 +126,11 @@ pub struct ExportIfcOutput {
     pub path: String,
     /// Nombre d'entités STEP écrites.
     pub entities: usize,
-    /// Objets sans équivalent IFC pris en charge, exportés en `IfcBuildingElementProxy`.
+    /// Objets du projet absents du fichier, parmi les catégories demandées : charpente,
+    /// coffrages et plans de travail.
     pub proxies: Vec<ProjectId>,
+    /// Objets écrits par catégorie (S12.19).
+    pub counts: BTreeMap<Category, usize>,
     pub bytes: u64,
 }
 
@@ -154,10 +158,7 @@ impl Query<Workspace> for ExportIfc {
             Some(list) => list.into_iter().collect(),
             None => Category::ALL.into_iter().collect(),
         };
-        let options = plancraft_io::ifc::Options {
-            include,
-            timestamp: ws.now().0.trim_end_matches('Z').to_owned(),
-        };
+        let options = ifc_options(ws, &project, include);
         ws.progress(0, "export-ifc-summary")?;
         let mut cancelled = None;
         let written = plancraft_io::ifc::write(&project, &options, &mut |done, total| {
@@ -179,8 +180,132 @@ impl Query<Workspace> for ExportIfc {
             path: input.path,
             entities: written.entities,
             proxies: written.proxies,
+            counts: written.counts,
             bytes: written.text.len() as u64,
         })
+    }
+}
+
+/// Réglages de l'export IFC : horodatage, et nom, pièce et pose des objets (S12.19).
+pub(crate) fn ifc_options(
+    ws: &Workspace,
+    p: &Project,
+    include: BTreeSet<Category>,
+) -> plancraft_io::ifc::Options {
+    let lang = crate::notes::language(p);
+    let tr = |key: &str| crate::i18n::translate(&lang, key, &serde_json::Map::new());
+    let kind = |prefix: &str, v: serde_json::Value| {
+        tr(&format!(
+            "{prefix}-{}",
+            v.as_str().unwrap_or_default().replace('_', "-")
+        ))
+    };
+    let mut details = HashMap::new();
+    let mut followed = HashMap::new();
+    for level in &p.levels {
+        for a in &level.roof_attachments {
+            if let Some(roof) = crate::wall_roof::attached_roof(p, level, a.wall_id) {
+                followed.insert(a.wall_id, roof);
+            }
+        }
+        let at = |q: [f64; 2]| {
+            let inside = |r: &&Room| plancraft_geom::ceiling::contains(&r.polygon, q);
+            level.rooms.iter().find(inside).map(|r| r.id)
+        };
+        let mut add = |id: ProjectId, name: String, room: Option<ProjectId>, more: Detail| {
+            details.insert(id, Detail { name, room, ..more });
+        };
+        let plain = Detail::default;
+        for l in level.walls.iter().flat_map(|w| &w.linings) {
+            add(l.id, tr("takeoff-category-lining"), None, plain());
+        }
+        for r in &level.roofs {
+            add(r.id, tr("inspector-category-roof"), None, plain());
+            for d in &r.dormers {
+                add(d.id, tr("inspector-category-dormer"), None, plain());
+            }
+            for w in &r.windows {
+                add(w.id, tr("inspector-category-roof_window"), None, plain());
+            }
+        }
+        for o in &level.slab_openings {
+            add(o.id, tr("railing-kind-guard"), None, plain());
+        }
+        for r in &level.railings {
+            let more = Detail {
+                base: crate::railing::layout(p, level, r).base,
+                ..plain()
+            };
+            add(r.id, kind("railing-kind", json!(r.kind)), None, more);
+        }
+        for c in &level.drop_ceilings {
+            let ring = plancraft_geom::dropceiling::polygon_of(level, c).first();
+            let room = c
+                .room_id
+                .or_else(|| ring.and_then(|r| at(crate::hvac::centroid(r))));
+            add(c.id, tr("takeoff-category-drop-ceiling"), room, plain());
+        }
+        for o in &level.objects {
+            let imported = p.imported_items.iter().find(|i| i.id == o.item_id);
+            let name = match imported {
+                Some(i) => i.name.clone(),
+                None => crate::library::name(&lang, &o.item_id),
+            };
+            add(o.id, name, at(o.point), plain());
+        }
+        for c in &level.cabinets {
+            let name = kind("kitchen-cabinet-kind", json!(c.kind));
+            add(c.id, name, at(c.point), plain());
+        }
+        for a in &level.appliances {
+            let name = kind("kitchen-appliance-kind", json!(a.kind));
+            add(a.id, name, at(a.point), plain());
+        }
+        for d in &level.electrical_devices {
+            let room = crate::elec::room_of(level, &p.wall_types, d);
+            let more = Detail {
+                pose: Some(crate::elec::placement(level, &p.wall_types, d)),
+                ..plain()
+            };
+            add(d.id, kind("elec-kind", json!(d.kind)), room, more);
+        }
+        for q in &level.pipes {
+            let start = q.points.first().and_then(|a| at([a[0], a[1]]));
+            add(
+                q.id,
+                kind("tree-kind-pipes", json!(q.network)),
+                start,
+                plain(),
+            );
+        }
+        for e in &level.hvac {
+            let room = crate::hvac::room_of(level, &p.wall_types, e);
+            let more = Detail {
+                pose: Some(crate::hvac::frame(level, &p.wall_types, e)),
+                ..plain()
+            };
+            add(e.id, kind("hvac-type", json!(e.kind)), room, more);
+        }
+    }
+    plancraft_io::ifc::Options {
+        include,
+        timestamp: ws.now().0.trim_end_matches('Z').to_owned(),
+        details,
+        labels: [
+            ("wall", "inspector-category-wall"),
+            ("partition", "inspector-category-partition"),
+            ("door", "inspector-category-door"),
+            ("window", "inspector-category-window"),
+            ("slab", "inspector-category-slab"),
+            ("slab_opening", "inspector-category-slab_opening"),
+            ("stair", "inspector-category-stair"),
+            ("niche", "inspector-category-niche"),
+            ("opening", "export-ifc-opening"),
+            ("site", "trade-site"),
+        ]
+        .map(|(kind, key)| (kind, tr(key)))
+        .into(),
+        followed,
     }
 }
 

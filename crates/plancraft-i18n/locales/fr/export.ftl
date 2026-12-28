@@ -1,6 +1,7 @@
 # Catalogue français (langue source), domaine « export ». Format Fluent : clé = texte, variables { $nom }.
 
-export-ifc-summary = Exporte le projet en IFC4 (murs, dalles, ouvertures, espaces).
+export-ifc-summary = Exporte le projet en IFC4 : murs, dalles, ouvertures, espaces, toitures, garde-corps, mobilier et équipements.
+export-ifc-opening = Ouverture
 # Export PDF (S11.3)
 export-pdf-summary = Exporte des feuilles en PDF vectoriel, une page par feuille, à l'échelle exacte (polices intégrées, PDF/A-2b en option).
 export-pdf-subject = Planches du projet « { $project } »

@@ -8,18 +8,24 @@
 //!   du parent pour les entités sans identifiant propre : identiques d'un export à l'autre
 //!   (REQ-07).
 //! - Millimètre en unité de longueur (REQ-08), vue de référence IFC4 ADD2 TC1 (REQ-13).
-//! - Objets sans équivalent pris en charge ici (doublages) : `IfcBuildingElementProxy`, listés
-//!   dans le rapport (REQ-11).
+//! - Toitures, garde-corps, revêtements, mobilier et équipements dans [`equipment`] (S12.19),
+//!   chacun dans sa classe : plus aucun `IfcBuildingElementProxy` (REQ-11).
 
+mod equipment;
 pub mod parse;
 pub mod read;
+mod roof;
 pub mod step;
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use plancraft_geom::{level_walls_uncut, slabs, wall_rectangle_typed, WallFrame};
+use plancraft_geom::{
+    level_linings, level_walls_typed, level_walls_uncut, roof::RoofGeometry, slabs,
+    wall_rectangle_typed, WallFrame,
+};
 use plancraft_model::{
-    Level, Opening, Project, ProjectId, Room, Slab, Wall, WallCategory, WallType,
+    Level, Opening, Project, ProjectId, RoofWindowOperation, Room, Slab, Wall, WallCategory,
+    WallType,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -49,10 +55,18 @@ pub enum Category {
     Space,
     Stair,
     Lining,
+    Roof,
+    Railing,
+    Covering,
+    Furniture,
+    Sanitary,
+    Electrical,
+    Pipe,
+    Hvac,
 }
 
 impl Category {
-    pub const ALL: [Category; 7] = [
+    pub const ALL: [Category; 15] = [
         Category::Wall,
         Category::Slab,
         Category::Door,
@@ -60,8 +74,19 @@ impl Category {
         Category::Space,
         Category::Stair,
         Category::Lining,
+        Category::Roof,
+        Category::Railing,
+        Category::Covering,
+        Category::Furniture,
+        Category::Sanitary,
+        Category::Electrical,
+        Category::Pipe,
+        Category::Hvac,
     ];
 }
+
+/// Jeu et propriété qui portent la hauteur propre d'un mur prolongé jusqu'au toit.
+const OWN_HEIGHT: [&str; 2] = ["PlanCraft_Wall", "Height"];
 
 /// Réglages de l'export.
 #[derive(Debug, Clone, PartialEq)]
@@ -70,6 +95,26 @@ pub struct Options {
     pub include: BTreeSet<Category>,
     /// Horodatage de l'en-tête (ISO 8601).
     pub timestamp: String,
+    /// Ce que seules les commandes savent des objets (S12.19).
+    pub details: HashMap<ProjectId, Detail>,
+    /// Noms des objets sans nom propre, dans la langue des documents ; absent : le nom du type dans le format.
+    pub labels: HashMap<&'static str, String>,
+    /// Toiture que suit chaque mur attaché (S03.10), où qu'elle soit posée.
+    pub followed: HashMap<ProjectId, RoofGeometry>,
+}
+
+/// Nom, pièce et pose d'un objet, calculés par les commandes. Un objet sans détail garde le nom de
+/// son type dans le format, la pièce de son point et sa propre orientation.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Detail {
+    /// Nom dans la langue des documents.
+    pub name: String,
+    /// Pièce qui contient l'objet : celle qu'il regarde pour un objet mural.
+    pub room: Option<ProjectId>,
+    /// Point de pose et direction du regard (vecteur unitaire) d'un appareil ou d'un équipement.
+    pub pose: Option<([f64; 2], [f64; 2])>,
+    /// Pied d'un garde-corps à chaque point du tracé, z absolu.
+    pub base: Vec<[f64; 3]>,
 }
 
 impl Default for Options {
@@ -77,6 +122,9 @@ impl Default for Options {
         Self {
             include: Category::ALL.into_iter().collect(),
             timestamp: "1970-01-01T00:00:00".into(),
+            details: HashMap::new(),
+            labels: HashMap::new(),
+            followed: HashMap::new(),
         }
     }
 }
@@ -87,8 +135,10 @@ pub struct Written {
     pub text: String,
     /// Nombre d'entités STEP.
     pub entities: usize,
-    /// Objets exportés en `IfcBuildingElementProxy` (REQ-11).
+    /// Objets du projet absents du fichier, parmi les catégories demandées (REQ-11).
     pub proxies: Vec<ProjectId>,
+    /// Objets écrits par catégorie (S12.19).
+    pub counts: BTreeMap<Category, usize>,
 }
 
 /// Identifiant de 128 bits dérivé de `id` et d'un suffixe (entités sans identifiant propre).
@@ -119,13 +169,48 @@ struct Writer<'a> {
     origin: Ref,
     proxies: Vec<ProjectId>,
     include: &'a BTreeSet<Category>,
+    details: &'a HashMap<ProjectId, Detail>,
+    labels: &'a HashMap<&'static str, String>,
+    followed: &'a HashMap<ProjectId, RoofGeometry>,
+    /// Toitures du niveau en cours, fenêtres de toit fermées.
+    roofs: Vec<RoofGeometry>,
+    /// Fenêtres de toit écrites, par type d'ouverture.
+    window_types: BTreeMap<String, (RoofWindowOperation, Vec<Ref>)>,
     /// Jeu de couches déjà écrit pour chaque type de mur.
     layer_sets: HashMap<ProjectId, Ref>,
     /// Matériaux déjà écrits.
     materials: HashMap<String, Ref>,
+    counts: BTreeMap<Category, usize>,
+    /// Trémies dont un vide est déjà écrit.
+    pierced: BTreeSet<ProjectId>,
+    /// Morceaux en plan de chaque doublage du niveau en cours.
+    lining_shapes: HashMap<ProjectId, Vec<Vec<[f64; 2]>>>,
 }
 
 impl Writer<'_> {
+    /// Nom d'un type d'objet dans la langue des documents, à défaut son nom dans le format.
+    fn noun(&self, kind: &str) -> String {
+        self.labels
+            .get(kind)
+            .cloned()
+            .unwrap_or_else(|| kind.to_owned())
+    }
+
+    /// Objets du niveau que l'export n'écrit pas encore, (ticket #747).
+    fn missing(&mut self, level: &Level) {
+        if self.include.contains(&Category::Roof) {
+            for r in &level.roofs {
+                self.proxies.extend(r.framing.iter().map(|f| f.id));
+            }
+        }
+        if self.include.contains(&Category::Covering) {
+            self.proxies.extend(level.boxings.iter().map(|b| b.id));
+        }
+        if self.include.contains(&Category::Furniture) {
+            self.proxies.extend(level.worktops.iter().map(|t| t.id));
+        }
+    }
+
     fn point3(&mut self, x: f64, y: f64, z: f64) -> Ref {
         self.s.add("IFCCARTESIANPOINT", vec![reals(&[x, y, z])])
     }
@@ -187,7 +272,12 @@ impl Writer<'_> {
     }
 
     /// Forme d'un solide extrudé vers le haut de `depth` depuis `z0`.
-    fn extrusion(&mut self, rings: &[Vec<[f64; 2]>], z0: f64, depth: f64) -> Option<Ref> {
+    pub(super) fn extrusion(
+        &mut self,
+        rings: &[Vec<[f64; 2]>],
+        z0: f64,
+        depth: f64,
+    ) -> Option<Ref> {
         if depth <= 0.0 {
             return None;
         }
@@ -212,37 +302,26 @@ impl Writer<'_> {
         ))
     }
 
-    /// Forme de plusieurs solides extrudés (un par contour, sans trou) de `depth` depuis `z0`.
-    fn extrusions(&mut self, pieces: &[Vec<[f64; 2]>], z0: f64, depth: f64) -> Option<Ref> {
+    /// Solide extrudé vers le haut de `depth` depuis `z0`, sans trou.
+    fn extruded(&mut self, ring: &[[f64; 2]], z0: f64, depth: f64) -> Option<Ref> {
         if depth <= 0.0 {
             return None;
         }
+        let profile = self.profile(&[ring.to_vec()])?;
+        let pos = self.placement3([0.0, 0.0, z0]);
+        Some(self.s.add(
+            "IFCEXTRUDEDAREASOLID",
+            vec![profile.into(), pos.into(), self.z.into(), depth.into()],
+        ))
+    }
+
+    /// Forme de plusieurs solides extrudés (un par contour, sans trou) de `depth` depuis `z0`.
+    fn extrusions(&mut self, pieces: &[Vec<[f64; 2]>], z0: f64, depth: f64) -> Option<Ref> {
         let mut solids = Vec::new();
         for piece in pieces {
-            if let Some(profile) = self.profile(std::slice::from_ref(piece)) {
-                let pos = self.placement3([0.0, 0.0, z0]);
-                solids.push(self.s.add(
-                    "IFCEXTRUDEDAREASOLID",
-                    vec![profile.into(), pos.into(), self.z.into(), depth.into()],
-                ));
-            }
+            solids.extend(self.extruded(piece, z0, depth));
         }
-        if solids.is_empty() {
-            return None;
-        }
-        let rep = self.s.add(
-            "IFCSHAPEREPRESENTATION",
-            vec![
-                self.body.into(),
-                "Body".into(),
-                "SweptSolid".into(),
-                refs(&solids),
-            ],
-        );
-        Some(self.s.add(
-            "IFCPRODUCTDEFINITIONSHAPE",
-            vec![V::Null, V::Null, refs(&[rep])],
-        ))
+        (!solids.is_empty()).then(|| self.shape("SweptSolid", &solids))
     }
 
     fn rel_aggregates(&mut self, id: V, whole: Ref, parts: &[Ref]) {
@@ -338,6 +417,11 @@ impl Writer<'_> {
         [z0, depth]: [f64; 2],
         kind: &'static str,
     ) -> Option<Ref> {
+        // Relation identifiée par son vide, qui ne perce qu'un hôte.
+        let rel = match &id {
+            V::Str(g) => derived(ProjectId::nil(), &format!("voids-{g}")),
+            _ => unreachable!("identifiant global"),
+        };
         let shape = self.extrusion(rings, z0, depth)?;
         let pl = self.local(Some(place), [0.0; 3]);
         let o = self.s.add(
@@ -357,7 +441,7 @@ impl Writer<'_> {
         self.s.add(
             "IFCRELVOIDSELEMENT",
             vec![
-                V::Str(global_id(derived_ref(host, o))),
+                V::Str(global_id(rel)),
                 V::Null,
                 V::Null,
                 V::Null,
@@ -388,7 +472,7 @@ impl Writer<'_> {
         let hole = vec![frame.rect(a, b, frame.lo - OPENING_MARGIN, frame.hi + OPENING_MARGIN)];
         let opening = self.opening(
             gid_of(o.id, "opening"),
-            "Ouverture",
+            &self.noun("opening"),
             wall,
             storey_place,
             &hole,
@@ -404,7 +488,11 @@ impl Writer<'_> {
         let body = vec![frame.rect(a, b, o1, o2)];
         let shape = self.extrusion(&body, o.sill, o.height);
         let pl = self.local(Some(storey_place), [0.0; 3]);
-        let name = if window { "Fenêtre" } else { "Porte" };
+        let name = if window {
+            self.noun("window")
+        } else {
+            self.noun("door")
+        };
         let (entity, kind) = if window {
             ("IFCWINDOW", "WINDOW")
         } else {
@@ -445,18 +533,28 @@ impl Writer<'_> {
     /// Mur : volume extrudé de ses morceaux en plan, raccords d'angle compris (sans quoi un carré
     /// de l'épaisseur manque à chaque angle), percé ensuite par ses ouvertures ; à défaut de
     /// morceau (mur entièrement recouvert), son rectangle.
-    fn wall(&mut self, w: &Wall, pieces: &[Vec<[f64; 2]>], storey_place: Ref, out: &mut Vec<Ref>) {
+    fn wall(
+        &mut self,
+        level: &Level,
+        w: &Wall,
+        pieces: &[Vec<[f64; 2]>],
+        storey_place: Ref,
+        out: &mut Vec<Ref>,
+    ) {
         let types = &self.p.wall_types;
-        let shape = if pieces.is_empty() {
-            let outline = wall_rectangle_typed(w, types);
-            self.extrusion(&[outline], 0.0, w.height)
+        let rectangle;
+        let pieces = if pieces.is_empty() {
+            rectangle = [wall_rectangle_typed(w, types)];
+            &rectangle[..]
         } else {
-            self.extrusions(pieces, 0.0, w.height)
+            pieces
         };
+        let raised = self.wall_to_roof(level, w, pieces);
+        let shape = raised.or_else(|| self.extrusions(pieces, 0.0, w.height));
         let pl = self.local(Some(storey_place), [0.0; 3]);
         let (name, kind) = match w.category {
-            WallCategory::Wall => ("Mur", "STANDARD"),
-            WallCategory::Partition => ("Cloison", "PARTITIONING"),
+            WallCategory::Wall => (self.noun("wall"), "STANDARD"),
+            WallCategory::Partition => (self.noun("partition"), "PARTITIONING"),
         };
         let wall = self.s.add(
             "IFCWALL",
@@ -473,6 +571,12 @@ impl Writer<'_> {
             ],
         );
         out.push(wall);
+        self.count(Category::Wall);
+        if raised.is_some() {
+            // Le volume ne donne plus la hauteur propre du mur : l'import la relit ici.
+            let own = V::Typed("IFCPOSITIVELENGTHMEASURE", Box::new(w.height.into()));
+            self.single_values(w.id, wall, OWN_HEIGHT[0], &[(OWN_HEIGHT[1], own)]);
+        }
         if let Some(t) = w
             .walltype_id
             .and_then(|id| self.p.wall_types.iter().find(|t| t.id == id))
@@ -494,6 +598,11 @@ impl Writer<'_> {
         for o in w.openings.iter().filter(|o| !o.kind.is_free()) {
             if let Some(f) = self.door_or_window(&frame, o, storey_place, wall) {
                 out.push(f);
+                self.count(if o.kind.is_window() {
+                    Category::Window
+                } else {
+                    Category::Door
+                });
             }
         }
         // Ouvertures libres et niches (S03.6) : vides du mur, sans remplissage. Le haut cintré
@@ -503,18 +612,19 @@ impl Writer<'_> {
             let hole = vec![frame.rect(a, b, frame.lo - OPENING_MARGIN, frame.hi + OPENING_MARGIN)];
             self.opening(
                 gid_of(o.id, "opening"),
-                "Ouverture",
+                &self.noun("opening"),
                 wall,
                 storey_place,
                 &hole,
                 [o.sill, o.height],
             );
         }
+        let niche = self.noun("niche");
         for n in &w.niches {
             let ring = plancraft_geom::niche_outline(w, types, n);
             self.void(
                 gid(n.id),
-                "Niche",
+                &niche,
                 wall,
                 storey_place,
                 &[ring],
@@ -522,27 +632,35 @@ impl Writer<'_> {
                 "RECESS",
             );
         }
-        // Doublages : pas d'équivalent pris en charge ici, exportés en proxys (REQ-11).
-        if self.include.contains(&Category::Lining) {
-            for l in &w.linings {
-                let pl = self.local(Some(storey_place), [0.0; 3]);
-                let proxy = self.s.add(
-                    "IFCBUILDINGELEMENTPROXY",
-                    vec![
-                        gid(l.id),
-                        V::Null,
-                        "Doublage".into(),
-                        V::Null,
-                        V::Null,
-                        pl.into(),
-                        V::Null,
-                        V::Null,
-                        V::Enum("NOTDEFINED"),
-                    ],
-                );
-                out.push(proxy);
-                self.proxies.push(l.id);
-            }
+    }
+
+    /// Doublages : revêtements `CLADDING` (S12.19/REQ-03), écrits même sans la catégorie des murs.
+    fn linings(&mut self, w: &Wall, storey_place: Ref, out: &mut Vec<Ref>) {
+        if !self.include.contains(&Category::Lining) {
+            return;
+        }
+        for l in &w.linings {
+            let shape = match self.lining_shapes.get(&l.id).cloned() {
+                Some(pieces) if !pieces.is_empty() => self.extrusions(&pieces, 0.0, w.height),
+                _ => None,
+            };
+            let pl = self.local(Some(storey_place), [0.0; 3]);
+            let covering = self.s.add(
+                "IFCCOVERING",
+                vec![
+                    gid(l.id),
+                    V::Null,
+                    self.name(l.id, "lining").into(),
+                    V::Null,
+                    V::Null,
+                    pl.into(),
+                    shape.map_or(V::Null, V::Ref),
+                    V::Null,
+                    V::Enum("CLADDING"),
+                ],
+            );
+            out.push(covering);
+            self.count(Category::Lining);
         }
     }
 
@@ -559,7 +677,7 @@ impl Writer<'_> {
             vec![
                 gid(slab.id),
                 V::Null,
-                "Plancher".into(),
+                self.noun("slab").into(),
                 V::Null,
                 V::Null,
                 pl.into(),
@@ -569,14 +687,22 @@ impl Writer<'_> {
             ],
         );
         out.push(r);
+        self.count(Category::Slab);
         // Trémies dont le centre est dans le plancher.
+        let trap = self.noun("slab_opening");
         for o in &level.slab_openings {
             let c = centroid(&o.polygon);
             let inside = slab.polygon.first().is_some_and(|outer| contains(outer, c));
             if inside {
+                // Un vide par plancher percé : le premier garde l'identifiant de la trémie.
+                let id = if self.pierced.insert(o.id) {
+                    gid(o.id)
+                } else {
+                    gid_of(o.id, &format!("slab-{}", slab.id))
+                };
                 self.opening(
-                    gid(o.id),
-                    "Trémie",
+                    id,
+                    &trap,
                     r,
                     storey_place,
                     std::slice::from_ref(&o.polygon),
@@ -645,12 +771,6 @@ impl Writer<'_> {
         );
         space
     }
-}
-
-/// Identifiant d'une relation sans objet propre : dérivé des deux numéros d'entités, stables
-/// car l'ordre d'écriture l'est.
-fn derived_ref(a: Ref, b: Ref) -> [u8; 16] {
-    derived(ProjectId::nil(), &format!("rel-{}-{}", a.0, b.0))
 }
 
 fn centroid(ring: &[[f64; 2]]) -> [f64; 2] {
@@ -748,7 +868,29 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
             V::Enum("RADIAN"),
         ],
     );
-    let units = s.add("IFCUNITASSIGNMENT", vec![refs(&[mm, m2, m3, rad])]);
+    // Caractéristiques des équipements (S12.19) : watt et mètre cube par seconde.
+    let watt = s.add(
+        "IFCSIUNIT",
+        vec![V::Derived, V::Enum("POWERUNIT"), V::Null, V::Enum("WATT")],
+    );
+    let second = s.add(
+        "IFCSIUNIT",
+        vec![V::Derived, V::Enum("TIMEUNIT"), V::Null, V::Enum("SECOND")],
+    );
+    let volume = s.add("IFCDERIVEDUNITELEMENT", vec![m3.into(), V::Int(1)]);
+    let per_second = s.add("IFCDERIVEDUNITELEMENT", vec![second.into(), V::Int(-1)]);
+    let flow = s.add(
+        "IFCDERIVEDUNIT",
+        vec![
+            refs(&[volume, per_second]),
+            V::Enum("VOLUMETRICFLOWRATEUNIT"),
+            V::Null,
+        ],
+    );
+    let units = s.add(
+        "IFCUNITASSIGNMENT",
+        vec![refs(&[mm, m2, m3, rad, watt, second, flow])],
+    );
     let project = s.add(
         "IFCPROJECT",
         vec![
@@ -773,8 +915,16 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
         origin,
         proxies: Vec::new(),
         include,
+        details: &options.details,
+        labels: &options.labels,
+        followed: &options.followed,
+        roofs: Vec::new(),
+        window_types: BTreeMap::new(),
         layer_sets: HashMap::new(),
         materials: HashMap::new(),
+        counts: BTreeMap::new(),
+        pierced: BTreeSet::new(),
+        lining_shapes: HashMap::new(),
     };
     let site_place = w.local(None, [0.0; 3]);
     let site = w.s.add(
@@ -782,7 +932,7 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
         vec![
             gid_of(p.id, "site"),
             V::Null,
-            "Terrain".into(),
+            w.noun("site").into(),
             V::Null,
             V::Null,
             site_place.into(),
@@ -837,12 +987,26 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
         );
         storeys.push(storey);
         let mut elements = Vec::new();
+        w.roofs = roof::closed_roofs(p, level);
+        w.lining_shapes = level_linings(
+            &level.walls,
+            &p.wall_types,
+            &level_walls_typed(&level.walls, &p.wall_types),
+            &[],
+        )
+        .into_iter()
+        .map(|sh| (level.walls[sh.wall].linings[sh.lining].id, sh.polygons))
+        .collect();
         if include.contains(&Category::Wall) {
             let pieces = level_walls_uncut(&level.walls, &p.wall_types);
             for (wall, pieces) in level.walls.iter().zip(&pieces) {
-                w.wall(wall, pieces, place, &mut elements);
+                w.wall(level, wall, pieces, place, &mut elements);
             }
         }
+        for wall in &level.walls {
+            w.linings(wall, place, &mut elements);
+        }
+        w.missing(level);
         if include.contains(&Category::Slab) {
             for slab in &level.slabs {
                 w.slab(level, slab, place, &mut elements);
@@ -856,7 +1020,7 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
                     vec![
                         gid(st.id),
                         V::Null,
-                        "Escalier".into(),
+                        w.noun("stair").into(),
                         V::Null,
                         V::Null,
                         pl.into(),
@@ -866,6 +1030,27 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
                     ],
                 );
                 elements.push(r);
+                w.count(Category::Stair);
+            }
+        }
+        let mut spaces = Vec::new();
+        if include.contains(&Category::Space) {
+            for r in &level.rooms {
+                spaces.push((r, w.space(level, r, place)));
+                w.count(Category::Space);
+            }
+            let refs_: Vec<Ref> = spaces.iter().map(|(_, s)| *s).collect();
+            w.rel_aggregates(gid_of(level.id, "spaces"), storey, &refs_);
+        }
+        // Toitures, mobilier et équipements (S12.19) : rangés dans leur pièce, sinon l'étage.
+        let mut in_spaces: Vec<(ProjectId, Ref, Vec<Ref>)> =
+            spaces.iter().map(|(r, s)| (r.id, *s, Vec::new())).collect();
+        w.write_roofs(level, place, &mut elements);
+        w.railings(level, place, &mut elements);
+        for (room, item) in w.equipment(level, place) {
+            match room.and_then(|id| spaces.iter().position(|(r, _)| r.id == id)) {
+                Some(i) => in_spaces[i].2.push(item),
+                None => elements.push(item),
             }
         }
         if !elements.is_empty() {
@@ -881,16 +1066,24 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
                 ],
             );
         }
-        if include.contains(&Category::Space) {
-            let spaces: Vec<Ref> = level
-                .rooms
-                .iter()
-                .map(|r| w.space(level, r, place))
-                .collect();
-            w.rel_aggregates(gid_of(level.id, "spaces"), storey, &spaces);
+        for (room, space, items) in in_spaces {
+            if !items.is_empty() {
+                w.s.add(
+                    "IFCRELCONTAINEDINSPATIALSTRUCTURE",
+                    vec![
+                        gid_of(room, "contains"),
+                        V::Null,
+                        V::Null,
+                        V::Null,
+                        refs(&items),
+                        space.into(),
+                    ],
+                );
+            }
         }
         progress(i + 1, total);
     }
+    w.write_window_types(p.id);
     w.rel_aggregates(gid_of(p.id, "agg-building"), building, &storeys);
     let entities = w.s.len();
     let text = w.s.finish(
@@ -903,5 +1096,6 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
         text,
         entities,
         proxies: w.proxies,
+        counts: w.counts,
     }
 }

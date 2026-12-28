@@ -173,6 +173,7 @@ epics:
       - {id: S12.17, titre: "Export de maquette imprimable (STL, 3MF)", priorite: v2, mode: tous, ca: ["Maillage fermé à l'échelle choisie", "Niveaux séparables"]}
       - {id: S12.18, titre: "Export du terrain et du plan de masse (CityJSON ou LandXML)", priorite: v2, mode: avance, ca: ["Format retenu après étude documentée", "Parcelle, bâti et altitudes exportés"]}
       - {id: S12.19, titre: "Export IFC complet : toiture, escaliers, garde-corps, mobilier, équipements", priorite: v1, mode: avance, ca: ["Toitures, escaliers, garde-corps, faux plafonds, meubles et équipements écrits en IFC 4", "Relecture sans erreur par IfcOpenShell en CI", "Contrôle IDS de l'export étendu"]}
+      - {id: S12.20, titre: "Export IFC de la toiture complète : pignons, lucarnes, fenêtres de toit", priorite: v1, mode: avance, ca: ["Pignons, lucarnes et fenêtres de toit écrits en IFC 4", "Pans percés des lucarnes", "Relecture sans erreur par IfcOpenShell en CI"]}
   - id: E13
     titre: Pilotage IA de bout en bout
     but: L'IA construit et modifie un projet à partir de croquis, photos, scans, PDF ou demandes.

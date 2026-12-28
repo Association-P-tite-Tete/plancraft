@@ -154,6 +154,14 @@
             "minimum": 0,
             "type": "integer"
           },
+          "raised_objects": {
+            "description": "Objets maillés dont le bas était sous le sol de leur niveau, reposés au sol : le modèle n'a\npas de hauteur négative pour un objet de bibliothèque.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
           "rooms": {
             "format": "uint",
             "minimum": 0,

@@ -129,8 +129,6 @@ crates/plancraft-commands/src/view.rs | Électricité
 crates/plancraft-io/src/bcf.rs | CreationAuthor
 crates/plancraft-io/src/bcf.rs | CreationDate
 crates/plancraft-io/src/bcf.rs | Title
-crates/plancraft-io/src/ifc/mod.rs | Fenêtre
-crates/plancraft-io/src/ifc/mod.rs | Trémie
 crates/plancraft-io/src/registry.rs | BCF (remarques liées aux objets)
 crates/plancraft-io/src/registry.rs | Bloc de la bibliothèque utilisateur
 crates/plancraft-io/src/registry.rs | DWG (par conversion DXF)
@@ -160,10 +158,10 @@ crates/plancraft-io/src/registry.rs | USDZ (réalité augmentée)
 crates/plancraft-io/src/registry.rs | Wavefront OBJ et MTL
 crates/plancraft-io/src/registry.rs | application de bureau seulement (booléens natifs)
 crates/plancraft-io/src/registry.rs | calques facultatifs du PDF : affichés tels que le document les règle
+crates/plancraft-io/src/registry.rs | charpente, coffrages, plans de travail et isolant des faux plafonds absents ; lucarnes en surfaces tant que leur épaisseur n'est pas saisie
 crates/plancraft-io/src/registry.rs | classification par pays : aucun pack n'en fournit encore
 crates/plancraft-io/src/registry.rs | couleur de base texturée seule (pas de carte de rugosité ni de normales)
 crates/plancraft-io/src/registry.rs | documents joints et extraits de modèle ignorés
-crates/plancraft-io/src/registry.rs | doublages exportés en objets génériques
 crates/plancraft-io/src/registry.rs | découpes booléennes : emprise de l'opérande principal
 crates/plancraft-io/src/registry.rs | escaliers sans forme
 crates/plancraft-io/src/registry.rs | escaliers, toitures, réseaux : objets maillés
