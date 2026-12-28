@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use super::failed;
+use super::{failed, Reply};
 use crate::project::{Env, HttpRequest};
 use crate::CommandError;
 
@@ -39,10 +39,33 @@ impl Wire {
         }
     }
 
-    fn scrub(&self, text: String) -> String {
+    /// Texte montré à l'utilisateur ou gardé, sans la clé.
+    pub fn scrub(&self, text: String) -> String {
         match &self.key {
             Some(k) if k.len() >= MIN_SECRET => text.replace(k.as_str(), MASK),
             _ => text,
+        }
+    }
+
+    /// Réponse sans la clé : ni la question montrée ni une proposition gardée dans le projet ne
+    /// la recopie. Les noms (modèles, outils) ne changent pas.
+    pub fn clean(&self, mut reply: Reply) -> Reply {
+        reply.text = self.scrub(reply.text);
+        for c in &mut reply.calls {
+            c.input = self.scrub_value(c.input.take());
+        }
+        reply
+    }
+
+    fn scrub_value(&self, value: Value) -> Value {
+        match value {
+            Value::String(s) => Value::String(self.scrub(s)),
+            Value::Array(a) => a.into_iter().map(|v| self.scrub_value(v)).collect(),
+            Value::Object(o) => o
+                .into_iter()
+                .map(|(k, v)| (k, self.scrub_value(v)))
+                .collect(),
+            other => other,
         }
     }
 
@@ -54,7 +77,8 @@ impl Wire {
         self.send(env, &format!("{}{path}", self.base), None, None)
     }
 
-    /// Requête à `url` ; `timeout` : délai court, sans nouvel essai (détection locale).
+    /// Requête à `url` ; rend toujours un objet JSON : page web, corps vide, texte ou liste sont
+    /// une réponse inutilisable. `timeout` : délai court, sans nouvel essai (détection locale).
     pub fn send(
         &self,
         env: &dyn Env,
@@ -73,10 +97,13 @@ impl Wire {
                 timeout,
             })
             .map_err(|e| failed("network", self.scrub(e.detail)))?;
-        let text = self.scrub(String::from_utf8_lossy(&resp.body).into_owned());
-        let value: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+        let value: Value = serde_json::from_slice(&resp.body).unwrap_or(Value::Null);
         if (200..300).contains(&resp.status) {
-            return Ok(value);
+            return if value.is_object() {
+                Ok(value)
+            } else {
+                Err(failed("provider", ""))
+            };
         }
         let (code, message) = explain(&value);
         let reason = reason(resp.status, &code, &message);
@@ -85,7 +112,7 @@ impl Wire {
         } else {
             format!("HTTP {} : {message}", resp.status)
         };
-        Err(failed(reason, detail))
+        Err(failed(reason, self.scrub(detail)))
     }
 }
 
@@ -150,7 +177,10 @@ fn reason(status: u16, code: &str, message: &str) -> &'static str {
         &["does not support tools", "tool use is not supported"],
     ) {
         "model"
-    } else if any(&message, &["api key not valid"]) {
+    } else if any(
+        &message,
+        &["api key not valid", "valid api key", "invalid api key"],
+    ) {
         "auth"
     } else {
         match status {

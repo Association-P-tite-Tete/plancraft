@@ -4,6 +4,7 @@
 //! l'assistant intégré suivent le même chemin (REQ-12).
 
 use std::collections::BTreeSet;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use plancraft_commands::assistant::{self, ConfigureOutput};
@@ -396,7 +397,15 @@ impl Desktop {
         let (reg, ws) = (self.registry.clone(), self.workspace.clone());
         let (ask, log, generation) = (self.ask.clone(), self.log.clone(), self.generation.clone());
         let work = move || {
-            let out = assistant::ask_shared(&reg, &ws, input, Origin::Ui, None);
+            // Une panique finit la demande en erreur : sans cela, elle resterait en cours.
+            let out = catch_unwind(AssertUnwindSafe(|| {
+                assistant::ask_shared(&reg, &ws, input, Origin::Ui, None)
+            }))
+            .unwrap_or_else(|_| {
+                Err(CommandError::new("assistant_failed")
+                    .param("reason", "provider")
+                    .param("detail", ""))
+            });
             log.lock().unwrap_or_else(PoisonError::into_inner).push(
                 "assistant.ask",
                 LogOrigin::Ui,

@@ -16,7 +16,7 @@
   "output": {
     "$defs": {
       "CostEstimate": {
-        "description": "Coût estimé d'une demande, en centimes.",
+        "description": "Coût estimé d'une demande, en centièmes de dollar américain.",
         "properties": {
           "max_cents": {
             "format": "uint32",

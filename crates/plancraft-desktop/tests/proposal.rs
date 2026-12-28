@@ -10,6 +10,7 @@ use plancraft_commands::assistant::{
 use plancraft_commands::proposal::ProposalSource;
 use plancraft_commands::{CommandError, Env, Origin, SystemEnv};
 use plancraft_desktop::proposal::BandState;
+use plancraft_desktop::task::TaskState;
 use plancraft_desktop::Desktop;
 use plancraft_render::gpu::Adapter;
 use plancraft_render::interactive::{conflict_rgba, proposal_rgba};
@@ -437,4 +438,35 @@ fn s14_25_cause_de_l_echec() {
     let s = t.d.task_wait(30_000);
     assert_eq!(s.error.unwrap().code, "assistant_failed");
     assert_eq!(s.reason.as_deref(), Some("model"));
+}
+
+/// S14.25/REQ-11 : une panique du connecteur finit la demande ou la tâche en erreur ; la suite
+/// marche sans redémarrer.
+#[test]
+fn s14_25_req11_panique_sans_blocage() {
+    let _g = gpu();
+    let mut t = T::new("panique");
+    // Réponses épuisées : le fournisseur simulé panique.
+    t.provider(vec![]);
+    t.d.ask("cloison").unwrap();
+    let s = t.settled();
+    assert_eq!(s.error.expect("erreur montrée").code, "assistant_failed");
+
+    t.provider(vec![]);
+    t.d.task_start("assistant.test", json!({"provider": "mistral"}))
+        .unwrap();
+    let limit = Instant::now() + Duration::from_secs(30);
+    let status = loop {
+        let s = t.d.task_status();
+        if s.state != TaskState::Running {
+            break s;
+        }
+        assert!(Instant::now() < limit, "tâche sans fin");
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    assert_eq!(status.state, TaskState::Failed);
+
+    t.provider(vec![question("Quelle pièce ?")]);
+    t.d.ask("cloison").unwrap();
+    assert_eq!(t.settled().question.as_deref(), Some("Quelle pièce ?"));
 }

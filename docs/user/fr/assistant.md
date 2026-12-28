@@ -36,10 +36,11 @@ La première fois, **{{t:commandbar-ask}}** ouvre le panneau **{{t:panel-assista
 
 - **{{t:assistant-way-key}}** : Mistral, Google, OpenAI, Anthropic ou une autre adresse compatible. Le
   bouton du fournisseur ouvre la page où créer votre clé ; collez-la, puis **{{t:assistant-test}}**. Le
-  paiement doit être activé sur votre compte chez lui : un abonnement à son application ne suffit pas.
+  paiement doit être activé sur votre compte chez lui : un abonnement à son application ne suffit pas toujours.
 - **{{t:assistant-way-local}}** : ouvrez Ollama ou LM Studio, choisissez un modèle qui sait utiliser les
   outils, puis **{{t:assistant-test}}**. Réglez sa mémoire de travail (« Context length ») à 64 000, sinon
-  il ne peut pas lire un projet entier. Rien ne part sur Internet.
+  il ne peut pas lire un projet entier. Rien ne part sur Internet, sauf si vous
+  avez activé LM Link dans LM Studio : un autre de vos appareils peut alors répondre.
 
 L'essai vérifie la clé, le modèle et son accès aux outils, sans rien envoyer de votre projet. S'il
 échoue, le panneau dit pourquoi et quoi faire.

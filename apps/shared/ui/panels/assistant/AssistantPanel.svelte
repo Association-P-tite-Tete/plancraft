@@ -3,6 +3,7 @@
   // vient de `assistant.providers`, l'essai de `assistant.test`, le réglage de
   // `assistant.configure`. La clé reste dans le champ le temps de l'essai, puis il est vidé.
   // L'essai et la recherche tournent en tâche : un modèle local peut mettre des minutes.
+  import { tick } from "svelte";
   import { api } from "../../../../desktop/ui/src/lib/api.js";
   import { failure, gigabytes, request, usable } from "./assistant.js";
 
@@ -45,8 +46,16 @@
     }
   }
 
-  function go(to) {
+  // Étape demandée par l'utilisateur : le clavier va à son titre, le bouton d'avant a disparu.
+  let root = $state();
+  async function show(to) {
     asked = to;
+    await tick();
+    root?.querySelector("h2")?.focus();
+  }
+
+  function go(to) {
+    show(to);
     failed = null;
     tested = false;
     key = "";
@@ -69,17 +78,18 @@
     if (busy) return;
     busy = "test";
     failed = null;
+    let done = false;
     try {
       await api.task("assistant.test", input);
       await api.call("assistant.configure", input);
       key = "";
-      asked = null;
-      tested = true;
+      tested = done = true;
     } catch (e) {
       failed = failure(e);
     } finally {
       busy = null;
       await run(Promise.resolve());
+      if (done) await show(null);
     }
   }
 
@@ -91,7 +101,7 @@
   async function forget() {
     tested = false;
     await run(api.call("assistant.configure", { provider: status.provider, api_key: "" }));
-    asked = null;
+    await show(null);
   }
 
   const stop = (e) => e.stopPropagation();
@@ -123,15 +133,15 @@
 {#snippet head(title)}
   <header>
     <button type="button" data-back aria-label={t("assistant-back")} title={t("assistant-back")} disabled={busy === "test"} onclick={() => go(step === "ways" ? null : "ways")}>←</button>
-    <h2>{title}</h2>
+    <h2 tabindex="-1">{title}</h2>
   </header>
 {/snippet}
 
-<section class="assistant-panel" aria-label={t("panel-assistant-name")} data-assistant-panel={available ? step : "web"}>
+<section class="assistant-panel" bind:this={root} aria-label={t("panel-assistant-name")} data-assistant-panel={available ? step : "web"}>
   {#if !available}
     <p data-assistant-web>{t("assistant-help-web")}</p>
   {:else if step === "ways"}
-    {#if status?.configured}{@render head(t("assistant-connect"))}{:else}<h2>{t("assistant-connect")}</h2>{/if}
+    {#if status?.configured}{@render head(t("assistant-connect"))}{:else}<h2 tabindex="-1">{t("assistant-connect")}</h2>{/if}
     <p class="note">{t("assistant-intro")}</p>
     {#each ["key", "local"] as way (way)}
       <button type="button" class="way" data-way={way} onclick={() => go(way)}>
@@ -243,9 +253,12 @@
       <button type="button" class="plain" data-again disabled={Boolean(busy)} onclick={look}>{t("assistant-local-again")}</button>
     </div>
     {@render testing()}
-    <div class="box" data-privacy><p>{t("assistant-local-note")}</p></div>
+    <div class="box" data-privacy>
+      <p>{t("assistant-local-note")}</p>
+      {#if engines.some((e) => e.id === "lmstudio" && e.available)}<p data-link>{t("assistant-local-link")}</p>{/if}
+    </div>
   {:else}
-    <h2 data-connected>{t("assistant-connected", { name: app.proposal.provider_name || status.base_url || t("assistant-provider-custom") })}</h2>
+    <h2 tabindex="-1" data-connected>{t("assistant-connected", { name: app.proposal.provider_name || status.base_url || t("assistant-provider-custom") })}</h2>
     {#if tested}<p class="ok" role="status">✓ {t("assistant-tested")}</p>{/if}
     <p>{t("assistant-ready")}</p>
     <p class="split"><span>{t("assistant-model")}</span><span class="note">{status.model === "auto" ? t("assistant-model-auto") : status.model}</span></p>

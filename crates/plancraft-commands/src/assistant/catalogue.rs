@@ -49,7 +49,7 @@ pub struct Info {
     pub pricing_url: Option<String>,
     pub billing_url: Option<String>,
     pub download_url: Option<String>,
-    /// Coût d'une demande, en centimes : de, à. Calculé, pas mesuré.
+    /// Coût d'une demande, en centièmes de dollar américain : de, à. Calculé, pas mesuré.
     pub cost_cents: Option<[u32; 2]>,
     /// Modèles conseillés, dans l'ordre (famille pour Anthropic).
     #[serde(default)]
@@ -57,7 +57,7 @@ pub struct Info {
     /// Début du nom des modèles de conversation, quand le service en annonce d'autres.
     #[serde(default)]
     pub family: String,
-    /// Prix par million de jetons lus et écrits.
+    /// Prix par million de jetons lus et écrits, en dollars américains.
     #[serde(default)]
     pub prices: BTreeMap<String, [f64; 2]>,
 }
@@ -83,7 +83,7 @@ pub fn info(id: ProviderId) -> &'static Info {
         .expect("chaque fournisseur est au catalogue")
 }
 
-/// Coût estimé d'une demande, en centimes, si le prix du modèle est connu.
+/// Coût estimé d'une demande, en centièmes de dollar américain, si le prix du modèle est connu.
 pub fn cost(info: &Info, model: &str, usage: Usage) -> Option<f64> {
     let [read, written] = info.prices.get(model)?;
     let cents =

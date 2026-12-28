@@ -123,17 +123,20 @@ impl Conversation for Talk {
         match msg["stop_reason"].as_str() {
             Some("tool_use") => {}
             Some("end_turn") => {
-                return Ok(Reply {
+                return Ok(self.wire.clean(Reply {
                     text,
                     calls: Vec::new(),
                     usage,
-                })
+                }))
             }
             Some("refusal") => return Err(failed("refused", "")),
             Some("max_tokens" | "model_context_window_exceeded") => {
                 return Err(failed("too_long", ""))
             }
-            other => return Err(failed("provider", other.unwrap_or_default())),
+            other => {
+                let detail = other.unwrap_or_default().to_owned();
+                return Err(failed("provider", self.wire.scrub(detail)));
+            }
         }
         let calls = blocks
             .iter()
@@ -146,7 +149,7 @@ impl Conversation for Talk {
             .collect();
         self.messages
             .push(json!({"role": "assistant", "content": content}));
-        Ok(Reply { text, calls, usage })
+        Ok(self.wire.clean(Reply { text, calls, usage }))
     }
 
     fn model(&self) -> Option<&str> {
@@ -157,10 +160,11 @@ impl Conversation for Talk {
 /// Jetons annoncés ; la lecture et l'écriture du cache sont comptées à part par le service.
 fn usage(value: &Value) -> Option<Usage> {
     let n = |k: &str| value[k].as_u64();
-    let cache =
-        n("cache_creation_input_tokens").unwrap_or(0) + n("cache_read_input_tokens").unwrap_or(0);
+    let cache = n("cache_creation_input_tokens")
+        .unwrap_or(0)
+        .saturating_add(n("cache_read_input_tokens").unwrap_or(0));
     Some(Usage {
-        input_tokens: n("input_tokens")? + cache,
+        input_tokens: n("input_tokens")?.saturating_add(cache),
         output_tokens: n("output_tokens")?,
     })
 }

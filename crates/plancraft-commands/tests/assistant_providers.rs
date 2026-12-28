@@ -241,9 +241,13 @@ impl Env for Host {
         };
         self.sent.lock().unwrap().push(got.clone());
         match &self.remote {
+            // Un texte est rendu tel quel : page web, corps vide ou JSON abîmé.
             Some(answer) => answer(r, &got).map(|(status, v)| HttpResponse {
                 status,
-                body: v.to_string().into_bytes(),
+                body: match v {
+                    Value::String(s) => s.into_bytes(),
+                    v => v.to_string().into_bytes(),
+                },
             }),
             None => SystemEnv::default().http_send(r),
         }
@@ -717,6 +721,8 @@ fn req11_causes() {
     let cases = [
         (401, error("invalid_api_key", "Incorrect API key"), "auth"),
         (400, json!([error("400", "API key not valid.")]), "auth"),
+        // Texte rendu aujourd'hui par Google.
+        (400, error("400", "Please pass a valid API key"), "auth"),
         (402, json!({"message": "payment required"}), "billing"),
         (429, error("credit_balance_exhausted", "…"), "billing"),
         (429, error("rate_limit_exceeded", "…"), "rate_limited"),
@@ -737,6 +743,89 @@ fn req11_causes() {
     let input = json!({"provider": "mistral", "api_key": KEYS[2].1});
     let e = t.run("assistant.test", input).unwrap_err();
     assert_eq!(reason(&e), "network");
+}
+
+/// REQ-11 : une réponse de forme inattendue est une erreur nommée, jamais une panique.
+#[test]
+fn req11_reponse_mal_formee() {
+    let bodies = [
+        json!("<!DOCTYPE html><html><body>Bienvenue</body></html>"),
+        json!(""),
+        json!("\"texte\""),
+        json!("[1, 2]"),
+        json!("null"),
+        json!({}),
+        json!({"error": {"message": "indisponible"}}),
+        json!({"error": "indisponible"}),
+        json!({"choices": []}),
+        json!({"choices": {}}),
+        json!({"choices": ["x"]}),
+        json!({"choices": [null]}),
+        json!({"choices": [{"message": "x"}]}),
+        json!({"choices": [{"finish_reason": "tool_calls", "message": {"tool_calls": ["x"]}}]}),
+        json!({"choices": [{"finish_reason": "tool_calls", "message": {"tool_calls": [null]}}]}),
+        json!({"choices": [{"finish_reason": "tool_calls", "message": {"tool_calls": "x"}}]}),
+        json!({"status": "completed"}),
+        json!({"status": "completed", "output": "x"}),
+        json!({"status": "completed", "output": ["x", null]}),
+        json!({"stop_reason": "tool_use", "content": "x"}),
+        json!({"stop_reason": "tool_use", "content": ["x"]}),
+        json!({"stop_reason": "end_turn", "content": null}),
+    ];
+    for (id, key) in KEYS {
+        for body in &bodies {
+            let reply = body.clone();
+            let mut t = T::remote(move |_, _| Ok((200, reply.clone())));
+            t.configure(json!({"provider": id, "api_key": key, "model": "m"}));
+            let e = t.ask("une cloison").unwrap_err();
+            assert_eq!(reason(&e), "provider", "{id} {body}");
+            // Liste des modèles : même exigence.
+            let input = json!({"provider": id, "model": "auto"});
+            assert_eq!(
+                t.run("assistant.test", input).unwrap_err().code,
+                "assistant_failed"
+            );
+        }
+    }
+}
+
+/// Une réponse qui demande trop d'outils est bornée, chaque appel reçoit un résultat, et les
+/// compteurs de jetons absurdes ne débordent pas.
+#[test]
+fn appels_bornes_par_reponse() {
+    let mut t = T::remote(|_, g| {
+        let done = g.body["messages"].as_array().is_some_and(|m| m.len() > 2);
+        let usage = json!({"prompt_tokens": u64::MAX, "completion_tokens": u64::MAX});
+        let message = if done {
+            json!({"role": "assistant", "content": "Où ?"})
+        } else {
+            let calls: Vec<Value> = (0..40)
+                .map(|i| {
+                    json!({"id": format!("c{i}"), "type": "function", "function": {
+                        "name": "describe_commands", "arguments": "{\"names\": [\"wall.create\"]}"}})
+                })
+                .collect();
+            json!({"role": "assistant", "tool_calls": calls})
+        };
+        Ok((
+            200,
+            json!({"choices": [{"message": message}], "usage": usage}),
+        ))
+    });
+    t.configure(json!({"provider": "mistral", "api_key": KEYS[2].1, "model": "m"}));
+    let out = t.ask("une cloison").unwrap();
+    assert_eq!(out["question"], "Où ?");
+    assert_eq!(out["usage"]["input_tokens"], u64::MAX);
+    let sent = t.sent();
+    let results: Vec<&Value> = sent[1].body["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|m| m["role"] == "tool")
+        .collect();
+    assert_eq!(results.len(), 40);
+    let refused = |m: &&Value| m["content"].as_str().unwrap().contains("too_long");
+    assert_eq!(results.into_iter().filter(refused).count(), 8);
 }
 
 /// REQ-16 : clé recopiée par le fournisseur, dans une erreur ou une réponse : masquée.
@@ -766,6 +855,22 @@ fn req16_cle_jamais_montree() {
         let ops = d.history.ops(t.ws.env()).unwrap();
         assert!(!format!("{ops:?}").contains(KEYS[2].1));
     }
+}
+
+/// REQ-16 : une clé courante (« mistral ») ne change pas le nom des modèles, mais une
+/// proposition gardée dans le projet ne la contient pas.
+#[test]
+fn req16_noms_de_modeles_intacts() {
+    let mut t = T::remote(|_, g| Ok(service(g)));
+    t.configure(json!({"provider": "mistral", "api_key": "mistral"}));
+    let out = t
+        .run("assistant.test", json!({"provider": "mistral"}))
+        .unwrap();
+    assert_eq!(out["model"], "mistral-large-latest");
+    t.configure(json!({"provider": "mistral", "api_key": "Cloison"}));
+    let id = t.ask("une cloison").unwrap()["proposal_id"].clone();
+    let p = &t.ws.docs[&t.doc].proposals[id.as_str().unwrap()];
+    assert_eq!(p.title, "•••");
 }
 
 /// REQ-17 : réglage de S14.13 : fournisseur, modèle et clé gardés.

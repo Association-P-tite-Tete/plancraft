@@ -54,6 +54,8 @@ pub const AUTO_MODEL: &str = "auto";
 
 /// Échanges au plus avec le fournisseur pour une demande.
 const MAX_TURNS: usize = 24;
+/// Appels d'outils exécutés par réponse du modèle.
+const MAX_CALLS: usize = 32;
 /// Mémoire de travail d'un modèle, en jetons, sous laquelle il ne peut pas tenir une demande :
 /// consignes, schémas de commandes et lecture du projet.
 const MIN_CONTEXT: u64 = 16_000;
@@ -506,7 +508,7 @@ impl crate::Session<Workspace> for AssistantConfigure {
 #[serde(deny_unknown_fields)]
 pub struct ProvidersInput {}
 
-/// Coût estimé d'une demande, en centimes.
+/// Coût estimé d'une demande, en centièmes de dollar américain.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct CostEstimate {
     pub min_cents: u32,
@@ -748,7 +750,7 @@ pub struct AskUsage {
     pub input_tokens: u64,
     /// Jetons écrits par le modèle.
     pub output_tokens: u64,
-    /// Coût estimé en centimes, sans remise, si le prix du modèle est connu.
+    /// Coût estimé en centièmes de dollar américain, sans remise, si le prix du modèle est connu.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cost_cents: Option<f64>,
 }
@@ -933,19 +935,18 @@ fn ask(reg: &Registry<Workspace>, input: Value, ws: &mut Workspace) -> Result<Va
     let mut results = Vec::new();
     for turn in 0..MAX_TURNS {
         // Avancement et arrêt demandé, à chaque échange (S02.6).
-        ws.progress(
-            (turn * 100 / MAX_TURNS) as u8,
-            if turn == 0 {
-                "assistant-progress-reading"
-            } else {
-                "assistant-progress-preparing"
-            },
-        )?;
+        let percent = (turn * 100 / MAX_TURNS) as u8;
+        let step = if turn == 0 {
+            "assistant-progress-reading"
+        } else {
+            "assistant-progress-preparing"
+        };
+        ws.progress(percent, step)?;
         let reply = talk.next(ws.env(), std::mem::take(&mut results))?;
         if let Some(u) = reply.usage {
             let sum = spent.get_or_insert_default();
-            sum.input_tokens += u.input_tokens;
-            sum.output_tokens += u.output_tokens;
+            sum.input_tokens = sum.input_tokens.saturating_add(u.input_tokens);
+            sum.output_tokens = sum.output_tokens.saturating_add(u.output_tokens);
         }
         // Réponse de la commande, avec la consommation (REQ-14).
         let answer = |proposal_id: Option<String>, question: Option<&str>| {
@@ -968,8 +969,15 @@ fn ask(reg: &Registry<Workspace>, input: Value, ws: &mut Workspace) -> Result<Va
             }
             return Ok(answer(None, Some(question)));
         }
-        for c in &reply.calls {
-            let (content, is_error) = match call(reg, ws, &input, c) {
+        for (i, c) in reply.calls.iter().enumerate() {
+            ws.progress(percent, step)?;
+            // Au-delà, l'appel n'est pas fait ; il lui faut quand même un résultat.
+            let done = if i < MAX_CALLS {
+                call(reg, ws, &input, c)
+            } else {
+                Err(failed("too_long", ""))
+            };
+            let (content, is_error) = match done {
                 Ok((_, Some(id))) => return Ok(answer(Some(id), None)),
                 Ok((out, None)) => (out, false),
                 Err(e) => (error_json(&e), true),

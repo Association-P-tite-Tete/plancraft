@@ -50,7 +50,7 @@
         "description": "Consommation d'une demande, tous échanges compris.",
         "properties": {
           "cost_cents": {
-            "description": "Coût estimé en centimes, sans remise, si le prix du modèle est connu.",
+            "description": "Coût estimé en centièmes de dollar américain, sans remise, si le prix du modèle est connu.",
             "format": "double",
             "type": [
               "number",

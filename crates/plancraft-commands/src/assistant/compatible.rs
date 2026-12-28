@@ -271,7 +271,7 @@ impl Talk {
             }
             _ => {
                 let detail = msg["error"]["message"].as_str().unwrap_or_default();
-                return Err(failed("provider", detail));
+                return Err(failed("provider", self.wire.scrub(detail.to_owned())));
             }
         }
         let Value::Array(items) = msg["output"].take() else {
@@ -309,26 +309,32 @@ impl Talk {
             &json!({"model": model, "messages": self.messages, "tools": self.tools}),
         )?;
         let usage = usage(&out["usage"], "prompt_tokens", "completion_tokens");
-        let mut choice = out["choices"][0].take();
-        match choice["finish_reason"].as_str() {
+        // Lu sans supposer la forme : un service saisi peut répondre n'importe quoi.
+        let Some(choice) = out.pointer_mut("/choices/0") else {
+            let detail = out["error"]["message"].as_str().unwrap_or_default();
+            return Err(failed("provider", self.wire.scrub(detail.to_owned())));
+        };
+        match choice.get("finish_reason").and_then(Value::as_str) {
             Some("length" | "model_length") => return Err(failed("too_long", "")),
             Some("content_filter") => return Err(failed("refused", "")),
             Some("error") => return Err(failed("provider", "")),
             _ => {}
         }
-        let mut message = choice["message"].take();
-        if !message.is_object() {
+        let Some(mut message) = choice
+            .get_mut("message")
+            .map(Value::take)
+            .filter(Value::is_object)
+        else {
             return Err(failed("provider", ""));
-        }
+        };
         let text = plain(&message["content"]);
         let mut calls = Vec::new();
         let turn = self.messages.len();
-        for (i, c) in message["tool_calls"]
-            .as_array_mut()
-            .into_iter()
-            .flatten()
-            .enumerate()
-        {
+        let list = message.get_mut("tool_calls").and_then(Value::as_array_mut);
+        for (i, c) in list.into_iter().flatten().enumerate() {
+            if !c.is_object() {
+                return Err(failed("provider", ""));
+            }
             // Appel sans identifiant : on lui en donne un, le même des deux côtés.
             if c["id"].as_str().unwrap_or_default().is_empty() {
                 c["id"] = json!(format!("call_{turn}_{i}"));
@@ -384,10 +390,11 @@ impl Conversation for Talk {
             self.messages.push(message);
         }
         let model = self.resolve(env)?;
-        match self.info.format {
+        let reply = match self.info.format {
             Format::Responses => self.responses(env, model),
             _ => self.chat(env, model),
-        }
+        }?;
+        Ok(self.wire.clean(reply))
     }
 
     fn model(&self) -> Option<&str> {

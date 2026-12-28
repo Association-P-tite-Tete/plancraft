@@ -11,8 +11,12 @@
       "pricing_url": "https://docs.mistral.ai/inference/pricing",
       "billing_url": "https://admin.mistral.ai/organization/billing",
       "cost_cents": [5, 15],
-      "recommended": ["mistral-large-latest"],
-      "prices": { "mistral-large-latest": [0.7, 2.1] }
+      "recommended": ["mistral-large-latest", "mistral-large", "mistral-large-4-0"],
+      "prices": {
+        "mistral-large-latest": [0.7, 2.1],
+        "mistral-large": [0.7, 2.1],
+        "mistral-large-4-0": [0.7, 2.1]
+      }
     },
     {
       "id": "google",

@@ -621,7 +621,7 @@ Assistant intégré à l'application (S14.13) : l'utilisateur écrit une demande
 
 **session** : Demande une modification à l'assistant intégré : rend une proposition à valider ou une question, sans jamais changer le projet.
 
-- En bref : entrée `{doc, text, language?}` ; sortie `{proposal_id?}` ou `{question?}` (question de précision), et `usage?` (jetons lus et écrits annoncés par le fournisseur, coût estimé en centimes si le prix du modèle est connu) ; ne modifie ni le projet ni l'historique ; commande longue (progression et annulation)
+- En bref : entrée `{doc, text, language?}` ; sortie `{proposal_id?}` ou `{question?}` (question de précision), et `usage?` (jetons lus et écrits annoncés par le fournisseur, coût estimé en centièmes de dollar américain si le prix du modèle est connu) ; ne modifie ni le projet ni l'historique ; commande longue (progression et annulation)
 - Ce que le modèle peut faire : décrire les commandes, exécuter les commandes de lecture qui prennent un document (et les catalogues livrés), créer une proposition. Refusés : écrire directement, lire ou écrire un fichier, le réseau, les commandes longues, `command.sequence`
 - Données envoyées au fournisseur : le texte, la langue, le niveau actif et les réponses des commandes de lecture que le modèle demande
 - L'échange tourne sur une copie de l'espace de travail : l'application et les agents continuent de servir ; 24 allers-retours au plus
@@ -719,7 +719,7 @@ Schéma : [`commands/assistant.configure.schema.json`](commands/assistant.config
 
 - En bref : entrée `{}` ; sortie `{providers: [{id, name, kind, key_url?, pricing_url?, billing_url?, download_url?, cost_estimate?, estimated_on?, base_url?, available, configured, models?}]}` ; lecture seule
 - Logiciels de l'ordinateur : interrogés sur la boucle locale seulement ; `available: false` s'ils ne répondent pas ; `models` donne les modèles installés, sans ceux qu'Ollama exécuterait sur un serveur distant
-- `cost_estimate` : centimes par demande, calculés et non mesurés, à la date `estimated_on` (`data/assistant/providers.json`)
+- `cost_estimate` : centièmes de dollar américain par demande, calculés et non mesurés, à la date `estimated_on` (`data/assistant/providers.json`)
 - Exposition : interface et CLI seulement
 - Story : S14.25
 

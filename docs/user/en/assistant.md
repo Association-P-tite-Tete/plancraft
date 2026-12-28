@@ -35,10 +35,11 @@ The first time, **{{t:commandbar-ask}}** opens the **{{t:panel-assistant-name}}*
 
 - **{{t:assistant-way-key}}**: Mistral, Google, OpenAI, Anthropic or another compatible address. The
   provider's button opens the page where you create your key; paste it, then **{{t:assistant-test}}**.
-  Payment must be set up on your account there: a subscription to its application is not enough.
+  Payment must be set up on your account there: a subscription to its application is not always enough.
 - **{{t:assistant-way-local}}**: open Ollama or LM Studio, choose a model that can use tools, then
   **{{t:assistant-test}}**. Set its working memory ("Context length") to 64,000, otherwise it cannot read
-  a whole project. Nothing is sent over the Internet.
+  a whole project. Nothing is sent over the Internet, unless you turned on LM Link in LM Studio:
+  another of your devices may then answer.
 
 The test checks the key, the model and its access to tools, without sending anything from your project.
 If it fails, the panel says why and what to do.

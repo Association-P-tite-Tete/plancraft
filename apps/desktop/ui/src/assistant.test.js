@@ -84,6 +84,18 @@ describe("panneau Assistant (S14.25)", () => {
     await waitFor(() => expect(q("[data-key]")).toBeNull());
   });
 
+  it("met le clavier sur le titre à chaque étape, pas à l'ouverture", async () => {
+    const { q, unmount } = mount();
+    await seen(q, '[data-way="key"]');
+    expect(document.activeElement).not.toBe(q("h2"));
+    await fireEvent.click(q('[data-way="key"]'));
+    await waitFor(() => expect(document.activeElement).toBe(q("h2")));
+    await fireEvent.click(q("[data-back]"));
+    await waitFor(() => expect(q("[data-way]")).toBeTruthy());
+    await waitFor(() => expect(document.activeElement).toBe(q("h2")));
+    unmount();
+  });
+
   it("changer de fournisseur efface la clé collée (REQ-06)", async () => {
     const { q } = await keyStep();
     await fireEvent.input(q("[data-key]"), { target: { value: "cle-de-test" } });
