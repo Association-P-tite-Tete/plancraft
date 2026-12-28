@@ -24,18 +24,20 @@ fn bad_request() -> UiError {
     }
 }
 
-/// Ouvre (ou ramène devant) la fenêtre `export` ou `print`, à la place de l'autre, sauf si un export
-/// y est en cours.
+/// Ouvre (ou ramène devant) la fenêtre `export` ou `print`, à la place de l'autre. Si un export est
+/// en cours dans l'autre, c'est elle qui revient devant, avec sa progression.
 pub fn open_dialog(app: &AppHandle, mode: &str) {
     let s = shell(app);
     if s.desktop().doc().is_none() {
         return;
     }
     let other = if mode == "print" { "export" } else { "print" };
-    if s.desktop().export_status().state != ExportState::Running {
-        if let Some(w) = app.get_webview_window(other) {
-            let _ = w.close();
+    if let Some(w) = app.get_webview_window(other) {
+        if s.desktop().export_status().state == ExportState::Running {
+            let _ = w.set_focus();
+            return;
         }
+        let _ = w.close();
     }
     if let Some(w) = app.get_webview_window(mode) {
         let _ = w.set_focus();

@@ -96,6 +96,7 @@ export function webBackend(app, page) {
       return null;
     }
     if (name === "ui_export") return page.exportFile(args.request);
+    if (name === "ui_export_status" && page.exportStatus) return page.exportStatus();
     if (name === "ui_export_cancel" && page.cancelExport) {
       page.cancelExport();
       return null;

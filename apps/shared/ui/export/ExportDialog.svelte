@@ -3,9 +3,10 @@
   // composant dans le bureau et le navigateur (INV-2). Groupes, formats et réglages viennent du
   // cœur : un nouvel export apparaît sans toucher ce composant. `exporter` est fourni par la
   // coquille : dialog(), start(request), status(), cancel(), openPrint(), close().
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import "./frame.css";
   import { buildRequest, initialValues, ready } from "./export.js";
+  import { dismiss, pressedOnce, takeFocus } from "./keyboard.js";
   import { createJob } from "./job.svelte.js";
   import Icon from "../Icon.svelte";
   import Segmented from "../Segmented.svelte";
@@ -24,12 +25,30 @@
   let selected = $state(null);
   let values = $state({});
   let checked = $state([]);
+  let title = $state(null);
+  let side = $state(null);
 
   let format = $derived(dialog?.formats.find((f) => f.id === selected) ?? null);
   let families = $derived(dialog?.groups.flatMap((g) => g.families) ?? []);
   let family = $derived(families.find((f) => f.formats.includes(selected)) ?? null);
 
   const formatOf = (id) => dialog.formats.find((f) => f.id === id);
+
+  /** L'adresse du chantier part-elle avec la page à faire relire ? */
+  let address = $derived(Boolean(format?.folder && dialog.sheets.some((s) => s.shows_address && checked.includes(s.sheet_id))));
+
+  /** Usage choisi dans la liste : sur un écran étroit, ses réglages sont dessous. */
+  async function pick(f) {
+    if (f !== family) choose(f.formats[0]);
+    await tick();
+    if (side.offsetTop > side.previousElementSibling.offsetTop) side.scrollIntoView({ block: "start" });
+  }
+
+  async function again() {
+    job.reset();
+    await tick();
+    title.focus();
+  }
 
   function choose(id) {
     if (id === selected) return;
@@ -39,6 +58,7 @@
   }
 
   onMount(() => {
+    takeFocus(title);
     (async () => {
       try {
         dialog = await exporter.dialog();
@@ -54,9 +74,11 @@
   });
 </script>
 
+<svelte:window onkeydown={(e) => dismiss(e, title, job.running, exporter.close)} />
+
 <section class="export-window" data-export-dialog="export" aria-label={t("export-dialog-title")}>
   <header>
-    <h1>{t("export-dialog-title")}</h1>
+    <h1 tabindex="-1" bind:this={title}>{t("export-dialog-title")}</h1>
     {#if !job.written}
       <p>
         {t("export-dialog-subtitle")}
@@ -76,7 +98,7 @@
             {#each dialog.groups as g (g.id)}
               <h2>{g.name}</h2>
               {#each g.families as f (f.id)}
-                <button type="button" data-family={f.id} aria-pressed={f === family} disabled={job.running} onclick={() => f !== family && choose(f.formats[0])}>
+                <button type="button" data-family={f.id} aria-pressed={f === family} disabled={job.running} onclick={() => pick(f)}>
                   <Icon id={ICONS[f.id] ?? "export"} size={24} />
                   <span class="text"><b>{f.name}</b>{#if f.hint}<small>{f.hint}</small>{/if}</span>
                   <small class="ext">{f.extensions.join(" ") || t("export-dialog-web-page")}</small>
@@ -84,7 +106,7 @@
               {/each}
             {/each}
           </nav>
-          <div class="side" data-export-side>
+          <div class="side" data-export-side bind:this={side}>
             <h2>{family.name}</h2>
             {#if family.detail}<p data-export-hint>{family.detail}</p>{/if}
             {#if family.formats.length > 1}
@@ -101,21 +123,19 @@
             {#if format.sheets && dialog.sheets.length}
               <h3>{t("export-dialog-sheets")}</h3>
               <SheetPicker compact sheets={dialog.sheets} {checked} set={(ids) => (checked = ids)} disabled={job.running} label={t("export-dialog-sheets")} />
-              {#if format.folder && dialog.sheets.some((s) => s.shows_address && checked.includes(s.sheet_id))}
-                <!-- La page part chez quelqu'un d'autre : l'adresse du chantier se dit avant l'envoi. -->
-                <p role="note" data-export-address>{t("export-dialog-address")}</p>
-              {/if}
             {/if}
           </div>
         </div>
       {/if}
     </main>
     {#if job.running || job.error || job.notice}<div class="state"><JobState {job} {t} /></div>{/if}
+    <!-- La page part chez quelqu'un d'autre : l'adresse du chantier se dit avant l'envoi, toujours à l'écran. -->
+    {#if address}<p class="state" role="note" data-export-address>{t("export-dialog-address")}</p>{/if}
   {/if}
   <footer>
     {#if job.written}
-      <button type="button" data-action="again" onclick={job.reset}>{t("export-dialog-again")}</button>
-      <button type="button" class="plain" data-action="close" onclick={() => exporter.close()}>{t("export-dialog-close")}</button>
+      <button type="button" data-action="again" onclick={again}>{t("export-dialog-again")}</button>
+      <button type="button" class="plain" data-action="close" onclick={(e) => pressedOnce(e) && exporter.close()}>{t("export-dialog-close")}</button>
     {:else}
       {#if job.running && job.status.cancellable}
         <button type="button" data-action="cancel-export" onclick={job.cancel}>{t("export-dialog-cancel")}</button>
@@ -151,7 +171,7 @@
   .side h2 { margin: 0; font-family: inherit; font-size: 1.143em; }
   .side h3 { margin: 0 0 -10px; font-size: inherit; font-weight: 600; }
   .side p { margin: -8px 0 0; color: var(--muted); }
-  .state { padding: 8px 24px; }
+  .state { margin: 0; padding: 8px 24px; }
   @media (max-width: 640px) {
     .columns { flex-direction: column; }
     .side { width: 100%; }

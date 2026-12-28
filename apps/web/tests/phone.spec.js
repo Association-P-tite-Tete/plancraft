@@ -541,8 +541,10 @@ const lengths = async (page) =>
 const isModified = (page) => page.evaluate(() => window.plancraft.backend.raw("ui_state").status.modified);
 const rescued = (page) => page.evaluate(() => window.plancraft.storage.list("secours"));
 const savedNames = (page) => page.evaluate(() => window.plancraft.storage.list());
+/** Recharge la page une fois la copie de secours écrite. */
 async function reload(page) {
-  await page.waitForTimeout(1000);
+  await page.waitForTimeout(300); // La mesure est au croquis ; sa copie part juste après.
+  await page.evaluate(() => window.plancraft.rescues()); // Attend la fin des écritures.
   await page.reload();
   await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
 }

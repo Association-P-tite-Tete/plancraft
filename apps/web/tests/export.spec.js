@@ -285,3 +285,70 @@ test("À propos par-dessus les Préférences : Tab reste dans la fenêtre du des
   await expect(about).toHaveCount(0);
   expect(await page.locator("[data-prefs-modal]").evaluate((e) => e.contains(document.activeElement))).toBe(true);
 });
+
+test("Imprimer et Exporter au clavier : focus, Tab, Échap, double clic", async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => {
+    const p = window.plancraft;
+    const run = (name, input) => p.app.call("web_execute", JSON.stringify({ name, input }));
+    run("sheet.create", { doc: p.doc(), name: "Plan", format: "A3", orientation: "landscape" });
+    p.backend.changed();
+  });
+  const opener = page.locator("[data-file=export]");
+  const modal = page.getByRole("dialog");
+  const inside = () => page.evaluate(() => Boolean(document.activeElement.closest('[role="dialog"]')));
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  await expect(modal).toHaveAccessibleName("Exporter");
+  expect(await inside()).toBe(true);
+  // Tab fait le tour sans sortir, dans les deux sens.
+  await page.keyboard.press("Shift+Tab");
+  expect(await inside()).toBe(true);
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press("Tab");
+    expect(await inside()).toBe(true);
+  }
+  // Une page à faire relire porte le nom du fichier téléchargé ; puis le clavier reprend au titre.
+  await modal.locator("[data-family=review]").click();
+  const [download] = await Promise.all([page.waitForEvent("download"), modal.locator("[data-action=export]").click()]);
+  await expect(modal.locator("[data-export-written] h2")).toHaveText(download.suggestedFilename());
+  expect(download.suggestedFilename()).toMatch(/\.html$/);
+  await modal.locator("[data-action=again]").click();
+  await expect(modal.locator("h1")).toBeFocused();
+  // Exporter mène à Imprimer : le clavier suit, sous le nouveau nom.
+  await modal.locator("[data-action=to-print]").click();
+  await expect(modal).toHaveAccessibleName("Imprimer");
+  await expect(modal.locator("h1")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  expect(await inside()).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(modal).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  // Second clic d'un double clic : « Fermer » vient de prendre la place du bouton, rien ne se ferme.
+  await page.keyboard.press("Control+p");
+  await modal.locator("[data-action=print]").dblclick();
+  await expect(modal.locator("[data-export-notice]")).toBeVisible();
+  await modal.locator("[data-action=close]").click();
+  await expect(modal).toHaveCount(0);
+});
+
+test("Exporter au téléphone : réglages montrés, adresse du chantier toujours à l'écran", async ({ page }) => {
+  await start(page);
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.evaluate(() => {
+    const p = window.plancraft;
+    const run = (name, input) => JSON.parse(p.app.call("web_execute", JSON.stringify({ name, input })));
+    const doc = p.doc();
+    run("project.set_info", { doc, site_address: { lines: ["1 rue de l'Exemple"], city: "Ville" } });
+    const { titleblock_id } = run("titleblock.list", { doc }).titleblocks.find((b) => b.fields.includes("site_address"));
+    const sheet_ids = [];
+    for (let i = 0; i < 12; i++) sheet_ids.push(run("sheet.create", { doc, name: `Feuille ${i + 1}`, format: "A3", orientation: "landscape" }).sheet_id);
+    run("titleblock.apply", { doc, sheet_ids, titleblock_id });
+    p.backend.changed();
+    p.backend.call("ui_action", { name: "export" });
+  });
+  const dialog = page.locator("[data-export-dialog=export]");
+  await dialog.locator("[data-family=review]").click();
+  await expect(dialog.locator("[data-export-side] h2")).toBeInViewport();
+  await expect(dialog.locator("[data-export-address]")).toBeInViewport();
+});

@@ -44,6 +44,8 @@ export function download(bytes, name, doc = document) {
 export function pagePrinter(app, raw, { doc = document, openWorker = null, module = null } = {}) {
   /** Worker de l'export en cours. */
   let worker = null;
+  /** Nom du fichier téléchargé par le dernier export. */
+  let saved = null;
 
   function stop() {
     worker?.terminate();
@@ -108,13 +110,20 @@ export function pagePrinter(app, raw, { doc = document, openWorker = null, modul
     const entry = format?.folder?.entry;
     const path = entry ? `${target}/${entry}` : target;
     const name = entry ? fileName(stem, { extensions: [entry.slice(entry.lastIndexOf("."))] }) : target.slice("/export/".length);
+    saved = name;
     if (openWorker && module) return exportInWorker({ ...request, path: target }, name, path);
     const status = raw("ui_export_start", { request: { ...request, path: target } });
     if (status.state === "done") {
       const bytes = app.file(path);
       if (bytes) download(bytes, name, doc);
     }
-    return status;
+    return exportStatus();
+  }
+
+  /** État de l'export : `path` est le fichier téléchargé, pas le dossier écrit dans le cœur. */
+  function exportStatus() {
+    const status = raw("ui_export_status");
+    return status.state === "done" && saved ? { ...status, path: saved } : status;
   }
 
   /** PDF des feuilles cochées, imprimé par le navigateur (REQ-10). */
@@ -148,5 +157,5 @@ export function pagePrinter(app, raw, { doc = document, openWorker = null, modul
     if (bytes) download(bytes, path.split(/[\\/]/).pop(), doc);
   }
 
-  return { exportFile, cancelExport, print, downloadFile };
+  return { exportFile, exportStatus, cancelExport, print, downloadFile };
 }

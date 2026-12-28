@@ -220,7 +220,7 @@ describe("page à faire relire (S14.17)", () => {
     folder: { entry: "index.html", suffix: "revue", hint: "Un dossier à envoyer." },
     options: [{ name: "include_hidden", label: "Inclure ce qui est masqué à l'écran", kind: "boolean", choices: [], value: null, required: false, main: true }],
   };
-  const groups = [{ id: "show", name: "Montrer", families: [{ id: "review", name: "Page à faire relire", hint: "", detail: "Une page.", formats: ["review"], extensions: [] }] }];
+  const groups = [{ id: "show", name: "Montrer", families: [{ id: "review", name: "Partager pour revue", hint: "", detail: "Une page.", formats: ["review"], extensions: [] }] }];
 
   it("montre la case « Inclure ce qui est masqué » et part sans feuille cochée", async () => {
     const exporter = fake(dialog({ formats: [review], groups, format: "review" }));

@@ -95,9 +95,14 @@ async function start() {
     file: files.run,
     openRecent: (path) => files.openStored(path.replace(/^\//, "")),
     // Sans projet (écran d'accueil), rien à exporter ni à imprimer, comme au bureau.
-    dialog: (name) => (props.dialog = name === "about" || props.backend.raw("ui_state").status.project ? name : null),
+    dialog(name) {
+      // Export en cours : sa fenêtre et sa progression restent à l'écran.
+      if (name && props.dialog && props.backend.raw("ui_export_status").state === "running") return;
+      props.dialog = name === "about" || props.backend.raw("ui_state").status.project ? name : null;
+    },
     exportFile: printer.exportFile,
     cancelExport: printer.cancelExport,
+    exportStatus: printer.exportStatus,
     print: printer.print,
     download: printer.downloadFile,
     startTask: tasks.start,
@@ -167,7 +172,7 @@ async function start() {
   // Sans projet ouvert, l'écran d'accueil remplace la vue (S25.1/REQ-01), comme au bureau.
   // Accès des essais (Playwright) et de la console : le document affiché.
   const doc = () => JSON.parse(app.call("web_document", "{}"));
-  window.plancraft = { app, backend: props.backend, storage, doc };
+  window.plancraft = { app, backend: props.backend, storage, rescues: files.rescues, doc };
   // Polices chargées dès le départ : un panneau monté plus tard (S24.2, import paresseux) ne
   // déclenche plus de requête après le chargement (REQ-04) et elles restent en cache (REQ-08).
   await Promise.all(

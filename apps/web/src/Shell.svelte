@@ -303,7 +303,10 @@
       backend.call("ui_close_dialog");
       return;
     }
+    // Imprimer et Exporter ferment d'eux-mêmes, sauf pendant un export (`export/keyboard.js`).
+    if (e.key === "Escape" && dialog) return;
     if (e.key === "Escape" && prefsOpen) {
+      e.preventDefault();
       prefsOpen = false;
       return;
     }
@@ -688,7 +691,7 @@
       <button type="button" class="close" onclick={() => backend.call("ui_close_dialog")}>{t("web-close")}</button>
     </div>
   {:else if dialog}
-    <div class="dialog-modal" role="dialog" aria-modal="true" tabindex="-1" use:modal>
+    <div class="dialog-modal" role="dialog" aria-modal="true" aria-label={t(dialog === "print" ? "print-dialog-title" : "export-dialog-title")} tabindex="-1" use:modal>
       {#if dialog === "print"}<PrintDialog {exporter} {t} />{:else}<ExportDialog {exporter} {t} />{/if}
     </div>
   {/if}

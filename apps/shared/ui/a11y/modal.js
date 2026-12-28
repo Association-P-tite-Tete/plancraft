@@ -11,6 +11,9 @@ function reached(node) {
 /** Fenêtres ouvertes, la dernière au-dessus : elle seule tient le clavier. */
 const stack = [];
 
+/** Une fenêtre est-elle posée par-dessus `node` ? */
+export const covered = (node) => stack.length > 0 && !stack.at(-1).contains(node);
+
 /** Action Svelte : `<div role="dialog" aria-modal="true" tabindex="-1" use:modal>`. */
 export function modal(node) {
   const before = document.activeElement;
@@ -21,9 +24,10 @@ export function modal(node) {
     if (stack.at(-1) !== node || e.key !== "Tab" || e.defaultPrevented) return;
     const all = reached(node);
     const at = document.activeElement;
-    const edge = e.shiftKey ? all[0] : all.at(-1);
-    if (at !== edge && at !== node && node.contains(at)) return;
-    if (at === node && !e.shiftKey && all.length) return;
+    // Le clavier peut être sur la fenêtre ou son titre, que Tab n'atteint pas : seule compte la
+    // présence d'un élément de la fenêtre plus loin dans le sens demandé.
+    const beyond = e.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
+    if (node.contains(at) && all.some((x) => at.compareDocumentPosition(x) & beyond)) return;
     e.preventDefault();
     (e.shiftKey ? all.at(-1) : all[0])?.focus();
   }

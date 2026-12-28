@@ -457,7 +457,7 @@ fn s14_17_dossier_de_revue() {
     assert!(page.contains("Maison") && page.contains("review-pdf"));
 }
 
-/// Page à faire relire : les feuilles dont le cartouche montre l'adresse du chantier sont connues
+/// « Partager pour revue » : les feuilles dont le cartouche montre l'adresse du chantier sont connues
 /// avant l'envoi.
 #[test]
 fn s14_17_feuilles_avec_adresse() {

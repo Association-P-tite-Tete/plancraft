@@ -61,13 +61,16 @@
   fieldset { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
   label { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-large); background: var(--surface-panel); cursor: pointer; }
   label:hover { background: var(--surface-hover); }
-  label:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  fieldset:not(.compact) label:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
   label input { position: absolute; top: 12px; left: 12px; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
   .page { display: grid; place-items: center; height: 140px; border-radius: var(--radius-small); background: var(--surface-plan); }
   img { max-width: 100%; max-height: 140px; }
-  .name { font-weight: 500; overflow-wrap: anywhere; }
+  .name { font-weight: 500; text-align: left; overflow-wrap: anywhere; }
   .compact { display: flex; flex-direction: column; gap: 2px; }
   .compact label { flex-direction: row; align-items: flex-start; padding: 4px 0; border: 0; background: none; box-shadow: none; }
   .compact input { position: static; flex: none; width: 16px; height: 16px; }
+  @media (pointer: coarse) {
+    .compact label { align-items: center; min-height: 44px; box-sizing: border-box; }
+  }
 </style>

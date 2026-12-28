@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import "./frame.css";
   import { buildRequest, initialValues, ready } from "./export.js";
+  import { dismiss, pressedOnce, takeFocus } from "./keyboard.js";
   import { createJob } from "./job.svelte.js";
   import Icon from "../Icon.svelte";
   import Done from "./Done.svelte";
@@ -22,6 +23,7 @@
   let checked = $state([]);
   let values = $state({});
   let printing = $state(false);
+  let title = $state(null);
   /** Phrase de fin d'une impression sur papier. */
   let sent = $state(null);
 
@@ -32,6 +34,7 @@
   let count = $derived(checked.length > 1 ? "print-dialog-print-many" : checked.length ? "print-dialog-print-one" : "print-dialog-print");
 
   onMount(() => {
+    takeFocus(title);
     (async () => {
       try {
         dialog = await exporter.dialog();
@@ -58,9 +61,11 @@
   }
 </script>
 
+<svelte:window onkeydown={(e) => dismiss(e, title, busy, exporter.close)} />
+
 <section class="export-window" data-export-dialog="print" aria-label={t("print-dialog-title")}>
   <header>
-    <h1>{t("print-dialog-title")}</h1>
+    <h1 tabindex="-1" bind:this={title}>{t("print-dialog-title")}</h1>
     <p>{t("print-dialog-subtitle")}</p>
   </header>
   {#if sent || job.written}
@@ -107,7 +112,7 @@
   {/if}
   <footer>
     {#if sent || job.written}
-      <button type="button" class="plain" data-action="close" onclick={() => exporter.close()}>{t("export-dialog-close")}</button>
+      <button type="button" class="plain" data-action="close" onclick={(e) => pressedOnce(e) && exporter.close()}>{t("export-dialog-close")}</button>
     {:else}
       {#if job.running && job.status.cancellable}
         <button type="button" data-action="cancel-export" onclick={job.cancel}>{t("export-dialog-cancel")}</button>
