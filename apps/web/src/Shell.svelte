@@ -95,7 +95,15 @@
   });
   // Relevés gardés en secours (S14.19), proposés à l'accueil : page rechargée, téléphone éteint.
   let rescued = $state([]);
-  const lookForRescues = () => rescue?.list().then((list) => (rescued = list)).catch(() => {});
+  // Page rechargée : le navigateur ne rend pas tout de suite le verrou de la page d'avant, et sa copie
+  // passe pour celle d'un autre onglet. La liste est donc relue pendant quelques secondes.
+  const LOCK_MS = 500;
+  function lookForRescues(more = 10) {
+    rescue?.list().then((list) => {
+      rescued = list;
+      if (list.held && more && !status?.project) setTimeout(() => lookForRescues(more - 1), LOCK_MS);
+    }).catch(() => {});
+  }
   $effect(() => {
     if (!status?.project) lookForRescues();
   });

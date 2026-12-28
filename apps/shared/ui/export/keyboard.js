@@ -20,3 +20,6 @@ export function dismiss(e, title, busy, close) {
 /** Faux pour le second clic d'un double clic : « Fermer » prend la place de « Imprimer », et ce
  *  clic-là fermerait la fenêtre avant qu'on ait lu la fin. */
 export const pressedOnce = (e) => e.detail < 2;
+
+/** Action Svelte : « Annuler » prend le clavier dès qu'il paraît, le bouton du départ étant coupé. */
+export const focused = (node) => node.focus();

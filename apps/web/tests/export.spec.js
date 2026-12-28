@@ -82,6 +82,24 @@ test("S14.22 REQ-02 à REQ-04, REQ-09 : DXF, SVG et PNG téléchargés sans rés
   expect(requests).toEqual([]);
 });
 
+/** Export en cours : le clavier part sur « Annuler », Tab reste dans la fenêtre et y revient, Échap
+ *  ne ferme rien. */
+async function tabStays(page, dialog) {
+  const cancel = dialog.locator("[data-action=cancel-export]");
+  await expect(cancel).toBeFocused();
+  for (const key of ["Tab", "Shift+Tab"]) {
+    let back = false;
+    for (let i = 0; i < 4 && !back; i++) {
+      await page.keyboard.press(key);
+      expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+      back = await cancel.evaluate((b) => b === document.activeElement);
+    }
+    expect(back).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(cancel).toBeFocused();
+}
+
 test("S14.22 REQ-11 : un export long montre sa progression et s'annule sans rien laisser", async ({ page }) => {
   await start(page);
   // Projet de référence (deux niveaux et une cave) mis sur des feuilles A0.
@@ -107,12 +125,14 @@ test("S14.22 REQ-11 : un export long montre sa progression et s'annule sans rien
 
   await dialog.locator("[data-action=export]").click();
   await expect(dialog.locator("[data-progress] progress")).toBeVisible();
-  await dialog.locator("[data-action=cancel-export]").click();
+  await tabStays(page, dialog);
+  await page.keyboard.press("Enter");
   await expect(dialog.locator("[data-export-notice]")).toContainText("Export annulé");
   const status = await page.evaluate(() => window.plancraft.backend.raw("ui_export_status"));
   expect(status.state).toBe("cancelled");
   expect(status.error.code).toBe("cancelled");
   await expect(dialog.locator("[data-progress]")).toHaveCount(0);
+  await expect(dialog.locator("h1")).toBeFocused();
 
   // Relancé jusqu'au bout : la page reste vivante pendant le calcul et le fichier est complet.
   const seen = page.evaluate(async () => {
@@ -148,6 +168,17 @@ test("S14.22 REQ-11 : un export long montre sa progression et s'annule sans rien
   await download.saveAs(path);
   expect(readFileSync(path).subarray(0, 4).toString()).toBe("%PDF");
   expect(downloads).toBe(1);
+
+  // « Partager pour revue » : mêmes feuilles, coupées pendant le travail.
+  await dialog.locator("[data-action=close]").click();
+  await page.locator("[data-file=export]").click();
+  const review = page.locator("[data-export-dialog=export]");
+  await review.locator("[data-family=review]").click();
+  await review.locator("[data-action=export]").click();
+  await tabStays(page, review);
+  await page.keyboard.press("Enter");
+  await expect(review.locator("[data-export-notice]")).toContainText("Export annulé");
+  await expect(review.locator("h1")).toBeFocused();
 });
 
 test("Ctrl+P ouvre le dialogue Imprimer de PlanCraft", async ({ page }) => {

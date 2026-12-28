@@ -294,12 +294,8 @@ export function pageFiles(app, backend, storage, onstored = () => {}, leave = ()
       rescue = null;
     }).catch(() => {});
 
-  /** Copies déjà cherchées depuis l'ouverture de la page. */
-  let looked = false;
-  const heldLocks = async () => new Set(((await navigator.locks?.query())?.held ?? []).map((l) => l.name));
-
   /** Copies à reprendre, la plus récente d'abord : `{ file, name, at, survey }`, `survey` si un relevé
-   *  y est en cours. Celles des autres onglets ouverts n'y sont pas. */
+   *  y est en cours. Celles des autres onglets ouverts n'y sont pas : `held` dit qu'il y en a. */
   async function rescues() {
     await copying.catch(() => {});
     if (rescue && rescue.doc !== status().doc) {
@@ -309,13 +305,8 @@ export function pageFiles(app, backend, storage, onstored = () => {}, leave = ()
       await new Promise((r) => setTimeout(r));
     }
     const files = await storage.list(storage.RESCUE).catch(() => []);
-    // Page rechargée : le navigateur ne rend pas tout de suite les verrous de la page d'avant.
-    let held = await heldLocks();
-    for (let i = 0; i < 8 && !looked && files.some((f) => held.has(f)); i++) {
-      await new Promise((r) => setTimeout(r, 100));
-      held = await heldLocks();
-    }
-    looked = true;
+    const locks = files.length ? await navigator.locks?.query() : null;
+    const held = new Set((locks?.held ?? []).map((l) => l.name));
     const out = [];
     for (const file of files) {
       if (held.has(file)) continue;
@@ -329,7 +320,9 @@ export function pageFiles(app, backend, storage, onstored = () => {}, leave = ()
         // Retirée entre-temps par un autre onglet.
       }
     }
-    return out.sort((a, b) => b.at - a.at);
+    out.sort((a, b) => b.at - a.at);
+    out.held = files.some((f) => held.has(f));
+    return out;
   }
 
   const rescuedName = (file) => file.slice(file.indexOf(" ") + 1);

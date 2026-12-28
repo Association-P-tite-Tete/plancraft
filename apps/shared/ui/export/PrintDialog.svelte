@@ -1,10 +1,10 @@
 <script>
   // Fenêtre Imprimer (S24.16) : les feuilles du projet, sur papier ou dans un PDF, même composant
   // dans le bureau et le navigateur (INV-2). `exporter` est fourni par la coquille.
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import "./frame.css";
   import { buildRequest, initialValues, ready } from "./export.js";
-  import { dismiss, pressedOnce, takeFocus } from "./keyboard.js";
+  import { dismiss, focused, pressedOnce, takeFocus } from "./keyboard.js";
   import { createJob } from "./job.svelte.js";
   import Icon from "../Icon.svelte";
   import Done from "./Done.svelte";
@@ -46,6 +46,12 @@
     })();
     return job.stop;
   });
+
+  async function cancel() {
+    await job.cancel();
+    await tick();
+    title.focus();
+  }
 
   async function print() {
     job.reset();
@@ -115,7 +121,7 @@
       <button type="button" class="plain" data-action="close" onclick={(e) => pressedOnce(e) && exporter.close()}>{t("export-dialog-close")}</button>
     {:else}
       {#if job.running && job.status.cancellable}
-        <button type="button" data-action="cancel-export" onclick={job.cancel}>{t("export-dialog-cancel")}</button>
+        <button type="button" data-action="cancel-export" use:focused onclick={cancel}>{t("export-dialog-cancel")}</button>
       {:else}
         <button type="button" data-action="close" disabled={busy} onclick={() => exporter.close()}>{t("export-dialog-cancel")}</button>
       {/if}

@@ -3,9 +3,9 @@
 
 const REACHED = 'a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])';
 
-/** Éléments de `node` que Tab atteint, dans l'ordre. */
+/** Éléments de `node` que Tab atteint, dans l'ordre ; ceux d'un `fieldset` coupé n'en sont pas. */
 function reached(node) {
-  return [...node.querySelectorAll(REACHED)].filter((e) => !e.disabled && e.tabIndex >= 0 && e.getClientRects().length > 0);
+  return [...node.querySelectorAll(REACHED)].filter((e) => !e.matches(":disabled") && e.tabIndex >= 0 && e.getClientRects().length > 0);
 }
 
 /** Fenêtres ouvertes, la dernière au-dessus : elle seule tient le clavier. */

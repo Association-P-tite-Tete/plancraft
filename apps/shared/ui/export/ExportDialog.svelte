@@ -6,7 +6,7 @@
   import { onMount, tick } from "svelte";
   import "./frame.css";
   import { buildRequest, initialValues, ready } from "./export.js";
-  import { dismiss, pressedOnce, takeFocus } from "./keyboard.js";
+  import { dismiss, focused, pressedOnce, takeFocus } from "./keyboard.js";
   import { createJob } from "./job.svelte.js";
   import Icon from "../Icon.svelte";
   import Segmented from "../Segmented.svelte";
@@ -42,6 +42,12 @@
     if (f !== family) choose(f.formats[0]);
     await tick();
     if (side.offsetTop > side.previousElementSibling.offsetTop) side.scrollIntoView({ block: "start" });
+  }
+
+  async function cancel() {
+    await job.cancel();
+    await tick();
+    title.focus();
   }
 
   async function again() {
@@ -138,7 +144,7 @@
       <button type="button" class="plain" data-action="close" onclick={(e) => pressedOnce(e) && exporter.close()}>{t("export-dialog-close")}</button>
     {:else}
       {#if job.running && job.status.cancellable}
-        <button type="button" data-action="cancel-export" onclick={job.cancel}>{t("export-dialog-cancel")}</button>
+        <button type="button" data-action="cancel-export" use:focused onclick={cancel}>{t("export-dialog-cancel")}</button>
       {:else}
         <button type="button" data-action="close" disabled={job.running} onclick={() => exporter.close()}>{t("export-dialog-cancel")}</button>
       {/if}
