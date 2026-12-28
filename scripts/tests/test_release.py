@@ -2,8 +2,12 @@
 
 Les fichiers de version sont recopiés dans un dossier temporaire ; aucun test n'appelle GitHub.
 """
+import base64
+import datetime
 import json
 import pathlib
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -128,6 +132,97 @@ class Sbom(unittest.TestCase):
 
     def test_req10_sans_npm_refuse(self):
         self.assertEqual(release.check_sbom(self.RUST), ["aucun composant pkg:npm"])
+
+
+class Manifeste(unittest.TestCase):
+    """S25.8/REQ-08 : latest.json, lu par les applications installées."""
+
+    def setUp(self):
+        root = pathlib.Path(tempfile.mkdtemp())
+        self.dist, self.sigs = root / "dist", root / "sigs"
+        self.dist.mkdir()
+        self.sigs.mkdir()
+        for name in ("PlanCraft_0.2.0_amd64.AppImage", "PlanCraft_0.2.0_x64-setup.exe",
+                     "PlanCraft_0.2.0_x64_en-US.msi", "PlanCraft_0.2.0_universal.app.tar.gz"):
+            (self.dist / name).write_text(name)
+            (self.sigs / f"{name}.sig").write_text(base64.b64encode(name.encode()).decode())
+        # Autres fichiers de la version : ignorés.
+        for name in ("PlanCraft_0.2.0_amd64.deb", "PlanCraft_0.2.0_universal.dmg", "plancraft-web-v0.2.0.tar.gz"):
+            (self.dist / name).write_text(name)
+
+    def build(self, tag="v0.2.0", comment="timestamp:1\tfile:x\tversion:0.2.0"):
+        seen = []
+
+        def verify(package, signature, pubkey):
+            seen.append((package.name, signature.decode(), pubkey.decode()))
+            return comment
+        now = datetime.datetime(2026, 1, 2, tzinfo=datetime.timezone.utc)
+        return release.update_manifest(tag, "o/r", self.dist, self.sigs, base64.b64encode(b"cle").decode(), now, verify), seen
+
+    def test_req08_manifeste_complet(self):
+        m, seen = self.build()
+        self.assertEqual(m["version"], "0.2.0")
+        self.assertEqual(m["notes"], "https://github.com/o/r/releases/tag/v0.2.0")
+        self.assertEqual(m["pub_date"], "2026-01-02T00:00:00Z")
+        url = "https://github.com/o/r/releases/download/v0.2.0/PlanCraft_0.2.0_"
+        self.assertEqual({k: v["url"].removeprefix(url) for k, v in m["platforms"].items()}, {
+            "linux-x86_64": "amd64.AppImage",
+            "windows-x86_64": "x64-setup.exe",
+            "windows-x86_64-nsis": "x64-setup.exe",
+            "windows-x86_64-msi": "x64_en-US.msi",
+            "darwin-aarch64": "universal.app.tar.gz",
+            "darwin-x86_64": "universal.app.tar.gz",
+        })
+        # Chaque paquet est contrôlé avec sa signature et la clé publique de l'application.
+        self.assertEqual(len(seen), 4)
+        for name, signature, pubkey in seen:
+            self.assertEqual(name, signature)
+            self.assertEqual(pubkey, "cle")
+
+    def test_req08_incomplet_refuse(self):
+        (self.sigs / "PlanCraft_0.2.0_x64_en-US.msi.sig").unlink()
+        with self.assertRaisesRegex(ValueError, "msi.sig manque"):
+            self.build()
+        (self.dist / "PlanCraft_0.2.0_amd64.AppImage").unlink()
+        with self.assertRaisesRegex(ValueError, "0 trouvé"):
+            self.build()
+
+    def test_req08_autre_version_refusee(self):
+        with self.assertRaisesRegex(ValueError, "autre version"):
+            self.build(comment="timestamp:1\tfile:x\tversion:0.2.01")
+
+    def test_req08_cle_publique_seulement(self):
+        def key(comment, raw):
+            return base64.b64encode(f"{comment}\n{base64.b64encode(raw).decode()}\n".encode()).decode()
+        good = key("untrusted comment: minisign public key: 0123", b"Ed" + bytes(40))
+        self.assertEqual(release.update_pubkey(good), good)
+        self.assertEqual(release.update_pubkey(""), "")
+        for bad in (key("untrusted comment: rsign encrypted secret key", bytes(158)),
+                    key("untrusted comment: minisign public key: 0123", bytes(158)),
+                    key("untrusted comment: rsign encrypted secret key", b"Ed" + bytes(40)),
+                    good + "\n", "RWQ", "é"):
+            with self.assertRaisesRegex(ValueError, "pubkey"):
+                release.update_pubkey(bad)
+        # Celle de l'application.
+        release.update_pubkey()
+
+    @unittest.skipUnless(shutil.which("minisign"), "outil minisign absent")
+    def test_req08_signature_controlee_par_minisign(self):
+        root = pathlib.Path(tempfile.mkdtemp())
+        for key in ("a", "b"):
+            subprocess.run(["minisign", "-G", "-W", "-p", root / f"{key}.pub", "-s", root / f"{key}.key"],
+                           check=True, capture_output=True)
+        package = root / "paquet"
+        package.write_text("contenu")
+        subprocess.run(["minisign", "-S", "-s", root / "a.key", "-m", package, "-x", root / "sig",
+                        "-t", "version:0.2.0"], check=True, capture_output=True)
+        sig = (root / "sig").read_bytes()
+        self.assertEqual(release._minisign(package, sig, (root / "a.pub").read_bytes()), "version:0.2.0")
+        with self.assertRaises(ValueError):
+            release._minisign(package, sig, (root / "b.pub").read_bytes())
+        package.write_text("autre contenu")
+        with self.assertRaises(ValueError):
+            release._minisign(package, sig, (root / "a.pub").read_bytes())
 
 
 if __name__ == "__main__":

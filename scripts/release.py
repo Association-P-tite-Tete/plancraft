@@ -16,17 +16,24 @@ Sous-commandes :
   merge-sbom <sortie> <entrée>...  REQ-10 : un SBOM CycloneDX unique de l'application de bureau
                                    (composants Rust et npm), sans doublons.
   check-sbom <fichier>             REQ-10 : le SBOM contient des composants cargo et npm.
+  update-manifest <étiquette> --sigs D [--dist D] [--out F]
+                                   S25.8/REQ-08 : contrôle la signature de chaque paquet de mise à
+                                   jour (outil `minisign`), puis écrit latest.json, que lit
+                                   l'application installée.
 
-Aucune dépendance hors bibliothèque standard.
+Aucune dépendance hors bibliothèque standard, sauf `minisign` pour update-manifest.
 """
 from __future__ import annotations
 
 import argparse
+import base64
+import datetime
 import json
 import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 import uuid
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -229,6 +236,92 @@ def check_sbom(doc: dict) -> list[str]:
     return errors
 
 
+# --- Mises à jour de l'application (S25.8) ------------------------------------------------------
+
+# Clé du manifeste → fin du nom du paquet. L'application cherche d'abord la clé de
+# son paquet (`windows-x86_64-msi`), puis celle du système. Le DEB prend la clé du système : il
+# annonce la version, sans l'installer.
+UPDATE_PACKAGES = {
+    "linux-x86_64": ".AppImage",
+    "windows-x86_64": "-setup.exe",
+    "windows-x86_64-nsis": "-setup.exe",
+    "windows-x86_64-msi": ".msi",
+    "darwin-aarch64": "_universal.app.tar.gz",
+    "darwin-x86_64": "_universal.app.tar.gz",
+}
+
+
+def update_pubkey(text: str | None = None) -> str:
+    """Clé publique des mises à jour (`text`, sinon celle de tauri.conf.json), en base64 ; vide sans
+    clé. ValueError si ce n'est pas une clé publique : la clé privée se présente presque pareil."""
+    if text is None:
+        conf = json.loads((ROOT / "apps/desktop/tauri.conf.json").read_text(encoding="utf-8"))
+        text = conf["plugins"]["updater"]["pubkey"]
+    if not text:
+        return ""
+    try:
+        lines = base64.b64decode(text, validate=True).decode("ascii").splitlines()
+        comment, key = lines
+        raw = base64.b64decode(key, validate=True)
+    except ValueError:
+        raise ValueError("pubkey : illisible, clé publique de Tauri attendue") from None
+    # 42 octets : « Ed », identifiant de 8 octets, clé Ed25519 de 32 octets.
+    if not comment.startswith("untrusted comment: minisign public key") or len(raw) != 42 or raw[:2] != b"Ed":
+        raise ValueError("pubkey : ce n'est pas une clé publique ; si c'est la clé privée, elle est à remplacer")
+    return text
+
+
+def _minisign(package: pathlib.Path, signature: bytes, pubkey: bytes) -> str:
+    """Contrôle une signature et rend son commentaire signé ; ValueError si elle est fausse."""
+    with tempfile.TemporaryDirectory() as tmp:
+        sig, pub = pathlib.Path(tmp, "sig"), pathlib.Path(tmp, "pub")
+        sig.write_bytes(signature)
+        pub.write_bytes(pubkey)
+        r = subprocess.run(["minisign", "-V", "-Q", "-p", pub, "-x", sig, "-m", package],
+                           capture_output=True, text=True)
+    if r.returncode != 0:
+        raise ValueError(f"{package.name} : signature de mise à jour refusée ({r.stderr.strip()})")
+    return r.stdout.strip()
+
+
+def update_manifest(tag: str, repo: str, dist: pathlib.Path, sigs: pathlib.Path, pubkey: str,
+                    now: datetime.datetime | None = None, verify=_minisign) -> dict:
+    """Manifeste de `tag` ; `pubkey` : clé publique de l'application, en base64. ValueError si un paquet ou une signature manque, est en double, ne
+    correspond pas à la clé publique de l'application ou a été signé pour une autre version."""
+    m = TAG_RE.match(tag)
+    if not m:
+        raise ValueError(f"étiquette « {tag} » : attendu vX.Y.Z")
+    version = m.group(1)
+    platforms, done = {}, {}
+    for key, suffix in UPDATE_PACKAGES.items():
+        found = sorted(dist.glob(f"*{suffix}"))
+        if len(found) != 1:
+            raise ValueError(f"{key} : un paquet « *{suffix} » attendu, {len(found)} trouvé(s)")
+        package = found[0]
+        if package not in done:
+            sig = sigs / f"{package.name}.sig"
+            if not sig.is_file():
+                raise ValueError(f"{key} : {sig.name} manque")
+            text = sig.read_text(encoding="ascii").strip()
+            comment = verify(package, base64.b64decode(text), base64.b64decode(pubkey))
+            # Version signée avec le paquet : l'application refuse un ancien paquet annoncé sous un
+            # numéro plus récent.
+            if f"version:{version}" not in comment.split():
+                raise ValueError(f"{package.name} : signé pour une autre version ({comment})")
+            done[package] = text
+        platforms[key] = {
+            "signature": done[package],
+            "url": f"https://github.com/{repo}/releases/download/{tag}/{package.name}",
+        }
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    return {
+        "version": version,
+        "notes": f"https://github.com/{repo}/releases/tag/{tag}",
+        "pub_date": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "platforms": platforms,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -249,6 +342,13 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--version", default="0.0.0")
     a = sub.add_parser("check-sbom")
     a.add_argument("file")
+    a = sub.add_parser("update-manifest")
+    a.add_argument("tag")
+    a.add_argument("--repo", default="Association-P-tite-Tete/plancraft")
+    a.add_argument("--dist", default="dist", help="dossier des paquets publiés")
+    a.add_argument("--sigs", required=True, help="dossier des .sig")
+    a.add_argument("--pubkey", help="fichier de la clé publique d'un essai (sinon celle de tauri.conf.json)")
+    a.add_argument("--out", default="latest.json")
     args = ap.parse_args(argv)
 
     if args.cmd == "check-version":
@@ -289,6 +389,20 @@ def main(argv: list[str] | None = None) -> int:
         for e in errors:
             print(f"::error::{args.file} : {e}")
         return 1 if errors else 0
+    if args.cmd == "update-manifest":
+        if args.pubkey:
+            pubkey = pathlib.Path(args.pubkey).read_text(encoding="ascii").strip()
+        else:
+            pubkey = None
+        try:
+            pubkey = update_pubkey(pubkey)
+            manifest = update_manifest(args.tag, args.repo, pathlib.Path(args.dist), pathlib.Path(args.sigs), pubkey)
+        except ValueError as e:
+            print(f"::error::{e}")
+            return 1
+        pathlib.Path(args.out).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        print(f"{args.out} : version {manifest['version']}, {', '.join(manifest['platforms'])}")
+        return 0
     return 2
 
 

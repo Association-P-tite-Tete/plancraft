@@ -138,6 +138,7 @@ fn published(commands: &Value) -> Vec<Value> {
                 && !plancraft_commands::prefs::INTERFACE_ONLY.contains(&name)
                 && !plancraft_commands::keymap::INTERFACE_ONLY.contains(&name)
                 && !plancraft_commands::assistant::INTERFACE_ONLY.contains(&name)
+                && !plancraft_commands::update::INTERFACE_ONLY.contains(&name)
         })
         .cloned()
         .collect()

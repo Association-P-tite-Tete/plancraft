@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Cherche une version plus récente de PlanCraft ; n'envoie que la version, le système et l'architecture.",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "not_applicable",
+    "update_unreachable"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "title": "CheckInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "available": {
+        "description": "Une version plus récente est publiée.",
+        "type": "boolean"
+      },
+      "notes_url": {
+        "description": "Page de ses notes.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "version": {
+        "description": "Son numéro.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "available"
+    ],
+    "title": "CheckOutput",
+    "type": "object"
+  },
+  "title": "update.check"
+}

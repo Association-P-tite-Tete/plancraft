@@ -229,6 +229,10 @@ pub struct DetachedExport {
 }
 
 impl ExportJob {
+    pub(crate) fn state(&self) -> ExportState {
+        self.status().state
+    }
+
     fn status(&self) -> std::sync::MutexGuard<'_, ExportStatus> {
         self.status.lock().unwrap_or_else(|e| e.into_inner())
     }

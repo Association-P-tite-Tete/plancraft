@@ -3797,7 +3797,7 @@ lit les préférences sans régler le poste.
 
 ## prefs.schema
 
-- En bref : entrée `{}` ; sortie `{schema, groups: [{id, label_key, keys}]}` ; 16 préférences (dont `country`, pays des nouveaux projets, S25.1), chacune avec `default` et `x-plancraft-label` (clé `prefs-<clé>`) ; groupes Général, Unités, Apparence, Sauvegarde, Dessin, Fichiers
+- En bref : entrée `{}` ; sortie `{schema, groups: [{id, label_key, keys}]}` ; 17 préférences (dont `country`, pays des nouveaux projets, S25.1), chacune avec `default` et `x-plancraft-label` (clé `prefs-<clé>`) ; groupes Général, Unités, Apparence, Sauvegarde, Dessin, Fichiers, Mises à jour
 - Story : S25.2
 
 ## prefs.get
@@ -3817,6 +3817,25 @@ lit les préférences sans régler le poste.
 - En bref : entrée `{keys?}` (absentes ou vides : toutes) ; remet les clés à leur valeur par défaut ; sortie `{values, defaults}`
 - Erreurs : `invalid_input`, `storage_failed`
 - Story : S25.2
+
+# Domaine update : Mises à jour de l'application
+
+Mises à jour signées de l'application de bureau (S25.8). L'hôte fournit le service (trait `Updater`) :
+extension de Tauri dans l'application, lecture seule du manifeste dans la CLI, aucun dans le
+navigateur ni sur le serveur MCP, où ces commandes ne sont pas des outils. Le manifeste est
+`latest.json` de la dernière version publiée sur GitHub ; un brouillon n'y est pas.
+
+## update.check
+
+- En bref : entrée `{}` ; sortie `{available, version?, notes_url?}` ; une requête, qui ne porte que la version, le système et l'architecture, abandonnée après 10 s ; aucune requête si la préférence `updates.check` est inactive ; lecture seule
+- Erreurs : `update_unreachable` ; `not_applicable` (`reason` : `host`, pas de service ici ; `disabled`, préférence inactive)
+- Story : S25.8
+
+## update.install
+
+- En bref : entrée `{version}`, celle que `update.check` annonce ; sortie `{installed, restart_required}` ; télécharge le paquet, contrôle sa signature et remplace l'application ; appelée seulement par le bouton Installer du bandeau ; sous Windows, l'installateur ferme puis relance l'application
+- Erreurs : `unsaved_changes` (projet modifié, avant le téléchargement ou juste avant le remplacement), `update_signature_invalid` (rien n'est installé), `update_unreachable`, `not_applicable` (`manual` : paquet DEB, dossier protégé)
+- Story : S25.8
 
 # Domaine keymap : Raccourcis clavier
 

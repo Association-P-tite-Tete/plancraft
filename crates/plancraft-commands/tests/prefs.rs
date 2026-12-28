@@ -50,7 +50,7 @@ fn app_json(env: &TestEnv) -> Option<Value> {
         .map(|b| serde_json::from_slice(b).unwrap())
 }
 
-const KEYS: usize = 16;
+const KEYS: usize = 17;
 
 #[test]
 fn req01_schema_unique() {

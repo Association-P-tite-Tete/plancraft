@@ -40,6 +40,7 @@ pub mod structure;
 mod sun;
 pub mod task;
 pub mod touch;
+pub mod update;
 pub mod views;
 
 use std::collections::BTreeMap;
@@ -121,6 +122,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "crash-",
     "drop-",
     "model-import-",
+    "update-",
     "diagnostic-type-",
     "survey-",
     "diagnostic-status-",
@@ -493,6 +495,8 @@ pub struct Desktop {
     export: Arc<export::ExportJob>,
     /// Tâche longue d'un panneau (S24.15).
     task: Arc<task::TaskJob>,
+    /// Recherche ou installation d'une nouvelle version (S25.8).
+    update: Arc<update::UpdateJob>,
     /// Minuterie de la sauvegarde automatique (S01.7), de `begin_session` à `end_session`.
     #[cfg(not(target_arch = "wasm32"))]
     autosave: Option<autosave::Timer>,
@@ -643,6 +647,7 @@ impl Desktop {
             help: Default::default(),
             export: Arc::default(),
             task: Arc::default(),
+            update: Arc::default(),
             #[cfg(not(target_arch = "wasm32"))]
             autosave: None,
             #[cfg(not(target_arch = "wasm32"))]
@@ -736,6 +741,12 @@ impl Desktop {
         let values = self.execute("prefs.get", json!({}))?;
         form["values"] = values["values"].clone();
         form["defaults"] = values["defaults"].clone();
+        // Sans service de mise à jour (navigateur), son réglage n'aurait aucun effet (S25.8).
+        if self.ws().updater().is_none() {
+            if let Some(groups) = form["groups"].as_array_mut() {
+                groups.retain(|g| g["id"] != "updates");
+            }
+        }
         Ok(form)
     }
 
@@ -785,7 +796,19 @@ impl Desktop {
     }
 
     /// Exécute une commande du registre avec l'origine `ui` et la note au journal.
+    /// Les commandes `update.*` n'y passent pas : elles joignent le réseau et tournent dans leur
+    /// fil, demandées par le menu et le bandeau ([`Self::update_check`], [`Self::update_install`]).
+    /// Sans service de mise à jour (navigateur), elles répondent `not_applicable`.
     pub fn execute(&mut self, name: &str, input: Value) -> Result<Value, UiError> {
+        if plancraft_commands::update::INTERFACE_ONLY.contains(&name)
+            && self.ws().updater().is_some()
+        {
+            return Err(self.ui_error(
+                "command_not_found",
+                "error-command-not-found",
+                json!({ "name": name }),
+            ));
+        }
         if self.settles_sun(name) {
             // Un refus (projet fermé, lieu retiré) n'empêche pas la commande demandée.
             let _ = self.settle_sun();
@@ -973,6 +996,8 @@ impl Desktop {
     /// Fermeture normale de l'application : arrête la sauvegarde automatique, écriture en cours
     /// comprise, puis retire la marque de session.
     pub fn end_session(&mut self) {
+        // Remplacement de l'application en cours (S25.8) : il se termine, aucun autre ne commence.
+        self.update_close();
         #[cfg(not(target_arch = "wasm32"))]
         {
             self.autosave = None;

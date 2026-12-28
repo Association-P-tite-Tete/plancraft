@@ -311,3 +311,14 @@ error-survey-not-closed = The room does not close: { $gap_mm } mm remain. Retake
 error-survey-crosses = The measured walls do not form a room: check the angles and which way you went around.
 error-survey-closed = The room is already closed: finish the survey, or retake the last measurement.
 error-survey-empty = The survey has no measurement yet.
+
+# Updates (S25.8)
+error-not-applicable = { $reason ->
+    [disabled] The search for updates is turned off in Preferences.
+    [manual] PlanCraft cannot update itself here: download the new version from its notes.
+    [busy] An export is running: wait until it ends, then start the installation again.
+   *[host] This copy of PlanCraft does not update itself.
+}
+error-update-unreachable = The update service cannot be reached. Check the connection, then try again.
+error-update-signature-invalid = Update refused: its signature is not PlanCraft's. Nothing was installed.
+error-unsaved-changes = Save the project "{ $name }" first, then start the installation again.

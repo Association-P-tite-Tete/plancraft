@@ -77,6 +77,32 @@ pub fn run(app: &AppHandle, name: &str) {
             report(app, r);
         }
         "cheatsheet" => cheatsheet(app),
+        // Mises à jour (S25.8) : menu Aide, puis boutons du bandeau.
+        "update_check" => {
+            s.desktop().update_check(true);
+            s.refresh();
+        }
+        "update_install" => {
+            let r = s.desktop().update_install();
+            report(app, r);
+        }
+        "update_later" => {
+            s.desktop().update_later();
+            s.refresh();
+        }
+        "update_notes" => {
+            let url = s.desktop().update_notice().and_then(|n| n.notes_url);
+            if let Some(url) = url {
+                open_external(&url);
+            }
+        }
+        "update_restart" => {
+            let app2 = app.clone();
+            confirm_close(app, move || {
+                let _ = shell(&app2).desktop().close();
+                app2.request_restart();
+            });
+        }
         "save" => save(app, |_| {}),
         "save_as" => save_as(app, |_| {}),
         // Ctrl+W : l'onglet de la vue ; le projet seulement s'il ne reste que le plan.
@@ -257,8 +283,14 @@ fn save_as(app: &AppHandle, done: impl FnOnce(bool) + Send + 'static) {
 
 /// Projet non modifié : `then` tout de suite. Sinon : Enregistrer (puis `then` si
 /// l'enregistrement a réussi), Ne pas enregistrer (`then`), Annuler (rien).
+///
+/// Pendant que la mise à jour remplace les fichiers de l'application, rien : le bandeau le dit, et
+/// cela dure un instant.
 pub fn confirm_close(app: &AppHandle, then: impl FnOnce() + Send + 'static) {
     let s = shell(app);
+    if s.desktop().update_writing() {
+        return;
+    }
     let (modified, name) = {
         let d = s.desktop();
         (d.modified(), d.status().project.unwrap_or_default())

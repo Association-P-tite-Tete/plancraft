@@ -14,6 +14,7 @@ mod layout;
 #[cfg(target_os = "linux")]
 mod linux;
 mod menu;
+mod updater;
 mod view;
 
 use std::collections::BTreeMap;
@@ -62,6 +63,8 @@ pub struct Shell {
     menu_top: std::sync::atomic::AtomicU32,
     /// Hauteur du bandeau de proposition (S14.13), en pixels logiques × 100.
     band: std::sync::atomic::AtomicU32,
+    /// Hauteur du bandeau de mise à jour (S25.8), en pixels logiques × 100.
+    notice: std::sync::atomic::AtomicU32,
     /// Un projet est affiché : sinon l'écran d'accueil prend la place de la vue (S25.1/REQ-01).
     open: AtomicBool,
     /// Agrandissement du texte du système, × 100 (S14.14/REQ-06) ; 0 tant qu'il n'est pas mesuré.
@@ -81,11 +84,13 @@ impl Shell {
         let (s, k) = (window.inner_size().ok()?, window.scale_factor().ok()?);
         let top = f64::from(self.menu_top.load(Ordering::SeqCst)) / 100.0;
         let band = f64::from(self.band.load(Ordering::SeqCst)) / 100.0;
+        let notice = f64::from(self.notice.load(Ordering::SeqCst)) / 100.0;
         let text = f64::from(self.text_scale.load(Ordering::SeqCst)) / 100.0;
         Some(
             Layout::new(s.width, s.height, k)
                 .with_top(top)
                 .with_text(text)
+                .with_notice(notice)
                 .with_band(band),
         )
     }
@@ -155,16 +160,18 @@ impl Shell {
         }
     }
 
-    /// Redessine la vue et prévient les panneaux. Le bandeau de proposition (S14.13) apparaît,
-    /// grandit ou disparaît : la vue et les panneaux sont replacés.
+    /// Redessine la vue et prévient les panneaux. Le bandeau de proposition (S14.13) ou de mise à
+    /// jour (S25.8) apparaît, grandit ou disparaît : la vue et les panneaux sont replacés.
     pub fn refresh(&self) {
         // Notés sous le verrou du cœur : l'ordre des écritures est celui des changements.
         let moved = {
             let d = self.desktop();
             let open = d.doc().is_some();
             let band = (d.band_height() * 100.0) as u32;
+            let notice = (d.update_height() * 100.0) as u32;
+            let noticed = self.notice.swap(notice, Ordering::SeqCst) != notice;
             let switched = self.open.swap(open, Ordering::SeqCst) != open;
-            self.band.swap(band, Ordering::SeqCst) != band || switched
+            self.band.swap(band, Ordering::SeqCst) != band || switched || noticed
         };
         self.dirty.store(true, Ordering::SeqCst);
         if let Some(app) = self.app.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
@@ -317,6 +324,8 @@ struct UiState {
     help: plancraft_desktop::help::HelpRequest,
     /// Proposition en attente et demande à l'assistant (S14.13).
     proposal: plancraft_desktop::proposal::BandState,
+    /// Bandeau de mise à jour (S25.8).
+    update: Option<plancraft_desktop::update::Notice>,
 }
 
 #[tauri::command]
@@ -352,6 +361,7 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
         sheet_edit: d.sheet_state(),
         help: d.help_state().clone(),
         proposal: d.proposal_state(),
+        update: d.update_notice(),
     })
 }
 
@@ -948,6 +958,7 @@ fn main() {
         app: Mutex::new(None),
         menu_top: Default::default(),
         band: Default::default(),
+        notice: Default::default(),
         open: Default::default(),
         text_scale: Default::default(),
         #[cfg(target_os = "linux")]
@@ -977,6 +988,7 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(shell.clone())
         .invoke_handler(tauri::generate_handler![
             ui_state,
@@ -1169,7 +1181,18 @@ fn main() {
             for path in file_arguments(&args, &cwd) {
                 actions::open_path(app.handle(), &path);
             }
-            // Changements faits par l'assistant : vue et panneaux suivent.
+            // Nouvelle version cherchée une fois, sans attendre la réponse (S25.8/REQ-01). Pas
+            // pendant l'essai de démarrage : ses clics visent une fenêtre sans bandeau.
+            let session = shell.desktop().session_mark();
+            if let Some(service) = updater::Service::new(app.handle(), session) {
+                let mut desktop = shell.desktop();
+                desktop.set_updater(Arc::new(service));
+                if shell.smoke.is_none() {
+                    desktop.update_check(false);
+                }
+            }
+            // Changements faits par l'assistant ou par un fil (recherche d'une nouvelle version) :
+            // vue et panneaux suivent.
             let (s, counter) = (shell.clone(), shell.desktop().generation_counter());
             std::thread::spawn(move || {
                 let mut seen = counter.load(Ordering::SeqCst);

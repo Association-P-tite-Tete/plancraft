@@ -581,6 +581,8 @@ pub struct Workspace {
     previewer: Option<crate::confirm::Previewer>,
     /// Fournisseur imposé à `assistant.ask` à la place de celui réglé (S14.13, tests).
     assistant: Option<Arc<dyn crate::assistant::AssistantProvider>>,
+    /// Service de mise à jour de l'hôte (S25.8) ; absent dans le navigateur.
+    updater: Option<Arc<dyn crate::update::Updater>>,
 }
 
 impl Workspace {
@@ -610,6 +612,7 @@ impl Workspace {
             clipboard: None,
             previewer: None,
             assistant: None,
+            updater: None,
         }
     }
 
@@ -682,6 +685,16 @@ impl Workspace {
     /// Rendu des aperçus branché, s'il y en a un.
     pub fn previewer(&self) -> Option<&crate::confirm::Previewer> {
         self.previewer.as_ref()
+    }
+
+    /// Branche le service de mise à jour de l'hôte (S25.8).
+    pub fn set_updater(&mut self, updater: Option<Arc<dyn crate::update::Updater>>) {
+        self.updater = updater;
+    }
+
+    /// Service de mise à jour branché, s'il y en a un.
+    pub fn updater(&self) -> Option<&Arc<dyn crate::update::Updater>> {
+        self.updater.as_ref()
     }
 
     /// Impose le fournisseur de `assistant.ask` (S14.13) ; `None` : celui réglé par
@@ -1089,6 +1102,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::theme::register(reg)?;
     crate::language::register(reg)?;
     crate::prefs::register(reg)?;
+    crate::update::register(reg)?;
     crate::keymap::register(reg)?;
     crate::recent::register(reg)?;
     crate::icon::register(reg)?;

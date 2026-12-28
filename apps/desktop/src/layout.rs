@@ -36,6 +36,8 @@ pub struct Layout {
     /// Hauteur (pixels logiques) du bandeau de proposition, au-dessus de la barre de commande
     /// (S14.13) ; 0 sans proposition ni demande.
     band: f64,
+    /// Hauteur (pixels logiques) du bandeau de mise à jour, au-dessus de la barre d'état (S25.8).
+    notice: f64,
     /// Agrandissement du texte demandé au système (S14.14/REQ-06) : 1 par défaut.
     text: f64,
 }
@@ -48,6 +50,7 @@ impl Layout {
             scale: if scale > 0.0 { scale } else { 1.0 },
             top: 0.0,
             band: 0.0,
+            notice: 0.0,
             text: 1.0,
         }
     }
@@ -69,9 +72,16 @@ impl Layout {
         self
     }
 
+    /// Avec un bandeau de mise à jour de `notice` pixels logiques au texte normal, sur toute la
+    /// largeur. À appeler après [`Self::with_text`].
+    pub fn with_notice(mut self, notice: f64) -> Self {
+        self.notice = self.tall(notice.max(0.0));
+        self
+    }
+
     /// Avec un bandeau de `band` pixels logiques au texte normal, agrandi comme les autres
     /// bandes et pris sur la vue, au plus la moitié de sa hauteur. À appeler après
-    /// [`Self::with_top`] et [`Self::with_text`].
+    /// [`Self::with_top`], [`Self::with_text`] et [`Self::with_notice`].
     pub fn with_band(mut self, band: f64) -> Self {
         let free = self.logical().1 - self.bars();
         self.band = self.tall(band).clamp(0.0, (free / 2.0).max(0.0));
@@ -80,7 +90,12 @@ impl Layout {
 
     /// Hauteur des bandes fixes au-dessus et au-dessous de la vue.
     fn bars(&self) -> f64 {
-        self.tall(TOOLBAR) + self.tall(VIEWS) + self.tall(STATUS) + self.tall(COMMANDBAR)
+        self.tall(TOOLBAR) + self.tall(VIEWS) + self.foot() + self.tall(COMMANDBAR)
+    }
+
+    /// Hauteur du bas de la fenêtre : barre d'état et bandeau de mise à jour.
+    fn foot(&self) -> f64 {
+        self.tall(STATUS) + self.notice
     }
 
     /// Hauteur d'une bande au texte agrandi.
@@ -143,7 +158,7 @@ impl Layout {
             0.0,
             self.tall(TOOLBAR),
             self.rail_width(),
-            (h - self.tall(TOOLBAR) - self.tall(STATUS)).max(1.0),
+            (h - self.tall(TOOLBAR) - self.foot()).max(1.0),
         ]
     }
 
@@ -171,13 +186,13 @@ impl Layout {
             (w - self.side_width()).max(0.0),
             self.tall(TOOLBAR),
             self.side_width().min(w),
-            (h - self.tall(TOOLBAR) - self.tall(STATUS)).max(1.0),
+            (h - self.tall(TOOLBAR) - self.foot()).max(1.0),
         ]
     }
 
     pub fn status(&self) -> [f64; 4] {
         let (w, h) = self.logical();
-        [0.0, (h - self.tall(STATUS)).max(0.0), w, self.tall(STATUS)]
+        [0.0, (h - self.foot()).max(0.0), w, self.foot()]
     }
 
     /// Point de saisie (pixels physiques) → point de la vue, s'il y est. Sous Linux, la vue est
@@ -232,6 +247,25 @@ mod tests {
         assert_eq!(b.status(), l.status());
         let small = Layout::new(720, 300, 1.0).with_band(190.0);
         assert_eq!(small.view()[3], 37.0);
+    }
+
+    /// Bandeau de mise à jour (S25.8) : au-dessus de la barre d'état, sous toutes les autres zones.
+    #[test]
+    fn s25_8_notice_sits_above_the_status_bar() {
+        let l = Layout::new(1280, 800, 1.0);
+        let n = l.with_notice(40.0);
+        assert_eq!(n.status(), [0.0, 730.0, 1280.0, 70.0]);
+        for (with, without) in [
+            (n.view(), l.view()),
+            (n.rail(), l.rail()),
+            (n.side(), l.side()),
+        ] {
+            assert_eq!(with[3], without[3] - 40.0);
+            assert_eq!(with[1], without[1]);
+        }
+        assert_eq!(n.commandbar()[1], l.commandbar()[1] - 40.0);
+        assert_eq!(l.with_text(2.0).with_notice(40.0).status()[3], 140.0);
+        assert_eq!(l.with_notice(0.0), l);
     }
 
     /// S24.25/REQ-07 : 400 px à droite dès 1 280 px ; plus étroit, la vue garde sa place.

@@ -66,6 +66,27 @@ pub fn get(url: &str) -> Result<Vec<u8>, IoError> {
         .map_err(|e| error(url, e.to_string()))
 }
 
+/// Comme [`get`], avec son propre délai et son en-tête `User-Agent` (S25.8).
+pub(crate) fn get_within(
+    url: &str,
+    user_agent: &str,
+    timeout: Duration,
+) -> Result<Vec<u8>, IoError> {
+    let mut resp = agent()
+        .get(url)
+        .config()
+        .user_agent(user_agent)
+        .timeout_global(Some(timeout))
+        .build()
+        .call()
+        .map_err(|e| error(url, e.to_string()))?;
+    resp.body_mut()
+        .with_config()
+        .limit(MAX_BODY)
+        .read_to_vec()
+        .map_err(|e| error(url, e.to_string()))
+}
+
 /// Envoie `request` (S14.13) ; un service surchargé (429, 5xx) est rappelé deux fois.
 pub fn send(request: &HttpRequest) -> Result<HttpResponse, IoError> {
     let mut waits = RETRY.iter();

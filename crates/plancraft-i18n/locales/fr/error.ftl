@@ -311,3 +311,14 @@ error-survey-not-closed = Le tour de la pièce ne se ferme pas : il reste { $gap
 error-survey-crosses = Les murs relevés ne forment pas une pièce : vérifiez les angles et le sens du tour.
 error-survey-closed = Le tour de la pièce est fermé : terminez le relevé, ou reprenez la dernière mesure.
 error-survey-empty = Le relevé n'a pas encore de mesure.
+
+# Mises à jour (S25.8)
+error-not-applicable = { $reason ->
+    [disabled] La recherche de mises à jour est désactivée dans les Préférences.
+    [manual] PlanCraft ne peut pas se mettre à jour seul ici : téléchargez la nouvelle version depuis ses notes.
+    [busy] Un export est en cours : attendez sa fin, puis relancez l'installation.
+   *[host] Cette copie de PlanCraft ne se met pas à jour seule.
+}
+error-update-unreachable = Impossible de joindre le service des mises à jour. Vérifiez la connexion, puis réessayez.
+error-update-signature-invalid = Mise à jour refusée : sa signature n'est pas celle de PlanCraft. Rien n'a été installé.
+error-unsaved-changes = Enregistrez d'abord le projet « { $name } », puis relancez l'installation.

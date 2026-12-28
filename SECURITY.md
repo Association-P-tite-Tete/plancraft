@@ -77,6 +77,55 @@ Gatekeeper avertissent alors à l'ouverture, et l'intégrité se vérifie par si
 Sur macOS, après un premier essai d'ouverture, l'application s'autorise dans Réglages Système,
 Confidentialité et sécurité, bouton « Ouvrir quand même », affiché pendant environ une heure.
 
+## Mises à jour de l'application
+
+L'application de bureau lit au démarrage `latest.json`, publié avec chaque version, et n'installe un
+paquet qu'après un clic et si sa signature correspond à la clé publique qu'elle contient
+(`plugins.updater.pubkey` de `apps/desktop/tauri.conf.json`). La signature porte aussi le numéro de
+version : un ancien paquet ne peut pas être présenté comme une nouveauté. `latest.json` lui-même a une
+signature sigstore, comme les autres fichiers. Qui contrôle les versions publiées sans avoir la clé peut
+cacher une mise à jour, pas en faire installer une fausse.
+
+La requête ne contient que la version, le système et l'architecture ; GitHub voit l'adresse IP, comme
+pour tout téléchargement. La préférence `updates.check` coupe toute requête.
+
+### Clé de signature (mainteneur)
+
+La clé privée n'est jamais dans le dépôt ni dans ses secrets généraux : elle vit dans l'environnement
+GitHub `mises-a-jour`, que seul le job de signature de `release.yml` utilise, pour une étiquette `v*` et
+après approbation. Ce job ne compile rien. À faire une seule fois, sur un ordinateur de confiance :
+
+1. Créer l'environnement (Settings, Environments, New environment, `mises-a-jour`) : cocher *Required
+   reviewers* et choisir le mainteneur, laisser *Prevent self-review* décoché s'il est seul, décocher
+   *Allow administrators to bypass configured protection rules*, puis dans
+   *Deployment branches and tags* choisir *Selected branches and tags* et ajouter la seule règle
+   d'étiquette `v*`.
+2. Fabriquer la paire : `npx @tauri-apps/cli@2.13.1 signer generate -w plancraft-maj.key`, avec un
+   mot de passe (obligatoire). `plancraft-maj.key` est la clé privée, `plancraft-maj.key.pub` la clé
+   publique.
+3. Garder deux copies de la clé privée et de son mot de passe, hors de GitHub : gestionnaire de mots de
+   passe de l'association et support hors ligne.
+4. Dans l'environnement, *Add environment secret* : `TAURI_SIGNING_PRIVATE_KEY` (contenu de
+   `plancraft-maj.key`) et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Effacer ensuite le fichier de
+   l'ordinateur.
+5. Mettre la clé publique dans `plugins.updater.pubkey`, par une PR.
+6. Réserver les étiquettes : Settings, Rules, Rulesets, *New tag ruleset*, cible `v*`, règles *Restrict
+   creations*, *Restrict updates* et *Restrict deletions*, dérogation pour *Repository admin*.
+
+À chaque version, l'exécution attend l'approbation avant de signer : n'approuver qu'une étiquette posée
+soi-même. Un refus arrête la version, sans brouillon.
+
+**Changer de clé** tant que l'ancienne est sûre : publier une version signée par l'ancienne clé, dont
+`pubkey` est la nouvelle clé publique ; signer les suivantes avec la nouvelle. Pour cette
+version de passage, `release.yml` doit donner l'ancienne clé publique à `update-manifest --pubkey`. Qui a sauté la version de
+passage réinstalle à la main. **Clé perdue** : plus aucune mise à jour ne peut atteindre les applications
+installées, et un secret GitHub ne se relit pas. Il faut une nouvelle paire, et chaque utilisateur
+réinstalle une version à la main. **Clé divulguée** : retirer le secret, publier une version avec une
+nouvelle clé publique et demander la réinstallation à la main.
+
+Sans clé publique ou sans secret, `release.yml` publie sans `latest.json` et l'application n'annonce
+rien. Hors étiquette, il signe avec une clé d'essai fabriquée pendant l'exécution.
+
 ## Dépendances
 
 La CI refuse une dépendance à vulnérabilité connue (base RustSec) ou de licence incompatible avec

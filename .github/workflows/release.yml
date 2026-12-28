@@ -13,6 +13,12 @@
 #   macOS   : APPLE_CERTIFICATE (P12 en base64), APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
 #             notarisation par clé d'API : APPLE_API_KEY (identifiant), APPLE_API_ISSUER,
 #             APPLE_API_KEY_P8 (contenu du fichier .p8).
+# Mises à jour de l'application (S25.8) : TAURI_SIGNING_PRIVATE_KEY et
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD, secrets de l'environnement protégé `mises-a-jour` (jamais du
+#   dépôt), signent dans un job à part les paquets que l'application télécharge, et latest.json les
+#   annonce. Sans ce secret ou sans clé publique dans tauri.conf.json : ni signature ni manifeste.
+#   Hors étiquette : clé d'essai fabriquée pendant l'exécution. L'application lit
+#   releases/latest/download/latest.json : un brouillon n'y est pas, la publication le met en ligne.
 # Vérification : voir SECURITY.md.
 name: Version
 on:
@@ -40,6 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.v.outputs.tag }}
+      update_key: ${{ steps.v.outputs.update_key }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -56,6 +63,17 @@ jobs:
           fi
           python3 scripts/release.py check-version "$tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          # Clé publique des mises à jour présente dans l'application (S25.8).
+          python3 -c 'import sys; sys.path.insert(0, "scripts"); import release; print("update_key=" + str(bool(release.update_pubkey())).lower())' >> "$GITHUB_OUTPUT"
+      # La clé des mises à jour n'a qu'une place : l'environnement protégé, que ce job n'utilise pas.
+      - name: Clé des mises à jour hors du dépôt
+        env:
+          MISPLACED: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$MISPLACED" = true ]; then
+            echo "::error::TAURI_SIGNING_PRIVATE_KEY est un secret du dépôt : le retirer et le mettre dans l'environnement mises-a-jour (SECURITY.md)"
+            exit 1
+          fi
       - run: python3 -m unittest discover -s scripts/tests -p "test_release.py"
 
   build:
@@ -108,6 +126,7 @@ jobs:
       run:
         shell: bash
     env:
+      TAG: ${{ needs.version.outputs.tag }}
       HAS_WINDOWS_CERT: ${{ secrets.WINDOWS_CERTIFICATE != '' && secrets.WINDOWS_CERTIFICATE_PASSWORD != '' }}
       HAS_APPLE_CERT: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_CERTIFICATE_PASSWORD != '' && secrets.APPLE_SIGNING_IDENTITY != '' }}
       HAS_APPLE_NOTARY: ${{ secrets.APPLE_API_KEY != '' && secrets.APPLE_API_ISSUER != '' && secrets.APPLE_API_KEY_P8 != '' }}
@@ -214,6 +233,14 @@ jobs:
             macOS)
               b=apps/desktop/target/universal-apple-darwin/release/bundle
               cp $b/dmg/*.dmg dist/
+              # Paquet des mises à jour (S25.8) : l'application telle quelle, sans les fichiers « ._ » de
+              # macOS, qui rendraient sa signature fausse.
+              nom="$PWD/dist/PlanCraft_${TAG#v}_universal.app.tar.gz"
+              COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czf "$nom" -C $b/macos PlanCraft.app
+              mkdir -p "$RUNNER_TEMP/paquet"
+              tar -xzf "$nom" -C "$RUNNER_TEMP/paquet"
+              codesign --verify --deep --strict "$RUNNER_TEMP/paquet/PlanCraft.app"
+              diff -r $b/macos/PlanCraft.app "$RUNNER_TEMP/paquet/PlanCraft.app"
               lipo -info $b/macos/PlanCraft.app/Contents/MacOS/plancraft | tee /dev/stderr | grep -q "x86_64 arm64\|arm64 x86_64"
               if [ "$HAS_APPLE_CERT" = true ] && [ "$HAS_APPLE_NOTARY" = true ]; then
                 spctl --assess --type execute --verbose $b/macos/PlanCraft.app
@@ -247,6 +274,72 @@ jobs:
           name: marks-${{ matrix.name }}
           path: marks/
           if-no-files-found: ignore
+
+  # S25.8/REQ-08 : signature des paquets que l'application télécharge, à part de toute construction.
+  # Actions épinglées par empreinte, ici et à la publication.
+  # Vraie clé : étiquette v* seulement, dans l'environnement protégé `mises-a-jour`, qui attend
+  # l'approbation du mainteneur. Pas de clé publique dans l'application : rien à signer.
+  sign:
+    name: Signature des mises à jour
+    needs: [version, desktop]
+    if: startsWith(github.ref, 'refs/tags/v') && needs.version.outputs.update_key == 'true'
+    runs-on: ubuntu-24.04
+    environment: mises-a-jour
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: desktop-*
+          path: dist
+          merge-multiple: true
+      # L'outil de Tauri à la version exacte de package-lock.json, sans exécuter de script d'installation.
+      - run: npm ci --ignore-scripts --prefix apps/desktop/ui
+      - name: Signature
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: scripts/ci/sign_updates.sh "$TAG" dist sigs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sigs
+          path: sigs/
+          if-no-files-found: ignore
+
+  # Hors étiquette : même signature, avec une clé d'essai fabriquée ici et perdue avec la machine.
+  sign-trial:
+    name: Signature des mises à jour (essai)
+    needs: [version, desktop]
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: desktop-*
+          path: dist
+          merge-multiple: true
+      # L'outil de Tauri à la version exacte de package-lock.json, sans exécuter de script d'installation.
+      - run: npm ci --ignore-scripts --prefix apps/desktop/ui
+      - name: Signature
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+        run: scripts/ci/sign_updates.sh --trial "$TAG" dist sigs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sigs
+          path: sigs/
+          if-no-files-found: error
 
   # REQ-05 : application navigateur, archive de fichiers statiques.
   web:
@@ -291,7 +384,12 @@ jobs:
 
   publish:
     name: SBOM, signatures, provenance, version
-    needs: [version, build, desktop, web]
+    needs: [version, build, desktop, web, sign, sign-trial]
+    # Un seul des deux jobs de signature tourne, ou aucun ; un échec ou un refus arrête la version.
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success' && needs.desktop.result == 'success'
+      && needs.web.result == 'success' && needs.sign.result != 'failure'
+      && needs.sign-trial.result != 'failure' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write       # création de la version GitHub (étiquette seulement)
@@ -301,34 +399,39 @@ jobs:
     env:
       TAG: ${{ needs.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - run: rustup toolchain install
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: bin-*
           path: dist
           merge-multiple: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: desktop-*
           path: dist
           merge-multiple: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: web
           path: dist
           merge-multiple: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: marks-*
           path: marks
           merge-multiple: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: sigs
+          path: sigs
+          merge-multiple: true
 
       # S00.6/REQ-03 : SBOM CycloneDX de chaque crate du workspace (dépendances transitives comprises)
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2
         with:
           tool: cargo-cyclonedx
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - name: SBOM
@@ -350,6 +453,21 @@ jobs:
               print(f, d["bomFormat"], d["specVersion"], len(d.get("components", [])), "composants")
           PY
 
+      # S25.8/REQ-08 : manifeste des mises à jour, après contrôle de chaque signature avec la clé
+      # publique que contient l'application, par un outil indépendant de Tauri.
+      - name: Manifeste des mises à jour
+        run: |
+          if ! ls sigs/*.sig >/dev/null 2>&1; then
+            echo "Mises à jour non signées : pas de latest.json." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          sudo apt-get update -q && sudo apt-get install -y -q minisign
+          # Étiquette : la clé publique que contient l'application, jamais celle jointe aux signatures.
+          pub=(--pubkey sigs/essai.pub)
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then pub=(); fi
+          python3 scripts/release.py update-manifest "$TAG" --repo "$GITHUB_REPOSITORY" --dist dist --sigs sigs "${pub[@]}" --out dist/latest.json
+          cat dist/latest.json
+
       # REQ-06 : sommes de tous les fichiers (installateurs, archives, SBOM)
       - name: Sommes de contrôle
         working-directory: dist
@@ -359,7 +477,7 @@ jobs:
           cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
 
       # REQ-07 : signature sigstore de chaque fichier publié (sommes comprises)
-      - uses: sigstore/cosign-installer@v3
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
       - name: Signatures
         working-directory: dist
         run: |
@@ -377,7 +495,7 @@ jobs:
           done
 
       # S00.6/REQ-05 : attestation de provenance SLSA des binaires, installateurs et SBOM
-      - uses: actions/attest-build-provenance@v3
+      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
         with:
           subject-path: |
             dist/*.tar.gz
@@ -411,7 +529,7 @@ jobs:
           fi
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: version-${{ github.run_id }}
           path: |

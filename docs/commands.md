@@ -149,6 +149,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Visite guidée (`tour.*`) | [`tour.set`](#tourset), [`tour.status`](#tourstatus) |
 | Panneaux de l'interface (`ui.*`) | [`ui.layout.get`](#uilayoutget), [`ui.layout.set`](#uilayoutset), [`ui.panels.list`](#uipanelslist), [`ui.views.close`](#uiviewsclose), [`ui.views.list`](#uiviewslist), [`ui.views.open`](#uiviewsopen), [`ui.views.split`](#uiviewssplit) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.scale`](#underlayscale), [`underlay.update`](#underlayupdate) |
+| Mises à jour de l'application (`update.*`) | [`update.check`](#updatecheck), [`update.install`](#updateinstall) |
 | Variantes d'aménagement (`variant.*`) | [`variant.compare`](#variantcompare), [`variant.create`](#variantcreate), [`variant.delete`](#variantdelete), [`variant.list`](#variantlist), [`variant.restore`](#variantrestore), [`variant.switch`](#variantswitch) |
 | Ventilation (`ventilation.*`) | [`ventilation.check`](#ventilationcheck), [`ventilation.restore`](#ventilationrestore) |
 | Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.app`](#viewapp), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.pick`](#viewplanpick), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.show_level`](#viewshow_level), [`view.update`](#viewupdate), [`view.visibility.get`](#viewvisibilityget), [`view.visibility.set`](#viewvisibilityset), [`view.zoom`](#viewzoom) |
@@ -10488,7 +10489,7 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `country`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length` ou `null` | non | Clés voulues ; absentes : toutes. |
+| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `country`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length`, `updates.check` ou `null` | non | Clés voulues ; absentes : toutes. |
 
 Sortie :
 
@@ -10532,7 +10533,7 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `country`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length` ou `null` | non | Clés à remettre à leur valeur par défaut ; absentes ou vides : toutes. |
+| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `country`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length`, `updates.check` ou `null` | non | Clés à remettre à leur valeur par défaut ; absentes ou vides : toutes. |
 
 Sortie :
 
@@ -10549,7 +10550,7 @@ Schéma : [`commands/prefs.reset.schema.json`](commands/prefs.reset.schema.json)
 
 **read** : Donne le schéma de toutes les préférences de l'application, avec leur valeur par défaut, leur libellé et leurs groupes.
 
-- En bref : entrée `{}` ; sortie `{schema, groups: [{id, label_key, keys}]}` ; 16 préférences (dont `country`, pays des nouveaux projets, S25.1), chacune avec `default` et `x-plancraft-label` (clé `prefs-<clé>`) ; groupes Général, Unités, Apparence, Sauvegarde, Dessin, Fichiers
+- En bref : entrée `{}` ; sortie `{schema, groups: [{id, label_key, keys}]}` ; 17 préférences (dont `country`, pays des nouveaux projets, S25.1), chacune avec `default` et `x-plancraft-label` (clé `prefs-<clé>`) ; groupes Général, Unités, Apparence, Sauvegarde, Dessin, Fichiers, Mises à jour
 - Story : S25.2
 
 Entrée :
@@ -10627,6 +10628,13 @@ Sortie de la commande :
         "files.recent_max"
       ],
       "label_key": "prefs-group-files"
+    },
+    {
+      "id": "updates",
+      "keys": [
+        "updates.check"
+      ],
+      "label_key": "prefs-group-updates"
     }
   ],
   "schema": {
@@ -10748,6 +10756,11 @@ Sortie de la commande :
         ],
         "type": "string",
         "x-plancraft-label": "prefs-units-length"
+      },
+      "updates.check": {
+        "default": true,
+        "type": "boolean",
+        "x-plancraft-label": "prefs-updates-check"
       }
     },
     "type": "object"
@@ -17728,6 +17741,98 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `underlay_layer_not_found`, `underlay_locked`, `underlay_not_found`.
 
 Schéma : [`commands/underlay.update.schema.json`](commands/underlay.update.schema.json)
+
+## Mises à jour de l'application (`update.*`)
+
+Mises à jour signées de l'application de bureau (S25.8). L'hôte fournit le service (trait `Updater`) :
+extension de Tauri dans l'application, lecture seule du manifeste dans la CLI, aucun dans le
+navigateur ni sur le serveur MCP, où ces commandes ne sont pas des outils. Le manifeste est
+`latest.json` de la dernière version publiée sur GitHub ; un brouillon n'y est pas.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `update.check` | read | Cherche une version plus récente de PlanCraft ; n'envoie que la version, le système et l'architecture. |
+| `update.install` | session | Installe la version annoncée, après contrôle de sa signature ; refuse si un projet n'est pas enregistré. |
+
+### `update.check`
+
+**read** : Cherche une version plus récente de PlanCraft ; n'envoie que la version, le système et l'architecture.
+
+- En bref : entrée `{}` ; sortie `{available, version?, notes_url?}` ; une requête, qui ne porte que la version, le système et l'architecture, abandonnée après 10 s ; aucune requête si la préférence `updates.check` est inactive ; lecture seule
+- Erreurs : `update_unreachable` ; `not_applicable` (`reason` : `host`, pas de service ici ; `disabled`, préférence inactive)
+- Story : S25.8
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `available` | booléen | oui | Une version plus récente est publiée. |
+| `notes_url` | texte ou `null` | non | Page de ses notes. |
+| `version` | texte ou `null` | non | Son numéro. |
+
+Erreurs : `command_not_found`, `invalid_input`, `not_applicable`, `update_unreachable`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command update.check '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "available": true,
+  "notes_url": "https://github.com/Association-P-tite-Tete/plancraft/releases/tag/v0.2.0",
+  "version": "0.2.0"
+}
+```
+
+Schéma : [`commands/update.check.schema.json`](commands/update.check.schema.json)
+
+### `update.install`
+
+**session** : Installe la version annoncée, après contrôle de sa signature ; refuse si un projet n'est pas enregistré.
+
+- En bref : entrée `{version}`, celle que `update.check` annonce ; sortie `{installed, restart_required}` ; télécharge le paquet, contrôle sa signature et remplace l'application ; appelée seulement par le bouton Installer du bandeau ; sous Windows, l'installateur ferme puis relance l'application
+- Erreurs : `unsaved_changes` (projet modifié, avant le téléchargement ou juste avant le remplacement), `update_signature_invalid` (rien n'est installé), `update_unreachable`, `not_applicable` (`manual` : paquet DEB, dossier protégé)
+- Story : S25.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `version` | texte | oui | Version annoncée par `update.check` ; une autre n'est pas installée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `installed` | booléen | oui |  |
+| `restart_required` | booléen | oui | La nouvelle version ne sert qu'au prochain démarrage. |
+
+Erreurs : `command_not_found`, `invalid_input`, `not_applicable`, `unsaved_changes`, `update_signature_invalid`, `update_unreachable`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command update.install '{"version":"0.2.0"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "installed": true,
+  "restart_required": true
+}
+```
+
+Schéma : [`commands/update.install.schema.json`](commands/update.install.schema.json)
 
 ## Variantes d'aménagement (`variant.*`)
 
