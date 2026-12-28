@@ -30,9 +30,26 @@ Dans l'application de bureau, **{{t:commandbar-ask}}** ouvre un champ : écrivez
 Entrée. L'assistant répond par une proposition ou par une question. **{{t:commandbar-dictate}}** ouvre le
 même champ pour la dictée de votre système ; rien n'est envoyé avant Entrée.
 
-La première fois, collez la clé d'API de votre compte chez le fournisseur. Elle est rangée dans le
-trousseau du système, jamais dans le projet. Le texte de la demande et les éléments du projet utiles à
-la réponse partent chez ce fournisseur, qui facture son usage sur votre compte.
+## Connecter une IA
+
+La première fois, **{{t:commandbar-ask}}** ouvre le panneau **{{t:panel-assistant-name}}**. Choisissez :
+
+- **{{t:assistant-way-key}}** : Mistral, Google, OpenAI, Anthropic ou une autre adresse compatible. Le
+  bouton du fournisseur ouvre la page où créer votre clé ; collez-la, puis **{{t:assistant-test}}**. Le
+  paiement doit être activé sur votre compte chez lui : un abonnement à son application ne suffit pas.
+- **{{t:assistant-way-local}}** : ouvrez Ollama ou LM Studio, choisissez un modèle qui sait utiliser les
+  outils, puis **{{t:assistant-test}}**. Réglez sa mémoire de travail (« Context length ») à 64 000, sinon
+  il ne peut pas lire un projet entier. Rien ne part sur Internet.
+
+L'essai vérifie la clé, le modèle et son accès aux outils, sans rien envoyer de votre projet. S'il
+échoue, le panneau dit pourquoi et quoi faire.
+
+Pour une demande, votre phrase et les parties du projet utiles à la réponse partent chez le fournisseur
+choisi, qui facture son usage sur votre compte ; le panneau donne une estimation du prix avant de
+commencer, puis les jetons de la dernière demande. La clé est rangée dans le trousseau du système,
+jamais dans le projet, et n'est envoyée qu'à ce fournisseur.
+
+Quel que soit votre choix, l'IA a les mêmes droits : elle propose, vous validez.
 
 ## Garder la main
 

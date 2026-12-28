@@ -198,3 +198,6 @@ panel-site-name = Site
 
 # Energy panel (S24.20)
 panel-energy-name = Energy
+
+# Assistant panel (S14.25)
+panel-assistant-name = Assistant

@@ -48,7 +48,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Application (`app.*`) | [`app.language.get`](#applanguageget), [`app.language.set`](#applanguageset) |
 | Archives (`archive.*`) | [`archive.list`](#archivelist), [`archive.restore`](#archiverestore) |
 | Ressources (`asset.*`) | [`asset.add`](#assetadd), [`asset.remove`](#assetremove), [`asset.thumbnail`](#assetthumbnail) |
-| Assistant intégré (`assistant.*`) | [`assistant.ask`](#assistantask), [`assistant.configure`](#assistantconfigure) |
+| Assistant intégré (`assistant.*`) | [`assistant.ask`](#assistantask), [`assistant.configure`](#assistantconfigure), [`assistant.providers`](#assistantproviders), [`assistant.test`](#assistanttest) |
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
 | Bcf (`bcf.*`) | [`bcf.export`](#bcfexport), [`bcf.import`](#bcfimport) |
 | Bibliothèque de l'utilisateur (`block.*`) | [`block.delete`](#blockdelete), [`block.export`](#blockexport), [`block.import`](#blockimport), [`block.list`](#blocklist), [`block.place`](#blockplace), [`block.save`](#blocksave) |
@@ -613,18 +613,20 @@ Assistant intégré à l'application (S14.13) : l'utilisateur écrit une demande
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `assistant.ask` | session | Demande une modification à l'assistant intégré : rend une proposition à valider ou une question, sans jamais changer le projet. |
-| `assistant.configure` | session | Règle l'assistant intégré : fournisseur, modèle et clé d'API, rangée dans le trousseau du système. |
+| `assistant.configure` | session | Règle l'assistant intégré : fournisseur, adresse, modèle et clé, rangée dans le trousseau du système. |
+| `assistant.providers` | read | Liste les fournisseurs de l'assistant : liens, coût estimé, état, et modèles installés sur l'ordinateur. |
+| `assistant.test` | read | Essaie un fournisseur de l'assistant : la clé, le modèle et un appel d'outil, sans rien envoyer du projet. |
 
 ### `assistant.ask`
 
 **session** : Demande une modification à l'assistant intégré : rend une proposition à valider ou une question, sans jamais changer le projet.
 
-- En bref : entrée `{doc, text, language?}` ; sortie `{proposal_id?}` ou `{question?}` (question de précision) ; ne modifie ni le projet ni l'historique ; commande longue (progression et annulation)
+- En bref : entrée `{doc, text, language?}` ; sortie `{proposal_id?}` ou `{question?}` (question de précision), et `usage?` (jetons lus et écrits annoncés par le fournisseur, coût estimé en centimes si le prix du modèle est connu) ; ne modifie ni le projet ni l'historique ; commande longue (progression et annulation)
 - Ce que le modèle peut faire : décrire les commandes, exécuter les commandes de lecture qui prennent un document (et les catalogues livrés), créer une proposition. Refusés : écrire directement, lire ou écrire un fichier, le réseau, les commandes longues, `command.sequence`
 - Données envoyées au fournisseur : le texte, la langue, le niveau actif et les réponses des commandes de lecture que le modèle demande
 - L'échange tourne sur une copie de l'espace de travail : l'application et les agents continuent de servir ; 24 allers-retours au plus
-- Erreurs : `doc_not_found`, `assistant_not_configured`, `assistant_failed` (`reason` : `auth`, `network`, `rate_limited`, `refused`, `too_long`, `provider`), `cancelled`
-- Story : S14.13
+- Erreurs : `doc_not_found`, `assistant_not_configured`, `assistant_failed` (`reason` : `auth`, `network`, `rate_limited`, `refused`, `too_long`, `billing`, `model`, `context`, `provider`), `cancelled`
+- Story : S14.13, S14.25
 
 Entrée :
 
@@ -640,6 +642,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `proposal_id` | texte ou `null` | non | Proposition créée (`proposal.preview`, `proposal.apply`, `proposal.discard`). |
 | `question` | texte ou `null` | non | Précision demandée par l'assistant, ou raison pour laquelle il ne propose rien. |
+| `usage` | AskUsage ou `null` | non | Consommation de la demande, si le fournisseur l'annonce. |
 
 Erreurs : `assistant_failed`, `assistant_not_configured`, `cancelled`, `command_not_found`, `doc_not_found`, `invalid_input`, `keychain_unavailable`.
 
@@ -661,37 +664,41 @@ Schéma : [`commands/assistant.ask.schema.json`](commands/assistant.ask.schema.j
 
 ### `assistant.configure`
 
-**session** : Règle l'assistant intégré : fournisseur, modèle et clé d'API, rangée dans le trousseau du système.
+**session** : Règle l'assistant intégré : fournisseur, adresse, modèle et clé, rangée dans le trousseau du système.
 
-- En bref : entrée `{provider: "anthropic", api_key?, model?}` ; sortie `{provider, model, configured}` ; hors historique, réglage de l'utilisateur
-- Clé : rangée dans le trousseau du système (Windows, macOS, Secret Service sous Linux), jamais dans le projet, les préférences ni un journal ; absente, la clé rangée est gardée ; vide, elle est retirée
-- Modèle : `auto` (défaut) prend le plus récent de la gamme conseillée du fournisseur
+- En bref : entrée `{provider, base_url?, api_key?, model?}` ; sortie `{provider, base_url?, model, configured}` ; hors historique, réglage de l'utilisateur
+- Fournisseurs : `mistral`, `google`, `openai`, `anthropic` en ligne ; `ollama`, `lmstudio` ouverts sur l'ordinateur, sans clé ; `custom`, service compatible (`/chat/completions`) à l'adresse `base_url`
+- Clé : rangée dans le trousseau du système (Windows, macOS, Secret Service sous Linux), jamais dans le projet, les préférences ni un journal ; une par fournisseur, et par hôte et port pour `custom` ; absente, la clé rangée est gardée ; vide, elle est retirée. Une adresse qui change d'hôte ou de port demande une nouvelle clé
+- Adresse : `https`, ou `http` pour `localhost`, `127.0.0.1` et `[::1]` ; aucune redirection n'est suivie
+- Modèle : `auto` (défaut) prend celui que PlanCraft conseille parmi ceux que le service annonce
 - Exposition : interface et CLI seulement ; absente du serveur MCP, une clé ne passe pas par un agent
-- Erreurs : `invalid_input`, `keychain_unavailable`, `storage_failed`
-- Story : S14.13
+- Erreurs : `invalid_input`, `assistant_address_refused`, `keychain_unavailable`, `storage_failed`
+- Story : S14.13, S14.25
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `api_key` | texte ou `null` | non | Clé d'API de l'utilisateur, rangée au trousseau du système. Absente : la clé déjà rangée est gardée ; vide : elle est retirée du trousseau. |
-| `model` | texte ou `null` | non | Modèle du fournisseur ; `auto` (défaut) : le plus récent de sa gamme conseillée. |
-| `provider` | `anthropic` | oui | Fournisseur du modèle. |
+| `api_key` | texte ou `null` | non | Clé de l'utilisateur, rangée au trousseau du système pour ce fournisseur et cette adresse seulement. Absente : la clé déjà rangée est gardée ; vide : elle est retirée du trousseau. |
+| `base_url` | texte ou `null` | non | Adresse du service, pour `custom` seulement : `https`, ou `http` sur l'ordinateur même. Absente : l'adresse déjà réglée est gardée. |
+| `model` | texte ou `null` | non | Modèle du fournisseur ; `auto` (défaut) : celui que PlanCraft conseille. |
+| `provider` | `anthropic`, `openai`, `mistral`, `google`, `ollama`, `lmstudio`, `custom` | oui | Fournisseur du modèle. |
 
 Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `configured` | booléen | oui | Une clé est rangée au trousseau : `assistant.ask` peut servir. |
+| `base_url` | texte ou `null` | non | Adresse du service, pour `custom`. |
+| `configured` | booléen | oui | `assistant.ask` peut servir : une clé est rangée, ou le service s'en passe. |
 | `model` | texte | oui |  |
 | `provider` | texte | oui |  |
 
-Erreurs : `command_not_found`, `invalid_input`, `keychain_unavailable`, `storage_failed`.
+Erreurs : `assistant_address_refused`, `command_not_found`, `invalid_input`, `keychain_unavailable`, `storage_failed`.
 
 Exemple :
 
 ```sh
-plancraft-cli run --command assistant.configure '{"model":"auto","provider":"anthropic"}'
+plancraft-cli run --command assistant.configure '{"model":"auto","provider":"mistral"}'
 ```
 
 Sortie de la commande :
@@ -700,11 +707,180 @@ Sortie de la commande :
 {
   "configured": false,
   "model": "auto",
-  "provider": "anthropic"
+  "provider": "mistral"
 }
 ```
 
 Schéma : [`commands/assistant.configure.schema.json`](commands/assistant.configure.schema.json)
+
+### `assistant.providers`
+
+**read** : Liste les fournisseurs de l'assistant : liens, coût estimé, état, et modèles installés sur l'ordinateur.
+
+- En bref : entrée `{}` ; sortie `{providers: [{id, name, kind, key_url?, pricing_url?, billing_url?, download_url?, cost_estimate?, estimated_on?, base_url?, available, configured, models?}]}` ; lecture seule
+- Logiciels de l'ordinateur : interrogés sur la boucle locale seulement ; `available: false` s'ils ne répondent pas ; `models` donne les modèles installés, sans ceux qu'Ollama exécuterait sur un serveur distant
+- `cost_estimate` : centimes par demande, calculés et non mesurés, à la date `estimated_on` (`data/assistant/providers.json`)
+- Exposition : interface et CLI seulement
+- Story : S14.25
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `providers` | tableau de ProviderOutput | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command assistant.providers '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "providers": [
+    {
+      "available": true,
+      "billing_url": "https://admin.mistral.ai/organization/billing",
+      "configured": false,
+      "cost_estimate": {
+        "max_cents": 15,
+        "min_cents": 5
+      },
+      "estimated_on": "2026-12-28",
+      "id": "mistral",
+      "key_url": "https://console.mistral.ai/api-keys",
+      "kind": "online",
+      "name": "Mistral",
+      "pricing_url": "https://docs.mistral.ai/inference/pricing"
+    },
+    {
+      "available": true,
+      "billing_url": "https://aistudio.google.com/apikey",
+      "configured": false,
+      "cost_estimate": {
+        "max_cents": 30,
+        "min_cents": 10
+      },
+      "estimated_on": "2026-12-28",
+      "id": "google",
+      "key_url": "https://aistudio.google.com/apikey",
+      "kind": "online",
+      "name": "Google (Gemini)",
+      "pricing_url": "https://aistudio.google.com/docs/pricing"
+    },
+    {
+      "available": true,
+      "billing_url": "https://platform.openai.com/settings/organization/billing",
+      "configured": false,
+      "cost_estimate": {
+        "max_cents": 40,
+        "min_cents": 15
+      },
+      "estimated_on": "2026-12-28",
+      "id": "openai",
+      "key_url": "https://platform.openai.com/api-keys",
+      "kind": "online",
+      "name": "OpenAI (ChatGPT)",
+      "pricing_url": "https://developers.openai.com/api/docs/pricing"
+    },
+    {
+      "available": true,
+      "billing_url": "https://platform.claude.com/spending/billing",
+      "configured": false,
+      "cost_estimate": {
+        "max_cents": 70,
+        "min_cents": 25
+      },
+      "estimated_on": "2026-12-28",
+      "id": "anthropic",
+      "key_url": "https://platform.claude.com/keys/api-keys",
+      "kind": "online",
+      "name": "Anthropic (Claude)",
+      "pricing_url": "https://platform.claude.com/docs/en/about-claude/pricing"
+    },
+    {
+      "available": false,
+      "configured": false,
+      "download_url": "https://ollama.com/download",
+      "id": "ollama",
+      "kind": "local",
+      "name": "Ollama"
+    },
+    {
+      "available": false,
+      "configured": false,
+      "download_url": "https://lmstudio.ai/download",
+      "id": "lmstudio",
+      "kind": "local",
+      "name": "LM Studio"
+    },
+    {
+      "available": true,
+      "configured": false,
+      "id": "custom",
+      "kind": "custom",
+      "name": ""
+    }
+  ]
+}
+```
+
+Schéma : [`commands/assistant.providers.schema.json`](commands/assistant.providers.schema.json)
+
+### `assistant.test`
+
+**read** : Essaie un fournisseur de l'assistant : la clé, le modèle et un appel d'outil, sans rien envoyer du projet.
+
+- En bref : entrée `{provider, base_url?, api_key?, model?}` ; sortie `{ok, model, tools}` ; n'enregistre rien ; commande longue, un modèle local peut mettre des minutes à se charger
+- Un seul échange, avec les consignes et les outils d'une vraie demande et un texte fixe : aucune donnée du projet n'est envoyée ; l'usage est facturé par le fournisseur
+- Erreurs : `invalid_input`, `assistant_address_refused`, `assistant_not_configured`, `keychain_unavailable`, `assistant_failed` (`reason` : `auth`, `billing`, `network`, `rate_limited`, `model`, `context` si la mémoire de travail annoncée est sous 16 000 jetons), `cancelled`
+- Exposition : interface et CLI seulement
+- Story : S14.25
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `api_key` | texte ou `null` | non | Clé à essayer, sans l'enregistrer. Absente : celle rangée pour ce service. |
+| `base_url` | texte ou `null` | non | Adresse du service, pour `custom` seulement. |
+| `model` | texte ou `null` | non | Modèle à essayer ; `auto` (défaut) : celui que PlanCraft conseille. |
+| `provider` | `anthropic`, `openai`, `mistral`, `google`, `ollama`, `lmstudio`, `custom` | oui | Fournisseur à essayer. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `model` | texte | oui | Modèle qui a répondu. |
+| `ok` | booléen | oui |  |
+| `tools` | booléen | oui | Le modèle a su appeler un outil de PlanCraft. |
+
+Erreurs : `assistant_address_refused`, `assistant_failed`, `assistant_not_configured`, `cancelled`, `command_not_found`, `invalid_input`, `keychain_unavailable`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command assistant.test '{"provider":"mistral"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "model": "auto",
+  "ok": true,
+  "tools": true
+}
+```
+
+Schéma : [`commands/assistant.test.schema.json`](commands/assistant.test.schema.json)
 
 ## Sauvegarde automatique (`autosave.*`)
 
@@ -17260,6 +17436,16 @@ Sortie de la commande :
       "id": "help",
       "name": "Aide",
       "refresh": [],
+      "slot": "right"
+    },
+    {
+      "component": "assistant",
+      "icon": "ask",
+      "id": "assistant",
+      "name": "Assistant",
+      "refresh": [
+        "assistant.providers"
+      ],
       "slot": "right"
     },
     {

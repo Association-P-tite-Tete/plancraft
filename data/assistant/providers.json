@@ -1,0 +1,86 @@
+{
+  "estimated_on": "2026-12-28",
+  "providers": [
+    {
+      "id": "mistral",
+      "name": "Mistral",
+      "kind": "online",
+      "format": "chat",
+      "base_url": "https://api.mistral.ai/v1",
+      "key_url": "https://console.mistral.ai/api-keys",
+      "pricing_url": "https://docs.mistral.ai/inference/pricing",
+      "billing_url": "https://admin.mistral.ai/organization/billing",
+      "cost_cents": [5, 15],
+      "recommended": ["mistral-large-latest"],
+      "prices": { "mistral-large-latest": [0.7, 2.1] }
+    },
+    {
+      "id": "google",
+      "name": "Google (Gemini)",
+      "kind": "online",
+      "format": "chat",
+      "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "key_url": "https://aistudio.google.com/apikey",
+      "pricing_url": "https://aistudio.google.com/docs/pricing",
+      "billing_url": "https://aistudio.google.com/apikey",
+      "cost_cents": [10, 30],
+      "recommended": ["gemini-4-hydrogen"],
+      "family": "gemini-",
+      "prices": { "gemini-4-hydrogen": [1.5, 7.5], "gemini-4-carbon": [4, 20] }
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI (ChatGPT)",
+      "kind": "online",
+      "format": "responses",
+      "base_url": "https://api.openai.com/v1",
+      "key_url": "https://platform.openai.com/api-keys",
+      "pricing_url": "https://developers.openai.com/api/docs/pricing",
+      "billing_url": "https://platform.openai.com/settings/organization/billing",
+      "cost_cents": [15, 40],
+      "recommended": ["gpt-6.2-sol"],
+      "family": "gpt-",
+      "prices": {
+        "gpt-6.2-sol": [2, 10],
+        "gpt-6.3-astra": [8, 40],
+        "gpt-6.1-terra": [1, 5],
+        "gpt-6-luna": [0.1, 0.5]
+      }
+    },
+    {
+      "id": "anthropic",
+      "name": "Anthropic (Claude)",
+      "kind": "online",
+      "format": "messages",
+      "base_url": "https://api.anthropic.com/v1",
+      "key_url": "https://platform.claude.com/keys/api-keys",
+      "pricing_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "billing_url": "https://platform.claude.com/spending/billing",
+      "cost_cents": [25, 70],
+      "recommended": ["opus"],
+      "prices": { "claude-opus-5-6": [4, 20] }
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama",
+      "kind": "local",
+      "format": "chat",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "download_url": "https://ollama.com/download"
+    },
+    {
+      "id": "lmstudio",
+      "name": "LM Studio",
+      "kind": "local",
+      "format": "chat",
+      "base_url": "http://127.0.0.1:1234/v1",
+      "download_url": "https://lmstudio.ai/download"
+    },
+    {
+      "id": "custom",
+      "name": "",
+      "kind": "custom",
+      "format": "chat"
+    }
+  ]
+}

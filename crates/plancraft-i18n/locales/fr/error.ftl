@@ -274,11 +274,15 @@ error-storage-failed = Les préférences ne peuvent pas être enregistrées dans
 error-nothing-to-freeze = Aucun prix à figer : aucun code utilisé n'a de prix dans votre bibliothèque.
 
 # Assistant intégré (S14.13)
-error-assistant-not-configured = Aucun assistant n'est réglé : ajoutez la clé d'API d'un fournisseur, ou connectez un agent externe en MCP.
+error-assistant-not-configured = Aucune IA n'est connectée : choisissez-en une dans le panneau Assistant, ou connectez un agent externe en MCP.
+error-assistant-address-refused = Adresse refusée : elle doit commencer par https://. Le http:// n'est accepté que pour un service ouvert sur cet ordinateur (localhost).
 error-assistant-failed = { $reason ->
-    [auth] Le fournisseur de l'assistant refuse la clé : vérifiez-la dans le réglage de l'assistant. { $detail }
-    [network] Le fournisseur de l'assistant ne répond pas : vérifiez la connexion à Internet. { $detail }
+    [auth] Le fournisseur de l'assistant refuse la clé : vérifiez-la dans le panneau Assistant. { $detail }
+    [network] Le fournisseur de l'assistant ne répond pas : vérifiez la connexion à Internet, ou ouvrez le logiciel s'il est sur cet ordinateur. { $detail }
     [rate_limited] Le fournisseur de l'assistant est surchargé ou votre quota est atteint : réessayez plus tard. { $detail }
+    [billing] Le compte chez le fournisseur de l'assistant n'a plus de crédit : ajoutez un moyen de paiement chez lui. { $detail }
+    [model] Le modèle choisi est introuvable ou ne sait pas utiliser les outils de PlanCraft : choisissez-en un autre dans le panneau Assistant. { $detail }
+    [context] La mémoire de travail du modèle est trop petite pour lire un projet : augmentez-la (64 000 conseillés) dans les réglages du logiciel. { $detail }
     [refused] L'assistant a refusé cette demande.
     [too_long] L'assistant n'a pas abouti : demandez une modification plus simple.
    *[provider] L'assistant n'a pas rendu de réponse utilisable. { $detail }

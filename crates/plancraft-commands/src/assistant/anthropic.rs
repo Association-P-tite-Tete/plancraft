@@ -6,32 +6,42 @@
 
 use serde_json::{json, Value};
 
-use super::{failed, AssistantProvider, Brief, Conversation, Reply, ToolCall, ToolResult};
-use crate::project::{Env, HttpRequest};
+use super::wire::Wire;
+use super::{failed, AssistantProvider, Brief, Conversation, Reply, ToolCall, ToolResult, Usage};
+use crate::project::Env;
 use crate::CommandError;
 
-const BASE: &str = "https://api.anthropic.com/v1";
 const VERSION: &str = "2026-10-21";
-/// Gamme conseillée pour le modèle automatique.
-const FAMILY: &str = "opus";
 /// Longueur maximale d'une réponse, réflexion comprise, en jetons.
 const MAX_TOKENS: u32 = 16_000;
 
 pub struct Anthropic {
-    key: String,
+    wire: Wire,
+    /// Gamme conseillée pour le modèle automatique.
+    family: &'static str,
     model: String,
 }
 
 impl Anthropic {
-    pub fn new(key: String, model: String) -> Self {
-        Self { key, model }
+    pub fn new(base: &str, family: &'static str, key: String, model: String) -> Self {
+        Self {
+            wire: Wire {
+                base: base.to_owned(),
+                auth: Some(("x-api-key", key.clone())),
+                key: Some(key),
+                headers: vec![("anthropic-version", VERSION.to_owned())],
+            },
+            family,
+            model,
+        }
     }
 }
 
 impl AssistantProvider for Anthropic {
     fn start(&self, brief: Brief) -> Box<dyn Conversation> {
         Box::new(Talk {
-            key: self.key.clone(),
+            wire: self.wire.clone(),
+            family: self.family,
             model: (self.model != super::AUTO_MODEL).then(|| self.model.clone()),
             system: brief.system,
             tools: serde_json::to_value(&brief.tools).expect("outils sérialisables"),
@@ -41,7 +51,8 @@ impl AssistantProvider for Anthropic {
 }
 
 struct Talk {
-    key: String,
+    wire: Wire,
+    family: &'static str,
     /// Modèle retenu ; `None` : le plus récent de la gamme, demandé au premier échange.
     model: Option<String>,
     system: String,
@@ -50,40 +61,12 @@ struct Talk {
 }
 
 impl Talk {
-    fn send(&self, env: &dyn Env, path: &str, body: Option<&Value>) -> Result<Value, CommandError> {
-        let resp = env
-            .http_send(&HttpRequest {
-                url: format!("{BASE}{path}"),
-                headers: vec![
-                    ("x-api-key", self.key.clone()),
-                    ("anthropic-version", VERSION.to_owned()),
-                    ("content-type", "application/json".to_owned()),
-                ],
-                body: body.map(|b| b.to_string().into_bytes()),
-            })
-            .map_err(|e| failed("network", e.detail))?;
-        let value: Value = serde_json::from_slice(&resp.body).unwrap_or(Value::Null);
-        if (200..300).contains(&resp.status) {
-            return Ok(value);
-        }
-        let reason = match resp.status {
-            401 | 403 => "auth",
-            429 | 529 => "rate_limited",
-            _ => "provider",
-        };
-        let detail = value["error"]["message"].as_str().map_or_else(
-            || format!("HTTP {}", resp.status),
-            |m| format!("HTTP {} : {m}", resp.status),
-        );
-        Err(failed(reason, detail))
-    }
-
-    fn model(&mut self, env: &dyn Env) -> Result<String, CommandError> {
+    fn resolve(&mut self, env: &dyn Env) -> Result<String, CommandError> {
         if let Some(m) = &self.model {
             return Ok(m.clone());
         }
         // Liste rendue du plus récent au plus ancien.
-        let list = self.send(env, "/models?limit=100", None)?;
+        let list = self.wire.get(env, "/models?limit=100")?;
         let ids: Vec<&str> = list["data"]
             .as_array()
             .into_iter()
@@ -92,7 +75,7 @@ impl Talk {
             .collect();
         let id = ids
             .iter()
-            .find(|id| id.contains(FAMILY))
+            .find(|id| id.contains(self.family))
             .or(ids.first())
             .ok_or_else(|| failed("provider", ""))?
             .to_string();
@@ -119,7 +102,7 @@ impl Conversation for Talk {
                 .push(json!({"role": "user", "content": content}));
         }
         let body = json!({
-            "model": self.model(env)?,
+            "model": self.resolve(env)?,
             "max_tokens": MAX_TOKENS,
             // Outils et consignes identiques d'un échange à l'autre : lus du cache.
             "cache_control": {"type": "ephemeral"},
@@ -127,7 +110,8 @@ impl Conversation for Talk {
             "tools": self.tools,
             "messages": self.messages,
         });
-        let mut msg = self.send(env, "/messages", Some(&body))?;
+        let mut msg = self.wire.post(env, "/messages", &body)?;
+        let usage = usage(&msg["usage"]);
         let content = msg["content"].take();
         let blocks = content.as_array().cloned().unwrap_or_default();
         let text = blocks
@@ -142,6 +126,7 @@ impl Conversation for Talk {
                 return Ok(Reply {
                     text,
                     calls: Vec::new(),
+                    usage,
                 })
             }
             Some("refusal") => return Err(failed("refused", "")),
@@ -161,6 +146,21 @@ impl Conversation for Talk {
             .collect();
         self.messages
             .push(json!({"role": "assistant", "content": content}));
-        Ok(Reply { text, calls })
+        Ok(Reply { text, calls, usage })
     }
+
+    fn model(&self) -> Option<&str> {
+        self.model.as_deref()
+    }
+}
+
+/// Jetons annoncés ; la lecture et l'écriture du cache sont comptées à part par le service.
+fn usage(value: &Value) -> Option<Usage> {
+    let n = |k: &str| value[k].as_u64();
+    let cache =
+        n("cache_creation_input_tokens").unwrap_or(0) + n("cache_read_input_tokens").unwrap_or(0);
+    Some(Usage {
+        input_tokens: n("input_tokens")? + cache,
+        output_tokens: n("output_tokens")?,
+    })
 }

@@ -21,6 +21,7 @@ export const PANELS = {
   takeoff: () => import("../../../desktop/ui/src/panels/TakeoffPanel.svelte"),
   checks: () => import("../../../desktop/ui/src/panels/ChecksPanel.svelte"),
   materials: () => import("../../../desktop/ui/src/panels/MaterialsPanel.svelte"),
+  assistant: () => import("./assistant/AssistantPanel.svelte"),
   site: () => import("../../../desktop/ui/src/panels/SitePanel.svelte"),
 };
 

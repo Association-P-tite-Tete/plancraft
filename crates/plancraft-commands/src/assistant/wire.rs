@@ -1,0 +1,164 @@
+//! Échange HTTP avec un fournisseur (S14.25) : une adresse, sa clé, et rien d'autre. Commun aux
+//! deux connecteurs, pour que la clé ne parte qu'à son hôte (REQ-06), qu'aucune redirection ne
+//! soit suivie (REQ-09) et qu'aucune réponse ne la recopie (REQ-16).
+
+use std::time::Duration;
+
+use serde_json::Value;
+
+use super::failed;
+use crate::project::{Env, HttpRequest};
+use crate::CommandError;
+
+/// En dessous, une clé n'est pas masquée : elle se confondrait avec le texte de la réponse.
+const MIN_SECRET: usize = 6;
+const MASK: &str = "•••";
+
+#[derive(Clone)]
+pub struct Wire {
+    /// Adresse du service, sans `/` final.
+    pub base: String,
+    /// En-tête de la clé et sa valeur.
+    pub auth: Option<(&'static str, String)>,
+    /// Clé telle que saisie, à masquer dans ce qui revient.
+    pub key: Option<String>,
+    /// Autres en-têtes fixes du service.
+    pub headers: Vec<(&'static str, String)>,
+}
+
+impl Wire {
+    /// Clé en `Authorization: Bearer`, ou aucune.
+    pub fn bearer(base: &str, key: Option<String>) -> Self {
+        Self {
+            base: base.to_owned(),
+            auth: key
+                .as_ref()
+                .map(|k| ("authorization", format!("Bearer {k}"))),
+            key,
+            headers: Vec::new(),
+        }
+    }
+
+    fn scrub(&self, text: String) -> String {
+        match &self.key {
+            Some(k) if k.len() >= MIN_SECRET => text.replace(k.as_str(), MASK),
+            _ => text,
+        }
+    }
+
+    pub fn post(&self, env: &dyn Env, path: &str, body: &Value) -> Result<Value, CommandError> {
+        self.send(env, &format!("{}{path}", self.base), Some(body), None)
+    }
+
+    pub fn get(&self, env: &dyn Env, path: &str) -> Result<Value, CommandError> {
+        self.send(env, &format!("{}{path}", self.base), None, None)
+    }
+
+    /// Requête à `url` ; `timeout` : délai court, sans nouvel essai (détection locale).
+    pub fn send(
+        &self,
+        env: &dyn Env,
+        url: &str,
+        body: Option<&Value>,
+        timeout: Option<Duration>,
+    ) -> Result<Value, CommandError> {
+        let mut headers = vec![("content-type", "application/json".to_owned())];
+        headers.extend(self.headers.iter().cloned());
+        headers.extend(self.auth.iter().cloned());
+        let resp = env
+            .http_send(&HttpRequest {
+                url: url.to_owned(),
+                headers,
+                body: body.map(|b| b.to_string().into_bytes()),
+                timeout,
+            })
+            .map_err(|e| failed("network", self.scrub(e.detail)))?;
+        let text = self.scrub(String::from_utf8_lossy(&resp.body).into_owned());
+        let value: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+        if (200..300).contains(&resp.status) {
+            return Ok(value);
+        }
+        let (code, message) = explain(&value);
+        let reason = reason(resp.status, &code, &message);
+        let detail = if message.is_empty() {
+            format!("HTTP {}", resp.status)
+        } else {
+            format!("HTTP {} : {message}", resp.status)
+        };
+        Err(failed(reason, detail))
+    }
+}
+
+/// Code et message d'une erreur, aux formes rencontrées : `{error: {code, message}}`,
+/// `{error: "…"}`, `[{error: …}]`, `{message}`, `{detail}`.
+fn explain(value: &Value) -> (String, String) {
+    let value = value.get(0).unwrap_or(value);
+    let error = value.get("error").unwrap_or(value);
+    let text = |v: &Value| match v {
+        Value::String(s) => s.clone(),
+        Value::Number(n) => n.to_string(),
+        _ => String::new(),
+    };
+    let first = |keys: &[&str]| {
+        keys.iter()
+            .map(|k| text(&error[*k]))
+            .find(|s| !s.is_empty())
+            .unwrap_or_default()
+    };
+    let code = [text(&error["code"]), text(&error["type"])].join(" ");
+    let message = match error {
+        Value::String(s) => s.clone(),
+        _ => first(&["message", "detail"]),
+    };
+    (code, message)
+}
+
+/// Cause stable d'un refus : le code du fournisseur d'abord, puis le statut.
+fn reason(status: u16, code: &str, message: &str) -> &'static str {
+    let code = code.to_lowercase();
+    let message = message.to_lowercase();
+    let any = |text: &str, words: &[&str]| words.iter().any(|w| text.contains(w));
+    if status == 402
+        || any(
+            &code,
+            &[
+                "credit_balance",
+                "spend_limit",
+                "usage_limit",
+                "insufficient_quota",
+                "billing",
+            ],
+        )
+        || any(&message, &["credit balance"])
+    {
+        "billing"
+    } else if any(&code, &["context_length"])
+        || any(
+            &message,
+            &[
+                "context length",
+                "context window",
+                "maximum context",
+                "context size",
+                "prompt is too long",
+            ],
+        )
+    {
+        "context"
+    } else if any(
+        &message,
+        &["does not support tools", "tool use is not supported"],
+    ) {
+        "model"
+    } else if any(&message, &["api key not valid"]) {
+        "auth"
+    } else {
+        match status {
+            300..=399 => "network",
+            401 | 403 => "auth",
+            404 => "model",
+            429 | 503 | 529 => "rate_limited",
+            _ => "provider",
+        }
+    }
+}

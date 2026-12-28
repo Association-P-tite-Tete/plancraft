@@ -5,14 +5,11 @@
   // connecté et une de l'assistant ont le même bandeau, seule l'origine écrite change (REQ-12).
   import { label, valueLabel } from "../../../desktop/ui/src/lib/i18n.js";
 
-  let { band, dictating = false, t, ask, close, apply, discard, revise, configure } = $props();
+  let { band, dictating = false, t, ask, close, apply, discard, revise, connect } = $props();
 
   let text = $state("");
   let editing = $state(false);
-  let settings = $state(false);
   let error = $state(null);
-  let key = $state("");
-  let model = $state("");
   let field = $state();
   let card = $state();
 
@@ -115,54 +112,17 @@
       e.currentTarget.blur();
     }
   }
-
-  async function save(api_key) {
-    const input = { provider: "anthropic", model: model.trim() || "auto" };
-    if (api_key !== undefined) input.api_key = api_key;
-    if (await run(configure(input))) settings = false;
-    key = "";
-  }
-  function submit(e) {
-    e.preventDefault();
-    save(key.trim() ? key.trim() : undefined);
-  }
-  $effect(() => {
-    model = band?.assistant?.model ?? "auto";
-  });
 </script>
 
 {#if band?.height > 0}
   <div class="band" data-band>
-    {#if band.open && (!band.available || !ready || settings)}
+    {#if band.open && !ready}
       <section class="setup" aria-label={t("assistant-settings")} data-setup>
-        {#if !band.available}
-          <p data-assistant-help>{t("assistant-help-web")}</p>
+        <p data-assistant-help>{t(band.available ? "assistant-help" : "assistant-help-web")}</p>
+        <div class="row">
+          {#if band.available}<button type="button" class="main" data-connect-ai onclick={connect}>{t("assistant-connect")}</button>{/if}
           <button type="button" onclick={close}>{t("assistant-close")}</button>
-        {:else}
-          {#if !ready}<p data-assistant-help>{t("assistant-help")}</p>{/if}
-          <form onsubmit={submit}>
-            <label>{t("assistant-provider")}
-              <select disabled><option>{t("assistant-provider-anthropic")}</option></select>
-            </label>
-            <label title={t("assistant-model-hint")}>{t("assistant-model")}
-              <input type="text" size="14" bind:value={model} data-model onkeydown={(e) => e.stopPropagation()} />
-            </label>
-            <label>{t("assistant-key")}
-              <input
-                type="password"
-                autocomplete="off"
-                bind:value={key}
-                data-key
-                placeholder={ready ? t("assistant-key-kept") : ""}
-                onkeydown={(e) => e.stopPropagation()}
-              />
-            </label>
-            <button type="submit" class="main" data-save>{t("assistant-save")}</button>
-            {#if ready}<button type="button" data-forget onclick={() => save("")}>{t("assistant-forget")}</button>{/if}
-            <button type="button" onclick={() => (settings && ready ? (settings = false) : close())}>{t("assistant-close")}</button>
-          </form>
-          <p class="note" data-privacy>{t("assistant-privacy")}</p>
-        {/if}
+        </div>
       </section>
     {:else if band.open}
       <section class="ask" aria-label={t("assistant-ask-label")}>
@@ -179,7 +139,7 @@
             onkeydown={askKeys}
           />
           <button type="button" class="main" data-send disabled={band.busy || !text.trim()} onclick={send}>{t("assistant-send")}</button>
-          <button type="button" data-settings onclick={() => (settings = true)}>{t("assistant-settings")}</button>
+          <button type="button" data-settings onclick={connect}>{t("assistant-settings")}</button>
           <button type="button" onclick={close}>{t("assistant-close")}</button>
         </div>
         {#if band.busy}
@@ -280,7 +240,7 @@
   }
   p { margin: 0; }
   .note { color: var(--muted); font-size: 0.923rem; }
-  .row, form, header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .row, header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .row input { flex: 1 1 16em; min-width: 0; }
   .setup, .ask, .card { display: grid; gap: 6px; }
   .question { font-weight: 600; }
@@ -291,5 +251,4 @@
   li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
   code { font-family: var(--font-mono); }
   label { display: inline-flex; gap: 4px; align-items: baseline; }
-  form label { align-items: center; }
 </style>

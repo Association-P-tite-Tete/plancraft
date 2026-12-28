@@ -162,6 +162,16 @@
       "help_id": "guide.index"
     },
     {
+      "id": "assistant",
+      "component": "assistant",
+      "icon": "ask",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["assistant.providers"],
+      "help_id": "guide.assistant"
+    },
+    {
       "id": "elec",
       "component": "elec",
       "icon": "panel",

@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les fournisseurs de l'assistant : liens, coût estimé, état, et modèles installés sur l'ordinateur.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "title": "ProvidersInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "CostEstimate": {
+        "description": "Coût estimé d'une demande, en centimes.",
+        "properties": {
+          "max_cents": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "min_cents": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min_cents",
+          "max_cents"
+        ],
+        "type": "object"
+      },
+      "LocalModel": {
+        "description": "Modèle installé sur l'ordinateur.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tools": {
+            "description": "Le modèle sait appeler les outils de PlanCraft ; absent si le logiciel ne le dit pas.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "ProviderId": {
+        "description": "Fournisseur livré.",
+        "oneOf": [
+          {
+            "const": "anthropic",
+            "description": "Anthropic (modèles Claude), avec la clé de l'utilisateur.",
+            "type": "string"
+          },
+          {
+            "const": "openai",
+            "description": "OpenAI, avec la clé de l'utilisateur.",
+            "type": "string"
+          },
+          {
+            "const": "mistral",
+            "description": "Mistral, avec la clé de l'utilisateur.",
+            "type": "string"
+          },
+          {
+            "const": "google",
+            "description": "Google (modèles Gemini), avec la clé de l'utilisateur.",
+            "type": "string"
+          },
+          {
+            "const": "ollama",
+            "description": "Ollama, ouvert sur l'ordinateur ; sans clé.",
+            "type": "string"
+          },
+          {
+            "const": "lmstudio",
+            "description": "LM Studio, ouvert sur l'ordinateur ; sans clé.",
+            "type": "string"
+          },
+          {
+            "const": "custom",
+            "description": "Autre service compatible, à l'adresse `base_url`.",
+            "type": "string"
+          }
+        ]
+      },
+      "ProviderKind": {
+        "description": "Où tourne le modèle.",
+        "oneOf": [
+          {
+            "const": "online",
+            "description": "Service en ligne, avec la clé de l'utilisateur.",
+            "type": "string"
+          },
+          {
+            "const": "local",
+            "description": "Logiciel de l'ordinateur, sans clé.",
+            "type": "string"
+          },
+          {
+            "const": "custom",
+            "description": "Adresse saisie par l'utilisateur.",
+            "type": "string"
+          }
+        ]
+      },
+      "ProviderOutput": {
+        "properties": {
+          "available": {
+            "description": "Faux pour un logiciel de l'ordinateur qui n'est pas ouvert.",
+            "type": "boolean"
+          },
+          "base_url": {
+            "description": "Adresse réglée, pour `custom`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "billing_url": {
+            "description": "Page où ajouter un moyen de paiement.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "configured": {
+            "description": "Utilisable tel quel : clé déjà rangée, ou logiciel ouvert.",
+            "type": "boolean"
+          },
+          "cost_estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/CostEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "download_url": {
+            "description": "Page où télécharger le logiciel.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "estimated_on": {
+            "description": "Date de l'estimation, AAAA-MM-JJ.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "$ref": "#/$defs/ProviderId",
+            "description": "Valeur de `provider` pour `assistant.configure`."
+          },
+          "key_url": {
+            "description": "Page où créer sa clé.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/$defs/ProviderKind"
+          },
+          "models": {
+            "description": "Modèles installés, pour un logiciel de l'ordinateur ouvert.",
+            "items": {
+              "$ref": "#/$defs/LocalModel"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Nom à afficher ; vide pour une adresse saisie.",
+            "type": "string"
+          },
+          "pricing_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "available",
+          "configured"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "providers": {
+        "items": {
+          "$ref": "#/$defs/ProviderOutput"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "providers"
+    ],
+    "title": "ProvidersOutput",
+    "type": "object"
+  },
+  "title": "assistant.providers"
+}

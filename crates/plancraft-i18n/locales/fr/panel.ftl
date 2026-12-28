@@ -198,3 +198,6 @@ panel-site-name = Terrain
 
 # Panneau Énergie (S24.20)
 panel-energy-name = Énergie
+
+# Panneau Assistant (S14.25)
+panel-assistant-name = Assistant

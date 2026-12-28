@@ -49,6 +49,8 @@ pub(crate) struct Ask {
     /// Champ de demande ouvert.
     open: bool,
     busy: bool,
+    /// Consommation de la dernière demande aboutie.
+    usage: Option<Value>,
     /// Document de la demande.
     doc: String,
     /// Dernière demande envoyée, gardée pour y joindre la réponse à une question.
@@ -114,6 +116,10 @@ pub struct BandState {
     pub error: Option<UiError>,
     /// Réglage de l'assistant intégré ; absent tant que rien n'est réglé (REQ-08).
     pub assistant: Option<ConfigureOutput>,
+    /// Nom à afficher du fournisseur réglé ; vide pour une adresse saisie.
+    pub provider_name: String,
+    /// Consommation de la dernière demande (S14.25/REQ-14) : `assistant.ask`, sortie `usage`.
+    pub usage: Option<Value>,
     /// L'assistant intégré peut servir ici : il lui faut le trousseau du système, que le
     /// navigateur n'a pas.
     pub available: bool,
@@ -319,6 +325,11 @@ impl Desktop {
             busy: ask.busy,
             question: ask.question.clone().filter(|_| here),
             error: ask.error.as_ref().filter(|_| here).map(|e| self.error(e)),
+            provider_name: assistant
+                .as_ref()
+                .map(|a| assistant::provider_name(&a.provider).to_owned())
+                .unwrap_or_default(),
+            usage: ask.usage.clone(),
             assistant,
             available: cfg!(not(target_arch = "wasm32")),
             proposal,
@@ -367,7 +378,9 @@ impl Desktop {
                 Some(q) if ask.doc == doc => format!("{}\n\n{q}\n{text}", ask.request),
                 _ => text.to_owned(),
             };
+            let usage = ask.usage.take();
             *ask = Ask {
+                usage,
                 open: true,
                 busy: true,
                 doc: doc.clone(),
@@ -563,6 +576,7 @@ fn finish(ask: &Mutex<Ask>, out: Result<Value, CommandError>) {
     ask.busy = false;
     match out {
         Ok(v) => {
+            ask.usage = v.get("usage").cloned();
             ask.question = v["question"].as_str().map(str::to_owned);
             ask.open = ask.question.is_some();
         }

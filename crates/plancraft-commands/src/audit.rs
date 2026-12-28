@@ -24,7 +24,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::assistant::{AssistantAsk, AssistantProvider, Brief, Conversation, Reply, ToolResult};
+use crate::assistant::{
+    AssistantAsk, AssistantProvider, Brief, Conversation, Reply, ToolCall, ToolResult, TEST_TEXT,
+};
 use crate::command::{CommandInfo, Kind};
 use crate::error::{codes, message_key, CommandError};
 use crate::registry::{Entry, Registry};
@@ -81,22 +83,37 @@ impl Env for ExampleEnv {
     }
 }
 
-/// Assistant des exemples (S14.13) : sans fournisseur, il répond par la question de l'exemple.
-struct ExampleAssistant;
+/// Assistant des exemples (S14.13) : sans fournisseur, il répond par la question de l'exemple, et
+/// à l'essai de connexion (S14.25) par l'appel demandé.
+struct ExampleAssistant {
+    test: bool,
+}
 
 impl AssistantProvider for ExampleAssistant {
-    fn start(&self, _: Brief) -> Box<dyn Conversation> {
-        Box::new(Self)
+    fn start(&self, brief: Brief) -> Box<dyn Conversation> {
+        Box::new(Self {
+            test: brief.text == TEST_TEXT,
+        })
     }
 }
 
 impl Conversation for ExampleAssistant {
     fn next(&mut self, _: &dyn Env, _: Vec<ToolResult>) -> Result<Reply, CommandError> {
+        if self.test {
+            return Ok(Reply {
+                calls: vec![ToolCall {
+                    id: "appel-1".to_owned(),
+                    name: "describe_commands".to_owned(),
+                    input: json!({"names": ["wall.create"]}),
+                }],
+                ..Reply::default()
+            });
+        }
         let example = AssistantAsk::EXAMPLES[0].output;
         let output: Value = serde_json::from_str(example).expect("exemple valide");
         Ok(Reply {
             text: output["question"].as_str().unwrap_or_default().to_owned(),
-            calls: Vec::new(),
+            ..Reply::default()
         })
     }
 }
@@ -110,7 +127,7 @@ pub fn example_workspace(
 ) -> Result<Workspace, CommandError> {
     let mut ws = Workspace::new(Arc::new(ExampleEnv::default()));
     ws.autosave.enabled = false;
-    ws.set_assistant(Some(Arc::new(ExampleAssistant)));
+    ws.set_assistant(Some(Arc::new(ExampleAssistant { test: false })));
     if input.get("doc").is_some() {
         reg.execute_from(
             "project.new",

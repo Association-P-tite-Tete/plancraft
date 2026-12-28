@@ -106,7 +106,8 @@ pub trait Env: Send + Sync {
         Err(IoError::unsupported(name))
     }
     /// Envoie une requête à un service choisi par l'utilisateur (S14.13) : POST si elle a un
-    /// corps, GET sinon, `https` seulement. Un statut hors 2xx est une réponse, pas une erreur.
+    /// corps, GET sinon ; `https`, ou `http` sur l'ordinateur même (S14.25). Une redirection
+    /// n'est pas suivie. Un statut hors 2xx est une réponse, pas une erreur.
     fn http_send(&self, request: &HttpRequest) -> Result<HttpResponse, IoError> {
         Err(IoError::unsupported(&request.url))
     }
@@ -122,6 +123,8 @@ pub struct HttpRequest {
     pub url: String,
     pub headers: Vec<(&'static str, String)>,
     pub body: Option<Vec<u8>>,
+    /// Délai court, sans nouvel essai ; `None` : celui d'un modèle qui réfléchit.
+    pub timeout: Option<std::time::Duration>,
 }
 
 /// Réponse de [`Env::http_send`].

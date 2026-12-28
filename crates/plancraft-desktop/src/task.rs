@@ -27,6 +27,9 @@ pub struct TaskStatus {
     pub output: Value,
     /// Erreur traduite ; `cancelled` après une annulation.
     pub error: Option<UiError>,
+    /// Cause stable de l'échec (`params.reason`), quand la commande en donne une.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
     /// La tâche a modifié le projet ouvert : la vue et les panneaux sont à rafraîchir.
     pub applied: bool,
 }
@@ -170,7 +173,14 @@ impl Desktop {
             .unwrap_or_else(|e| e.into_inner())
             .take();
         if let Some(r) = done {
+            let reason = r
+                .as_ref()
+                .err()
+                .and_then(|e| e.params.get("reason")?.as_str().map(str::to_owned));
             let r = r.map_err(|e| self.error(&e));
+            if self.task.status().state == TaskState::Running {
+                self.task.status().reason = reason;
+            }
             return self.task_finish(r);
         }
         self.task.status().clone()
