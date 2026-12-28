@@ -852,7 +852,7 @@ pub(crate) fn roofs(
                     DormerPart::Wall => wall,
                     DormerPart::Roof => roof,
                     DormerPart::Glass => glazed,
-                    DormerPart::Floor | DormerPart::Rail => None,
+                    DormerPart::Floor | DormerPart::Rail | DormerPart::Frame => None,
                 };
                 solid_face(f, frame, id, surface, faces, &mut Vec::new());
             }
@@ -912,6 +912,21 @@ pub(crate) fn roofs(
                 }
             }
         }
+        // Fermetures des marches : leurs faces, et la rencontre avec le pan bas.
+        for x in &g.flanks {
+            for (k, f) in x.piece.faces().iter().take(2).enumerate() {
+                let (id, surface) = if x.wall {
+                    let side = [WallSide::Left, WallSide::Right][k];
+                    let kind = SurfaceKind::Wall(side);
+                    let object_id = x.piece.wall_id;
+                    (Some(object_id), Some(Surface { kind, object_id }))
+                } else {
+                    (id, roof)
+                };
+                solid_face(f, frame, id, surface, faces, &mut Vec::new());
+            }
+            edges.push(line(x.foot[0], x.foot[1]));
+        }
         for gb in &g.gables {
             // Côté du mur vu : celui dont la normale fait face à l'observateur.
             let side = level.walls.iter().find(|w| w.id == gb.wall_id).map(|w| {
@@ -926,8 +941,23 @@ pub(crate) fn roofs(
                 kind: SurfaceKind::Wall(side),
                 object_id: gb.wall_id,
             });
+            // Pas de trait où le pignon continue au-dessus d'un pan bas.
+            let joint = |a: [f64; 3], b: [f64; 3]| {
+                let t = |q: [f64; 3]| dot(crate::sub([q[0], q[1]], gb.frame.origin), gb.frame.d);
+                (t(a) - t(b)).abs() < 1e-3
+                    && (g.flanks.iter().filter(|x| x.piece.wall_id == gb.wall_id))
+                        .any(|x| x.piece.outline.iter().any(|q| (q[0] - t(a)).abs() < 1e-3))
+            };
             for f in gb.faces() {
-                solid_face(&f, frame, Some(gb.wall_id), surface, faces, edges);
+                solid_face(&f, frame, Some(gb.wall_id), surface, faces, &mut Vec::new());
+                for k in 0..f.len() {
+                    let (a, b) = (f[k], f[(k + 1) % f.len()]);
+                    if !joint(a, b) {
+                        let (qa, qb) = ([a[0], a[1]], [b[0], b[1]]);
+                        let kind = LineKind::Visible;
+                        edges.push(edge(frame, qa, a[2], qb, b[2], kind, Some(gb.wall_id)));
+                    }
+                }
             }
         }
     }

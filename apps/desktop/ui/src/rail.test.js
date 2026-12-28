@@ -65,7 +65,7 @@ describe("rail des métiers (S14.9)", () => {
   it("ouvre la palette Toiture quand le plan de toiture est choisi (S24.23/REQ-06)", async () => {
     const { container } = mount({ levels: { levels: [], active: null, roof: { available: true, shown: true } } });
     await waitFor(() => expect(container.querySelector("[data-palette]")?.dataset.palette).toBe("roof"));
-    expect(ids(container.querySelectorAll("[data-palette] [data-tool]"), "data-tool")).toEqual(["roof", "roof-window", "dormer"]);
+    expect(ids(container.querySelectorAll("[data-palette] [data-tool]"), "data-tool")).toEqual(["roof", "roof-annex", "roof-window", "dormer"]);
   });
 
   it("masque les outils avancés en mode simple sans déplacer les autres (REQ-05)", async () => {

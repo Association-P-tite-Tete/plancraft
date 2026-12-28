@@ -234,6 +234,37 @@ fn req08_req09_lucarne_choisie() {
     }
 }
 
+/// #726 : un auvent accolé à la maison est proposé pour le toit choisi, et seulement lui.
+#[test]
+fn murs_accoles_proposes() {
+    let _g = gpu();
+    let dir = Dir::new("auvent");
+    let Some((mut d, doc)) = app(&dir) else {
+        return;
+    };
+    let list = d.execute("level.list", json!({ "doc": doc })).unwrap();
+    let level = list["levels"][0]["level_id"].clone();
+    let roof = d.execute("roof.list", json!({ "doc": doc })).unwrap()["roofs"][0].clone();
+    let corner = &roof["roof"]["place"];
+    assert_eq!(*corner, Value::Null);
+    assert_eq!(d.levels().unwrap()["roof"]["choices"], Value::Null);
+    let select = json!({ "doc": doc, "object_ids": [roof["roof"]["id"]], "mode": "replace" });
+    d.execute("selection.set", select).unwrap();
+    assert_eq!(d.levels().unwrap()["roof"]["choices"], json!([]));
+    let walls = d
+        .execute("wall.list", json!({ "doc": doc, "level_id": level }))
+        .unwrap();
+    let end = walls["walls"][0]["end"].clone();
+    let (x, y) = (end[0].as_f64().unwrap(), end[1].as_f64().unwrap());
+    let porch = json!({ "doc": doc, "level_id": level, "points": [[x, y], [x + 4000.0, y], [x + 4000.0, y + 2000.0]], "thickness": 200, "height": 2500 });
+    d.execute("wall.create", porch).unwrap();
+    let choice = d.levels().unwrap()["roof"]["choices"][0].clone();
+    assert_eq!(choice["key"], "attached");
+    let cover = json!({ "doc": doc, "roof_id": choice["roof_id"], "wall_ids": choice["wall_ids"] });
+    d.execute("roof.update", cover).unwrap();
+    assert_eq!(d.levels().unwrap()["roof"]["choices"], json!([]));
+}
+
 /// Une fenêtre sortie de son pan se choisit encore : ses réglages sont refusés et l'inspecteur le
 /// dit, tant qu'elle ne tient pas dans un pan (ticket 719).
 #[test]

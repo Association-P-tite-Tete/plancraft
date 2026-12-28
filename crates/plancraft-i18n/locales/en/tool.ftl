@@ -42,6 +42,7 @@ tool-boxing = Boxing
 tool-railing = Guardrail
 tool-stair = Stair
 tool-roof = Roof
+tool-roof-annex = Lean-to roof
 tool-roof-window = Roof window
 tool-dormer = Dormer
 tool-renovation-demolish = Demolish

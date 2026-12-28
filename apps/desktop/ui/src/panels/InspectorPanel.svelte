@@ -15,12 +15,20 @@
   let notice = $derived(app.levels?.roof?.notices?.find((n) => n.selected));
   // Un toit n'a pas de formulaire : l'explication remplace « pas de propriété modifiable ».
   let lines = $derived(noticeLines(notice));
+  let choices = $derived(app.levels?.roof?.choices ?? []);
 </script>
 
 <section class="inspector" aria-label={t("inspector-title")}>
   <h2>{t("inspector-title")}</h2>
   {#each lines as key (key)}
     <p class="notice" data-roof-notice={key}>{t(key)}</p>
+  {/each}
+  {#each choices as c (c.key)}
+    <!-- Autre emprise possible pour le toit choisi (#726). -->
+    <p class="notice" data-roof-choice={c.key}>
+      {t(`levels-choice-roof-${c.key}`)}
+      <button type="button" onclick={() => run(api.call("roof.update", { roof_id: c.roof_id, wall_ids: c.wall_ids }))}>{t(`levels-choice-roof-${c.key}-action`)}</button>
+    </p>
   {/each}
   {#if app.levels?.roof?.undrawn}
     <!-- Ouverture sortie de son pan : pourquoi ses réglages sont refusés, et comment la ramener. -->
@@ -40,7 +48,7 @@
       <RoofTypes command={form.command} values={barValues(form)} call={api.call} {t} set={(name, value) => run(api.setProperty(name, value))} />
     {/key}
   {/if}
-  {#if app.inspector || !lines.length}
+  {#if app.inspector || !(lines.length || choices.length)}
     <Inspector form={rest} selected={app.selection_count} phases={app.status.phases} lang={app.lang} {t} {run} />
   {/if}
   {#if app.inspector?.object_id && app.selection_count === 1}

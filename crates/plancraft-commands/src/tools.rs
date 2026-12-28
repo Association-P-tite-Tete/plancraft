@@ -119,6 +119,11 @@ pub fn fills(gesture: Gesture, host: Option<&str>, schema: &Value) -> Result<Vec
             if has("host") && has("position") && !has(&id) {
                 return Ok(vec![format!("host.{id}"), "position".to_owned()]);
             }
+            // Liste d'un seul objet visé (`room_ids` : pièce à couvrir, S15.15).
+            let ids = format!("{host}_ids");
+            if has(&ids) && !has(&id) {
+                return Ok(vec![ids]);
+            }
             // Position le long de l'hôte, ou côté visé (doublage, élévation), facultatifs.
             has(&id).then(|| {
                 let mut v = vec![id];
@@ -970,6 +975,21 @@ pub const TOOLS: &[ToolSpec] = &[
     with(
         tool("roof", "roof.generate", "roof", "roof", 10, Simple),
         r#"{"shape": "gable"}"#,
+    ),
+    // Toit d'annexe (S15.15) : un clic dans la pièce à couvrir.
+    with(
+        on(
+            tool(
+                "roof-annex",
+                "roof.generate",
+                "roof",
+                "roof-annex",
+                12,
+                Simple,
+            ),
+            "room",
+        ),
+        r#"{"shape": "shed"}"#,
     ),
     with(
         by(

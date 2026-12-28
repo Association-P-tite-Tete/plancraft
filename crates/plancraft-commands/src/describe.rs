@@ -7,7 +7,9 @@
 //! `object.get`. Longueurs en millimètres, surfaces en mm² (INV-8).
 
 use plancraft_geom::slabs::{area, ring_region};
-use plancraft_model::{LayerCategory, Level, Project, ProjectId, RoomState, WallCategory};
+use plancraft_model::{
+    LayerCategory, Level, Project, ProjectId, RoofEdgeKind, RoofShape, RoomState, WallCategory,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -302,7 +304,12 @@ pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
     // Toitures (S15.4, S15.1) : forme, pente, débords ; emprise des pans (pans, faîtage et pignons :
     // `roof.list`).
     for r in &level.roofs {
-        let full = serde_json::to_value(r).unwrap_or_default();
+        let mut full = serde_json::to_value(r).unwrap_or_default();
+        // Sens de la pente d'un toit d'annexe ; aucun si son côté haut est choisi à la main.
+        let by_hand = r.edges.iter().any(|e| e.kind == RoofEdgeKind::Eave);
+        if r.shape == RoofShape::Shed && !r.rooms.is_empty() && !by_hand {
+            full["fall"] = json!(r.fall);
+        }
         let summary = props(
             &full,
             &["shape", "pitch_deg", "eave_overhang", "verge_overhang"],

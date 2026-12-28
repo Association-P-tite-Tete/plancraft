@@ -64,3 +64,38 @@ test("S15.13 : terrasse visée au bord du toit, creusée à l'intérieur du mur"
   expect(d.placement).toBe("recessed");
   expect(d.position[1]).toBeCloseTo(200, 0);
 });
+
+test("S15.15 : toit d'annexe posé d'un clic dans la pièce, eau tournée vers la maison", async ({ page }) => {
+  await start(page);
+  const roofs = () =>
+    page.evaluate(() => {
+      const p = window.plancraft;
+      return JSON.parse(p.app.call("web_execute", JSON.stringify({ name: "roof.list", input: { doc: p.doc() } }))).roofs;
+    });
+  await page.evaluate(() => {
+    const p = window.plancraft;
+    const run = (name, input) => JSON.parse(p.app.call("web_execute", JSON.stringify({ name, input: { doc: p.doc(), ...input } })));
+    run("roof.delete", { roof_id: run("roof.list", {}).roofs[0].roof_id });
+    const level_id = p.backend.raw("ui_state").levels.active;
+    run("wall.create", { level_id, points: [[9900, 1100], [13900, 1100], [13900, 5900], [9900, 5900]], thickness: 200, height: 2500 });
+  });
+  await drawn(page, () => page.evaluate(() => window.plancraft.backend.call("ui_action", { name: "fit" })));
+  await page.locator("[data-trade=roof]").click();
+  await page.locator("[data-tool=roof-annex]").click();
+  const plan = await planFrame(page);
+  await hover(page, plan, [12000, 3000]);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await click(page, plan, [12000, 3000]);
+  await expect.poll(async () => (await roofs()).length).toBe(1);
+  const [{ roof_id, roof }] = await roofs();
+  expect(roof).toMatchObject({ shape: "shed", pitch_deg: 15 });
+  expect(roof.rooms).toHaveLength(1);
+  await page.evaluate((id) => window.plancraft.backend.call("ui_set_tool", { name: "select" }).then(() => window.plancraft.backend.call("ui_call", { command: "selection.set", args: { object_ids: [id], mode: "replace" } })), roof_id);
+  await page.locator("[data-panel-tab=inspector] .pick").click();
+  const fall = page.locator("[data-field=fall] select");
+  await expect(fall).toBeVisible();
+  await fall.selectOption({ label: "Vers la maison" });
+  await expect.poll(async () => (await roofs())[0].roof.fall).toBe("inward");
+  await expect(page.locator('[data-roof-notice="levels-notice-roof-drains-to-house"]')).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace(".png", "-2.png") });
+});

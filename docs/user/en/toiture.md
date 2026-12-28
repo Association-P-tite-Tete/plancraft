@@ -4,7 +4,7 @@ help_id: guide.roof
 order: 9
 ---
 
-The Roof tool covers all the outer walls of the current level at once, with two slopes by default.
+The Roof tool covers one building of the current level at once, with two slopes by default.
 
 ![Two-slope roof](/guide/captures/en/toiture.png)
 
@@ -17,6 +17,47 @@ The Roof tool covers all the outer walls of the current level at once, with two 
 
 The roof is drawn as a dashed line on the plan (`roof.generate`). Without any setting, it has two
 slopes at 35°. Gable walls rise to the slope by themselves.
+
+## House, garage and garden wall
+
+The roof goes on the largest closed building of the level, then keeps it: enlarging an outbuilding or
+drawing a garden wall does not move it. To cover a detached garage, place a second roof: it goes on
+the largest building still uncovered. If two are the same size, it is the one on the left. When all of
+them are covered, the new roof goes on the largest one, and a message says so.
+
+A party wall that goes on behind the house does not enlarge it: the roof stops at the house.
+
+Two walls that miss each other by 5 cm or less still close the house. Beyond that, or if you delete a
+wall, the roof stays in place and a message says that the house is not closed.
+If you delete the whole house, its roof is no longer drawn and does not go to the garage: it comes back
+when you draw the house again in the same place.
+
+An open porch or canopy attached to the house stays outside the roof. To cover it, select the roof,
+then choose **{{t:levels-choice-roof-attached-action}}** in the inspector.
+
+In an older project, the roof keeps the area it had, garden wall and outbuilding included. To limit it
+to the house, select it, then choose **{{t:levels-choice-roof-follow-action}}**: its quantities change
+too. If you had set a side with no effect, because the roof could not follow the walls, that setting may
+now apply: check each slope.
+
+## Cover an annex against the house
+
+For an attached garage, a conservatory or a lean-to, take **{{t:tool-roof-annex}}**, then click in the
+room to cover: a line surrounds it when the pointer is over it. The roof stops against the wall of the
+house (`roof.generate`).
+
+It has a single slope, at 15°. Select it to change its shape, its pitch and the way the water runs in
+**{{t:inspector-title}}**:
+
+- **{{t:inspector-value-outward}}**: the top of the roof is against the house;
+- **{{t:inspector-value-inward}}**: the front of the annex is higher, and the water runs against the
+  house. A piece of advice reminds you to plan a box gutter; the quantities include it, with its
+  downpipe.
+
+If the roof passes in front of an upstairs window, a message says so and blocks nothing.
+
+If the house has no upper floor, its roof already covers the annex: a message then points out the two
+roofs on top of each other. PlanCraft does not yet join an annex roof into the roof of the house.
 
 ## See all the roofs
 
@@ -37,8 +78,9 @@ its shapes and dimensions. Another shape starts again from its usual slope; clea
 
 ## "Check the roof" in the bottom bar
 
-This message appears when a roof is not drawn as you set it: the walls have a shape it cannot follow,
-or a dormer no longer fits within its slope. Click it: the roof appears, and
+This message appears when a roof is not drawn as you set it (the walls have a shape it cannot follow,
+or a dormer no longer fits within its slope), when the house is not closed, or when a garage or an
+outbuilding has no roof. Click it: the roof appears, and
 **{{t:inspector-title}}** tells you what to do.
 
 ## Adjust the roof
@@ -53,5 +95,10 @@ Delete removes the roof, and undo brings it back.
 ## See it in volume
 
 Open the **{{t:views-tab-3d}}** tab in the desktop application ([sections and 3D](vues.md)).
+
+A sloping ceiling stops at the edge of dormers and roof windows, and their sides are lined up to the
+roof. If a ceiling still crosses a window, the **{{t:panel-checks-name}}** panel reports it and gives
+the height that clears it. It also reports a ceiling that goes above the roof, as in an extension lower
+than the house.
 
 See also: [structure](structure.md), [sections, façades and 3D](vues.md).

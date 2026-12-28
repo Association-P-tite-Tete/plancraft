@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les fenêtres, portes, lucarnes et fenêtres de toit coupées par le plafond de leur pièce, avec la hauteur de plafond qui les dégage.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Seulement ce niveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "CheckInput",
+    "type": "object",
+    "x-plancraft-check": {
+      "output": "issues",
+      "severity": "warning"
+    },
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Issue": {
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/IssueKind"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "limit": {
+            "description": "`opening_cut` : hauteur du plafond au droit de l'ouverture, en mm. `above_roof` : hauteur du\ndessous du toit au même endroit, le plafond plat le plus haut qui passe dessous.",
+            "format": "double",
+            "type": "number"
+          },
+          "object_ids": {
+            "description": "Fenêtre, porte, lucarne ou fenêtre de toit coupée ; ou toit dépassé.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "value": {
+            "description": "`opening_cut` : hauteur du haut de l'ouverture, en mm, le plafond le plus bas qui la dégage.\n`above_roof` : hauteur du plafond là où il dépasse le plus.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "value",
+          "limit",
+          "object_ids",
+          "room_id",
+          "level_id"
+        ],
+        "type": "object"
+      },
+      "IssueKind": {
+        "oneOf": [
+          {
+            "const": "opening_cut",
+            "description": "Le plafond d'une pièce passe devant une de ses ouvertures.",
+            "type": "string"
+          },
+          {
+            "const": "above_roof",
+            "description": "Le plafond d'une pièce passe au-dessus du toit.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "issues": {
+        "items": {
+          "$ref": "#/$defs/Issue"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "issues"
+    ],
+    "title": "CheckOutput",
+    "type": "object"
+  },
+  "title": "ceiling.check"
+}

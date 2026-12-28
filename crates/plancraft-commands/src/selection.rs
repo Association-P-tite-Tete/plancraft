@@ -42,6 +42,7 @@ pub fn update_command(category: &str) -> Option<&'static str> {
         "furniture" | "plumbing" => "object.update",
         "pipe" => "plumb.pipe.update",
         "defect" => "defect.update",
+        "roof" => "roof.update",
         "dormer" => "dormer.update",
         "roof_window" => "roof_window.update",
         "cabinet" => "kitchen.cabinet.update",

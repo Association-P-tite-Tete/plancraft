@@ -45,9 +45,63 @@ pub fn room_boundaries(walls: &[Wall], types: &[WallType]) -> Vec<Vec<Point>> {
     all
 }
 
+/// Écart, en mm, sous lequel un sommet est sur le côté d'un autre morceau de mur : deux pas de la
+/// grille du calcul.
+pub(crate) const ON_FACE: f64 = 0.02;
+
+/// Donne au côté d'un morceau de mur les sommets des autres morceaux qui s'y arrêtent. Un mur de biais
+/// passe entre les points de la grille : arrondis chacun de leur côté, sa face et le bout du mur qui la
+/// touche s'écartaient, et la pièce s'ouvrait par cette fente. Avec un sommet commun, ils s'arrondissent
+/// ensemble.
+fn join_faces(all: &mut [Vec<Point>]) {
+    let ends: Vec<(usize, Point)> = (all.iter().enumerate())
+        .flat_map(|(k, r)| r.iter().map(move |q| (k, *q)))
+        .collect();
+    for (k, ring) in all.iter_mut().enumerate() {
+        let n = ring.len();
+        let mut out = Vec::with_capacity(n);
+        for i in 0..n {
+            let (a, b) = (ring[i], ring[(i + 1) % n]);
+            out.push(a);
+            let d = [b[0] - a[0], b[1] - a[1]];
+            let len = d[0].hypot(d[1]);
+            // Un côté d'aplomb a toute la grille avec lui.
+            if len < 1.0 || d[0] == 0.0 || d[1] == 0.0 {
+                continue;
+            }
+            let mut on: Vec<(f64, Point)> = (ends.iter())
+                .filter(|(j, _)| *j != k)
+                .filter_map(|(_, q)| {
+                    let v = [q[0] - a[0], q[1] - a[1]];
+                    let t = (v[0] * d[0] + v[1] * d[1]) / len;
+                    let off = (d[0] * v[1] - d[1] * v[0]) / len;
+                    (off.abs() <= ON_FACE && t > ON_FACE && t < len - ON_FACE).then_some((t, *q))
+                })
+                .collect();
+            on.sort_by(|x, y| x.0.total_cmp(&y.0));
+            on.dedup_by(|x, y| x.0 - y.0 < ON_FACE);
+            out.extend(on.into_iter().map(|x| x.1));
+        }
+        *ring = out;
+    }
+}
+
+/// [`room_boundaries`] sans bruit et avec des sommets communs : pièces et emprise partagent les mêmes
+/// bords.
+pub(crate) fn tidy_boundaries(walls: &[Wall], types: &[WallType]) -> Vec<Vec<Point>> {
+    let mut all = room_boundaries(walls, types);
+    // Une face peut tomber à mi-chemin entre deux points de la grille : le bout du mur qui s'y arrête,
+    // à un milliardième près, serait arrondi de l'autre côté, et cette fente ouvrirait la pièce.
+    for v in all.iter_mut().flatten().flatten() {
+        *v = (*v * 1e6).round() / 1e6;
+    }
+    join_faces(&mut all);
+    all
+}
+
 /// Espaces fermés d'un niveau, triés par coin bas gauche (x puis y) pour un ordre stable.
 pub fn room_regions(walls: &[Wall], types: &[WallType]) -> Vec<Region> {
-    let all = room_boundaries(walls, types);
+    let all = tidy_boundaries(walls, types);
     let Some([x0, y0, x1, y1]) = bbox(all.iter().flatten()) else {
         return Vec::new();
     };

@@ -313,7 +313,7 @@ test("S24.23 : Toiture dans le choix des niveaux", async ({ page }) => {
   const name = await before.innerText();
   await page.locator("[data-level-pick=roof]").click();
   // REQ-06 : la palette Toiture s'ouvre ; les filtres par métier n'ont rien à filtrer.
-  await expect(page.locator('[data-palette="roof"] [data-tool]')).toHaveText([/Toit/, /Fenêtre de toit/, /Lucarne/]);
+  await expect(page.locator('[data-palette="roof"] [data-tool]')).toHaveText([/Toit/, /Toit d.annexe/, /Fenêtre de toit/, /Lucarne/]);
   await expect(page.locator("[data-trade-toggle]")).toHaveCount(0);
   await levels.filter({ hasText: name }).click();
   await expect(page.locator('[data-palette="roof"]')).toHaveCount(0);

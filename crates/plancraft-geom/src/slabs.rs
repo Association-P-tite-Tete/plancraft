@@ -5,17 +5,26 @@ use i_overlay::core::overlay_rule::OverlayRule;
 use i_overlay::float::single::SingleFloatOverlay;
 use plancraft_model::{Wall, WallSide, WallType};
 
-use crate::rooms::{room_boundaries, room_regions, Region};
+use crate::rooms::{room_regions, tidy_boundaries, Region, ON_FACE};
 use crate::{dot, signed_area, sub, Point, WallFrame};
 
 /// Emprise extérieure des murs d'un niveau (REQ-01) : murs, doublages et espaces qu'ils
 /// ferment, réunis. Anneaux à remplir pair-impair ; vide sans mur.
 pub fn footprint(walls: &[Wall], types: &[WallType]) -> Vec<Vec<Point>> {
-    let mut all = room_boundaries(walls, types);
+    footprint_and_rooms(walls, types).0
+}
+
+/// [`footprint`], avec les espaces fermés par les murs.
+pub(crate) fn footprint_and_rooms(
+    walls: &[Wall],
+    types: &[WallType],
+) -> (Vec<Vec<Point>>, Vec<Region>) {
+    let mut all = tidy_boundaries(walls, types);
     if all.is_empty() {
-        return Vec::new();
+        return Default::default();
     }
-    for r in room_regions(walls, types) {
+    let rooms = room_regions(walls, types);
+    for r in &rooms {
         all.push(r[0].clone());
     }
     let empty: Vec<Vec<Point>> = Vec::new();
@@ -23,12 +32,23 @@ pub fn footprint(walls: &[Wall], types: &[WallType]) -> Vec<Vec<Point>> {
         .overlay(&empty, OverlayRule::Union, FillRule::NonZero)
         .into_iter()
         .flatten()
+        // Les pièces sont arrondies au centième : le long d'un mur de biais il reste un cheveu entre la
+        // pièce et le mur, qui n'est pas un trou de l'emprise.
+        .filter(|r| !is_hair(r))
         .collect();
     rings.sort_by(|a, b| {
         let (ba, bb) = (crate::bbox(a).unwrap(), crate::bbox(b).unwrap());
         ba[0].total_cmp(&bb[0]).then(ba[1].total_cmp(&bb[1]))
     });
-    rings
+    (rings, rooms)
+}
+
+/// Anneau plus étroit que deux pas de la grille des pièces, sur toute sa longueur.
+fn is_hair(ring: &[Point]) -> bool {
+    let around: f64 = (ring.iter().zip(ring.iter().cycle().skip(1)))
+        .map(|(a, b)| (b[0] - a[0]).hypot(b[1] - a[1]))
+        .sum();
+    signed_area(ring).abs() < ON_FACE * around / 2.0
 }
 
 /// Anneau simple : au moins trois sommets, aire non nulle, aucun côté qui en coupe un autre
@@ -168,6 +188,14 @@ pub fn union(regions: &[Region]) -> Region {
         };
     }
     acc
+}
+
+/// Partie commune à `a` et `b`.
+pub fn intersection(a: &Region, b: &Region) -> Region {
+    if a.is_empty() || b.is_empty() {
+        return Vec::new();
+    }
+    flat(a.overlay(b, OverlayRule::Intersect, FillRule::EvenOdd))
 }
 
 /// `a` privée de `b`.

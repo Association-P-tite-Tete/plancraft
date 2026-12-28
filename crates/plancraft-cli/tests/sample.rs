@@ -250,6 +250,13 @@ fn maison_de_ville_contenu() {
     ] {
         assert!(total(kind) >= min, "{kind} : {} < {min}", total(kind));
     }
+    // Les lucarnes prolongent la façade : pas de morceau de mur rehaussé à la main dessous.
+    let roofs = ws.docs[&doc].project.levels.iter().flat_map(|l| &l.roofs);
+    let dormers: Vec<_> = roofs.flat_map(|r| &r.dormers).collect();
+    assert_eq!(dormers.len(), 3);
+    assert!(dormers
+        .iter()
+        .all(|d| d.placement == plancraft_model::DormerPlacement::Hanging));
     let sheets = ok(&reg, &mut ws, "sheet.list", json!({ "doc": doc }));
     let sheets = sheets["sheets"].as_array().unwrap();
     assert_eq!(sheets.len(), 3);

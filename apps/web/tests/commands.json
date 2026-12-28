@@ -34,6 +34,7 @@
     "carrez.certificate",
     "carrez.report",
     "ceiling.below",
+    "ceiling.check",
     "ceiling.height_at",
     "ceiling.set",
     "checks.run",

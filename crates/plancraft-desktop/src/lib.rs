@@ -1133,6 +1133,11 @@ impl Desktop {
             "shown": self.roof_plan(),
             "notices": notices,
         });
+        // Emprises proposées pour le toit choisi (#726).
+        if let [id] = selected.as_slice() {
+            let choices = self.project_of_doc(|p| plancraft_commands::roof::choices(p, *id));
+            list["roof"]["choices"] = json!(choices.unwrap_or_default());
+        }
         // Lucarne ou fenêtre de toit choisie qui ne tient plus dans son pan.
         if let Some(kind) = undrawn {
             list["roof"]["undrawn"] = json!(kind);
@@ -1230,6 +1235,8 @@ impl Desktop {
         name == "place"
             || name.starts_with("place:")
             || name.starts_with("block:")
+            // Ses pièces se choisissent sur le plan de l'étage (S15.15).
+            || name == "roof-annex"
             || palette::tool(&self.registry, name).is_some_and(|(_, t)| t.trade != "roof")
     }
 
@@ -1684,6 +1691,14 @@ impl Desktop {
         if host == "face" {
             return self.face_hit(px, world);
         }
+        if host == "room" {
+            let id = self.room_at(world)?;
+            return Some(gesture::HostHit {
+                id,
+                offset: 0.0,
+                face: None,
+            });
+        }
         let id = self.pick(px)?;
         let doc = self.doc.clone()?;
         let ws = self.ws();
@@ -1714,6 +1729,21 @@ impl Desktop {
             offset: t.clamp(0.0, len),
             face: Some(gesture::wall_face(w, &d.project.wall_types, world)),
         })
+    }
+
+    /// Pièce fermée du niveau affiché sous un point du plan, même sous un meuble ou un toit (S15.15).
+    pub(crate) fn room_at(&self, world: [f64; 2]) -> Option<ProjectId> {
+        let level = self.active_level()?;
+        self.project_of_doc(|p| {
+            let rooms = p
+                .levels
+                .iter()
+                .filter(|l| l.id == level)
+                .flat_map(|l| &l.rooms);
+            let mut closed = rooms.filter(|r| r.state == plancraft_model::RoomState::Closed);
+            let hit = closed.find(|r| plancraft_geom::ceiling::contains(&r.polygon, world));
+            hit.map(|r| r.id)
+        })?
     }
 
     /// Face visée en vue plan par le pinceau ou la pipette (S24.14) : côté gauche ou droit d'un

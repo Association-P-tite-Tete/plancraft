@@ -18,6 +18,7 @@ icon-railing-name = Guardrail
 icon-shaft-name = Floor opening
 icon-stair-name = Stair
 icon-roof-name = Roof
+icon-roof-annex-name = Lean-to roof
 icon-dormer-name = Dormer
 icon-dormer-gable-name = Gable dormer
 icon-dormer-hip-name = Hipped dormer

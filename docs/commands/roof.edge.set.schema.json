@@ -70,15 +70,55 @@
   },
   "kind": "write",
   "output": {
+    "$defs": {
+      "HiddenOpening": {
+        "description": "Ouverture de la maison cachée par un toit d'annexe.",
+        "properties": {
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "opening_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "opening_id",
+          "wall_id",
+          "level_id"
+        ],
+        "type": "object"
+      }
+    },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "description": "Résultat de création et de modification.",
     "properties": {
+      "hidden_openings": {
+        "description": "Ouvertures de la maison que cache un toit d'annexe.",
+        "items": {
+          "$ref": "#/$defs/HiddenOpening"
+        },
+        "type": "array"
+      },
       "roof_id": {
         "format": "uuid",
         "type": "string"
       },
+      "wall_ids": {
+        "description": "À la pose ou au changement de bâtiment : murs du bâtiment couvert.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
       "warnings": {
-        "description": "`roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant\norienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ;\n`dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas\ndessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ;\n`terrace_below_level` : terrasse rentrante au plancher d'un étage plein.",
+        "description": "`roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant\norienté ; `roof_sides_ignored` : ses réglages par côté ne s'appliquent pas ;\n`roof_overlap` : ce bâtiment a déjà une toiture ; `roof_building_open` : ses murs ne se\nreferment pas ; `roof_small_part` : elle ne couvre qu'une petite pièce fermée d'un bâtiment\nresté ouvert ; `roof_walls_uncovered` : un bâtiment fermé du niveau n'a pas de toiture ;\n`dormer_out_of_plane`, `opening_out_of_plane` : lucarne ou fenêtre sortie de son pan, pas\ndessinée ; `dormer_wall_missing` : lucarne pendante sans mur de façade sous elle ;\n`terrace_below_level` : terrasse rentrante au plancher d'un étage plein ;\n`roof_hides_opening` : ce toit d'annexe passe devant une fenêtre de la maison ;\n`roof_drains_to_house` : son eau arrive contre la maison, il lui faut un chéneau.",
         "items": {
           "type": "string"
         },

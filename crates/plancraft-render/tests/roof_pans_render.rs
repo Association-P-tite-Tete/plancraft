@@ -204,6 +204,29 @@ fn s15_1_maison_en_l_en_3d() {
     assert!(up > 3000.0, "pignon {up}");
 }
 
+/// Lucarnes et fenêtre de toit dans la scène exportée : un cadre et une vitre, et jamais deux
+/// triangles au même endroit.
+#[test]
+fn vitrages_sans_face_en_double() {
+    let mut t = T::new("hip");
+    let (d1, d2, w) = t.dress();
+    let s3 = scene_3d(t.project(), &View3d::default());
+    for id in [&d1, &d2, &w] {
+        let own = || s3.parts.iter().filter(|p| &p.object_id.to_string() == id);
+        for c in ["frame", "glass"] {
+            assert!(own().any(|p| p.category == c), "{id} {c}");
+        }
+        let mut seen = std::collections::HashSet::new();
+        for p in own() {
+            for tri in &p.triangles {
+                let mut q = tri.map(|k| p.positions[k as usize].map(|v| (v * 10.0).round() as i64));
+                q.sort_unstable();
+                assert!(seen.insert(q), "{id} {} {q:?}", p.category);
+            }
+        }
+    }
+}
+
 /// Vérification de la story : 3D, plan de toiture, façade sud et coupe par la jacobine.
 #[test]
 fn s15_1_rendus() {
@@ -700,6 +723,48 @@ fn lucarne_pendante_toit_ferme() {
     }
 }
 
+/// Un mur prolongé jusqu'à sa lucarne ou au pignon garde ses couches : ses tableaux de baie ont le
+/// même aspect sur toute leur hauteur.
+#[test]
+fn mur_prolonge_garde_ses_couches() {
+    let mut t = T::new("gable");
+    let ty = t.ok(
+        "walltype.create",
+        json!({"name": "Pierre isolée", "layers": [
+            {"material_id": "stone", "thickness": 140, "function": "structure", "load_bearing": true},
+            {"material_id": "mineral_wool", "thickness": 60, "function": "insulation", "load_bearing": false}]}),
+    )["walltype_id"]
+        .clone();
+    let (roof, walls) = (t.roof.clone(), t.walls.clone());
+    t.ok(
+        "wall.set_type",
+        json!({"wall_ids": walls, "walltype_id": ty}),
+    );
+    t.ok(
+        "dormer.create",
+        json!({"roof_id": roof, "plane_id": 0, "kind": "gable", "position": [3000, 0], "width_mm": 1300, "height_mm": 900, "placement": "hanging",
+            "bay": {"kind": "window", "width_mm": 900, "height_mm": 2700, "sill_mm": 500}}),
+    );
+    let s = scene_3d(t.project(), &View3d::default());
+    let above: Vec<_> = s
+        .parts
+        .iter()
+        .filter(|q| q.category == "wall" && walls.contains(&q.object_id.to_string()))
+        .filter(|q| q.positions.iter().any(|v| v[2] > 2600.0))
+        .collect();
+    // Mur sous la lucarne et pignons.
+    let risen: std::collections::BTreeSet<_> = above.iter().map(|q| q.object_id).collect();
+    assert!(risen.len() > 1, "{risen:?}");
+    for id in risen {
+        let of: std::collections::BTreeSet<_> = above
+            .iter()
+            .filter(|q| q.object_id == id)
+            .map(|q| q.material.as_deref())
+            .collect();
+        assert_eq!(of, [Some("mineral_wool"), Some("stone")].into(), "{id}");
+    }
+}
+
 /// Baie qui sort du pan devant une lucarne en retrait sans atteindre son pied : la lucarne garde
 /// sa fenêtre, au-dessus du mur.
 #[test]
@@ -812,5 +877,323 @@ fn s15_9_groupe() {
     if let Some(mut r) = gpu::open(Adapter::Auto) {
         let img = r.render_3d_with(t.project(), &View3d::default(), &cam, [640, 480], false);
         reference(&img, "s15-9-3d");
+    }
+}
+
+/// Surface, en mm², que se partagent deux faces d'un même plan tournées du même côté : elles
+/// scintillent. Par paire de catégories ; le calcul ignore un contact de moins d'un millimètre.
+fn confused(p: &Project) -> std::collections::BTreeMap<(String, String), f64> {
+    use plancraft_geom::rooms::region_area;
+    type Tri = ([[f64; 3]; 3], [f64; 3], f64, String);
+    let s = scene_3d(p, &View3d::default());
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let mut all: Vec<Tri> = Vec::new();
+    for q in s.parts.iter().filter(|q| q.category != "ground") {
+        for t in &q.triangles {
+            let v = t.map(|k| q.positions[k as usize]);
+            let e = |k: usize| [0, 1, 2].map(|i| v[k][i] - v[0][i]);
+            let (a, b) = (e(1), e(2));
+            let n = [
+                a[1] * b[2] - a[2] * b[1],
+                a[2] * b[0] - a[0] * b[2],
+                a[0] * b[1] - a[1] * b[0],
+            ];
+            let l = dot(n, n).sqrt();
+            if l > 100.0 {
+                let n = n.map(|x| x / l);
+                let name = format!("{} {}", q.category, q.material.as_deref().unwrap_or("-"));
+                all.push((v, n, dot(n, v[0]), name));
+            }
+        }
+    }
+    all.sort_by(|a, b| a.2.total_cmp(&b.2));
+    let mut out = std::collections::BTreeMap::new();
+    for (i, x) in all.iter().enumerate() {
+        for y in all[i + 1..].iter().take_while(|y| y.2 - x.2 < 0.3) {
+            let far = y.0.iter().any(|q| (dot(x.1, *q) - x.2).abs() > 0.3);
+            if dot(x.1, y.1) < 0.9999 || far {
+                continue;
+            }
+            // Recouvrement dans le plan, vu selon l'axe le plus proche de la normale.
+            let k = (0..3).max_by(|&i, &j| x.1[i].abs().total_cmp(&x.1[j].abs()));
+            let k = k.unwrap();
+            let flat = |t: &Tri| -> Vec<[f64; 2]> {
+                let mut r = t.0.map(|q| [q[(k + 1) % 3], q[(k + 2) % 3]]).to_vec();
+                if x.1[k] < 0.0 {
+                    r.reverse();
+                }
+                r
+            };
+            let (mut ring, clip) = (flat(x), flat(y));
+            for c in 0..3 {
+                let (a, b) = (clip[c], clip[(c + 1) % 3]);
+                let side =
+                    |q: [f64; 2]| (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]);
+                let mut next = Vec::new();
+                for m in 0..ring.len() {
+                    let (p, q) = (ring[m], ring[(m + 1) % ring.len()]);
+                    let (u, v) = (side(p), side(q));
+                    if u >= 0.0 {
+                        next.push(p);
+                    }
+                    if (u >= 0.0) != (v >= 0.0) {
+                        let t = u / (u - v);
+                        next.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+                    }
+                }
+                ring = next;
+            }
+            let area = region_area(&vec![ring]) / x.1[k].abs();
+            // Deux morceaux d'une même couche se recouvrent sans se voir : même couleur.
+            if area > 1.0 && x.3 != y.3 {
+                let mut pair = [x.3.clone(), y.3.clone()];
+                pair.sort();
+                let [a, b] = pair;
+                *out.entry((a, b)).or_insert(0.0) += area;
+            }
+        }
+    }
+    out.retain(|_, a| *a > 2000.0);
+    out
+}
+
+impl T {
+    /// Maison d'un seul tenant sur le contour `pts`, murs de 2,50 m en pierre.
+    fn stone(pts: &[[f64; 2]], roof: Value) -> Self {
+        let mut t = Self::new("gable");
+        let old = t.walls.clone();
+        let id = t.roof.clone();
+        t.ok("roof.delete", json!({"roof_id": id}));
+        t.ok("wall.delete", json!({"wall_ids": old}));
+        t.walls.clear();
+        let walls = t.wall(pts, true, "stone");
+        t.walls = walls;
+        let mut r = json!({"level_id": t.level.clone(), "thickness": 250});
+        for (k, v) in roof.as_object().unwrap() {
+            r[k] = v.clone();
+        }
+        t.roof = t.ok("roof.generate", r)["roof_id"].as_str().unwrap().into();
+        t
+    }
+
+    fn wall(&mut self, pts: &[[f64; 2]], closed: bool, material: &str) -> Vec<String> {
+        let level = self.level.clone();
+        let ids = self.ok(
+            "wall.create",
+            json!({"level_id": level, "points": pts, "closed": closed, "thickness": 200, "height": 2500}),
+        )["wall_ids"]
+            .clone();
+        let ty = self.ok(
+            "walltype.create",
+            json!({"name": material, "layers": [{"material_id": material, "thickness": 200, "function": "structure", "load_bearing": true}]}),
+        )["walltype_id"]
+            .clone();
+        self.ok("wall.set_type", json!({"wall_ids": ids, "walltype_id": ty}));
+        serde_json::from_value(ids).unwrap()
+    }
+
+    fn gables(&mut self, sides: &[usize], n: usize) {
+        let roof = self.roof.clone();
+        for k in 0..n {
+            let kind = if sides.contains(&k) { "gable" } else { "eave" };
+            self.ok(
+                "roof.edge.set",
+                json!({"roof_id": roof, "edge_index": k, "kind": kind}),
+            );
+        }
+    }
+}
+
+/// #568 : une lucarne pendante, sa façade et le mur prolongé jusqu'à elle ne se recouvrent pas,
+/// quelle que soit sa forme, avec ou sans baie.
+#[test]
+fn hanging_dormers_never_double_the_wall() {
+    let kinds = [
+        "gable",
+        "shed",
+        "reverse",
+        "hip",
+        "half_hip",
+        "trapezoid",
+        "pediment",
+        "arched",
+        "oculus",
+        "vent",
+    ];
+    for bay in [false, true] {
+        for kind in kinds {
+            let mut t = T::stone(
+                &[
+                    [100.0, 100.0],
+                    [9900.0, 100.0],
+                    [9900.0, 7900.0],
+                    [100.0, 7900.0],
+                ],
+                json!({"shape": "gable", "pitch_deg": 45, "eave_overhang": 300, "verge_overhang": 200}),
+            );
+            let roof = t.roof.clone();
+            let mut i = json!({"roof_id": roof, "plane_id": 0, "kind": kind, "position": [5000, 0], "width_mm": 1300, "height_mm": 900, "placement": "hanging"});
+            if bay {
+                i["bay"] =
+                    json!({"kind": "window", "width_mm": 900, "height_mm": 1900, "sill_mm": 900});
+            }
+            t.ok("dormer.create", i);
+            let found = confused(t.project());
+            assert!(found.is_empty(), "{kind}, baie {bay} : {found:?}");
+        }
+    }
+}
+
+/// #662 : le corps et les ailes ne se recouvrent pas, avec un refend attaché sous le pignon, en U
+/// et avec des ailes à la hauteur exacte du corps.
+#[test]
+fn stepped_roofs_never_double_a_wall() {
+    let t8 = |x0: f64, x1: f64| {
+        vec![
+            [100.0, 100.0],
+            [13900.0, 100.0],
+            [13900.0, 3900.0],
+            [x1, 3900.0],
+            [x1, 7900.0],
+            [x0, 7900.0],
+            [x0, 3900.0],
+            [100.0, 3900.0],
+        ]
+    };
+    let u8 = |w: f64| {
+        vec![
+            [100.0, 100.0],
+            [13900.0, 100.0],
+            [13900.0, 8900.0],
+            [13900.0 - w, 8900.0],
+            [13900.0 - w, 3900.0],
+            [100.0 + w, 3900.0],
+            [100.0 + w, 8900.0],
+            [100.0, 8900.0],
+        ]
+    };
+    let t = [1, 3, 5, 7];
+    let u: [&[usize]; 3] = [&[2, 6], &[1, 2, 6, 7], &[1, 3, 5, 7]];
+    let mut cases = vec![
+        ("T large", t8(4100.0, 9900.0), t.to_vec()),
+        ("T à la hauteur du corps", t8(5000.0, 8800.0), t.to_vec()),
+        ("T étroit", t8(5500.0, 8500.0), t.to_vec()),
+    ];
+    for (k, s) in u.iter().enumerate() {
+        let names = ["U pignons en bout", "U quatre pignons", "U pignons de côté"];
+        cases.push((names[k], u8(5800.0), s.to_vec()));
+        cases.push((names[k], u8(3800.0), s.to_vec()));
+        cases.push((names[k], u8(3000.0), s.to_vec()));
+    }
+    for (name, pts, gables) in cases {
+        for verge in [0, 200] {
+            for inner in [false, true] {
+                let mut t = T::stone(
+                    &pts,
+                    json!({"shape": "hip", "pitch_deg": 40, "eave_overhang": 300, "verge_overhang": verge}),
+                );
+                t.gables(&gables, pts.len());
+                if inner {
+                    // Refends en brique dans le prolongement des côtés des ailes.
+                    let mut ids = Vec::new();
+                    for x in [pts[3][0], pts[5][0]] {
+                        ids.extend(t.wall(&[[x, 200.0], [x, 3800.0]], false, "brick"));
+                    }
+                    t.ok("wall.attach_to_roof", json!({"wall_ids": ids}));
+                }
+                let found = confused(t.project());
+                let w = pts[5][0];
+                assert!(
+                    found.is_empty(),
+                    "{name} ({w}), rive {verge}, refends {inner} : {found:?}"
+                );
+            }
+        }
+    }
+}
+
+/// #754 : un mur attaché à la toiture la rejoint sur toute sa longueur, quelle que soit sa hauteur
+/// propre, percé ou non, droit ou en biais, et de part et d'autre d'une marche entre deux pans.
+/// Son volume est fermé et vaut son contour, baies déduites, par son épaisseur.
+#[test]
+fn attached_walls_reach_the_roof() {
+    let l = [
+        [100.0, 100.0],
+        [13900.0, 100.0],
+        [13900.0, 3900.0],
+        [9900.0, 3900.0],
+        [9900.0, 7900.0],
+        [4100.0, 7900.0],
+        [4100.0, 3900.0],
+        [100.0, 3900.0],
+    ];
+    // Tracé du refend, et écart admis : le contour se lit sur l'axe du mur, et le pan penche en
+    // travers du dernier.
+    let cases = [
+        ("droit", [[2000.0, 200.0], [2000.0, 3800.0]], 1e-3),
+        ("biais", [[1000.0, 200.0], [3000.0, 3800.0]], 1e-3),
+        ("marche", [[1000.0, 3000.0], [13000.0, 3000.0]], 1e-3),
+        ("aile", [[7000.0, 200.0], [7000.0, 7800.0]], 1e-3),
+        (
+            "aile en travers",
+            [[4200.0, 6000.0], [9800.0, 6000.0]],
+            5e-3,
+        ),
+    ];
+    for (name, line, near) in cases {
+        for height in [2500, 3000, 3600, 4200, 9000] {
+            for hole in [false, true] {
+                let mut t = T::stone(
+                    &l,
+                    json!({"shape": "hip", "pitch_deg": 40, "eave_overhang": 300, "verge_overhang": 200, "base_height": 2500}),
+                );
+                t.gables(&[1, 3, 5, 7], 8);
+                let id = t.wall(&line, false, "brick")[0].clone();
+                t.ok("wall.update", json!({"wall_id": id, "height": height}));
+                if hole {
+                    t.ok(
+                        "window.place",
+                        json!({"wall_id": id, "kind": "double", "offset": 1600, "width": 900, "height": 1000, "sill": 900}),
+                    );
+                }
+                t.ok("wall.attach_to_roof", json!({"wall_ids": [id]}));
+                let p = t.project();
+                let level = &p.levels[0];
+                let w = (level.walls.iter())
+                    .find(|w| w.id.to_string() == id)
+                    .unwrap();
+                let ring = plancraft_commands::wall_roof::outline(p, level, w).unwrap();
+                let want =
+                    (plancraft_geom::wall_roof::area(&ring) - if hole { 9e5 } else { 0.0 }) * 200.0;
+                let (mut volume, mut closed) = (0.0, [0.0; 3]);
+                for q in &scene_3d(p, &View3d::default()).parts {
+                    if q.object_id != w.id || q.category != "wall" {
+                        continue;
+                    }
+                    for t in &q.triangles {
+                        let [a, b, c] = t.map(|k| q.positions[k as usize]);
+                        let (u, v) = (
+                            [0, 1, 2].map(|i| b[i] - a[i]),
+                            [0, 1, 2].map(|i| c[i] - a[i]),
+                        );
+                        let n = [
+                            u[1] * v[2] - u[2] * v[1],
+                            u[2] * v[0] - u[0] * v[2],
+                            u[0] * v[1] - u[1] * v[0],
+                        ];
+                        volume += (0..3).map(|i| a[i] * n[i]).sum::<f64>() / 6.0;
+                        closed = [0, 1, 2].map(|i| closed[i] + n[i] / 2.0);
+                    }
+                }
+                assert!(
+                    (volume / want - 1.0).abs() < near,
+                    "{name}, {height} mm, baie {hole} : {volume} au lieu de {want}"
+                );
+                assert!(
+                    closed.iter().all(|x| x.abs() < 1.0),
+                    "{name}, {height} mm, baie {hole} : ouvert, {closed:?}"
+                );
+            }
+        }
     }
 }
