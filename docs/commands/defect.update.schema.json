@@ -8,6 +8,7 @@
     "defect_not_found",
     "doc_not_found",
     "file_not_found",
+    "image_too_many_pixels",
     "invalid_input",
     "io_error",
     "unsupported_image",

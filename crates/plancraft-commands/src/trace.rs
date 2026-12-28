@@ -44,9 +44,18 @@ fn asset_bytes<'a>(ws: &'a Workspace, doc: &str, u: &Underlay) -> Result<&'a [u8
         })
 }
 
-fn unreadable(e: io::UnderlayError) -> CommandError {
+/// Nom d'un fond de plan dans une erreur.
+fn label(u: &Underlay) -> &str {
+    u.name.as_deref().unwrap_or(&u.asset_id)
+}
+
+/// Fond de plan `name` illisible ou trop grand.
+fn unreadable(e: io::UnderlayError, name: &str) -> CommandError {
     let detail = match e {
         io::UnderlayError::Invalid(d) => d,
+        e @ io::UnderlayError::TooLarge { .. } => {
+            return crate::file::image_refused(e, name).at("/underlay_id")
+        }
         other => format!("{other:?}"),
     };
     CommandError::new("invalid_underlay_file")
@@ -137,6 +146,7 @@ impl CommandInfo for UnderlayDetectLines {
         "underlay_not_calibrated",
         "asset_not_found",
         "invalid_underlay_file",
+        "image_too_many_pixels",
     ];
 }
 
@@ -161,7 +171,7 @@ fn vector_segments(u: &Underlay, bytes: &[u8]) -> Result<Vec<[[f64; 2]; 2]>, Com
         return Ok(u.lines.clone());
     }
     match u.page {
-        Some(page) => io::pdf_lines(bytes, page).map_err(unreadable),
+        Some(page) => io::pdf_lines(bytes, page).map_err(|e| unreadable(e, label(u))),
         None => Ok(Vec::new()),
     }
 }
@@ -171,7 +181,7 @@ fn raster_of(u: &Underlay, bytes: &[u8]) -> Result<io::Raster, CommandError> {
         Some(page) => io::rasterize_pdf(bytes, page, 1.0),
         None => io::decode_image(bytes),
     }
-    .map_err(unreadable)
+    .map_err(|e| unreadable(e, label(u)))
 }
 
 /// Traits et candidats murs du calque `u` (S13.1/REQ-01, REQ-02).
@@ -321,7 +331,7 @@ impl Query<Workspace> for UnderlayReadDimensions {
                 .at("/underlay_id"));
         };
         let bytes = asset_bytes(ws, &input.doc, u)?;
-        let texts = io::pdf_texts(bytes, page).map_err(unreadable)?;
+        let texts = io::pdf_texts(bytes, page).map_err(|e| unreadable(e, label(u)))?;
         Ok(DimensionsOutput {
             dimensions: texts
                 .into_iter()

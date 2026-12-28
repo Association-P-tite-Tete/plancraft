@@ -572,21 +572,65 @@ fn t606_mise_a_l_echelle_depuis_la_vue() {
     );
 }
 
+/// Photo JPEG 40 × 20 avec l'orientation EXIF `turn`.
+fn turned_photo(turn: u8) -> Vec<u8> {
+    let jpeg = encode_image(&raster(40, 20), Kind::Jpeg);
+    let mut exif =
+        b"\xff\xe1\x00\x22Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0".to_vec();
+    exif.extend([turn, 0, 0, 0, 0, 0, 0]);
+    [&jpeg[..2], &exif, &jpeg[2..]].concat()
+}
+
 /// #626 : photo prise téléphone debout (orientation EXIF) : enregistrée à l'endroit, et rétablie
 /// à l'identique sans son fichier.
 #[test]
 fn t626_photo_importee_a_l_endroit() {
     let mut t = T::new("exif");
-    let jpeg = encode_image(&raster(40, 20), Kind::Jpeg);
-    let mut exif =
-        b"\xff\xe1\x00\x22Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0".to_vec();
-    exif.extend([6, 0, 0, 0, 0, 0, 0]);
-    let photo = [&jpeg[..2], &exif, &jpeg[2..]].concat();
-    t.import("photo.jpg", &photo, json!({}));
+    t.import("photo.jpg", &turned_photo(6), json!({}));
     let u = t.underlays()[0].clone();
     assert_eq!((u.width_px, u.height_px), (20, 40));
     std::fs::remove_file(t.dir.join("photo.jpg")).unwrap();
     t.ok("history.undo", json!({}));
     t.ok("history.redo", json!({}));
     assert_eq!(t.underlays()[0], u);
+}
+
+/// Photo de 200 millions de pixels prise debout, déjà dans un ancien projet : ni posée en fond de
+/// plan couchée, ni montrée en vignette ; le message donne la taille admise. L'historique qui l'a
+/// déjà posée se rejoue.
+#[test]
+fn photo_trop_grande_d_un_ancien_projet() {
+    let mut huge = turned_photo(6);
+    let sof = huge.windows(2).position(|w| w == [0xff, 0xc0]).unwrap();
+    huge[sof + 5..sof + 7].copy_from_slice(&12_500u16.to_be_bytes());
+    huge[sof + 7..sof + 9].copy_from_slice(&16_000u16.to_be_bytes());
+    let mut t = T::new("trop-grande");
+    t.import("photo.jpg", &turned_photo(6), json!({}));
+    let u = t.underlays()[0].clone();
+    let doc = t.ws.docs.get_mut(&t.doc).unwrap();
+    doc.assets.insert(u.asset_id.clone(), Arc::new(huge));
+    for (command, input) in [
+        (
+            "underlay.import",
+            json!({"level_id": t.level, "asset_id": u.asset_id}),
+        ),
+        ("asset.thumbnail", json!({"asset_id": u.asset_id})),
+    ] {
+        let mut input = input;
+        input["doc"] = json!(t.doc);
+        let e = t.reg.execute(command, input, &mut t.ws).unwrap_err();
+        assert_eq!(
+            (e.code.as_str(), e.path.as_str()),
+            ("image_too_many_pixels", "/asset_id")
+        );
+        assert_eq!(e.params["max_megapixels"], 178);
+        for lang in ["fr", "en"] {
+            let text = e.message(lang);
+            assert!(text.contains("178") && text.contains("16000"), "{text}");
+        }
+    }
+    assert_eq!(t.underlays().len(), 1);
+    t.ok("history.undo", json!({}));
+    t.ok("history.redo", json!({}));
+    assert_eq!(t.underlays()[0].id, u.id);
 }

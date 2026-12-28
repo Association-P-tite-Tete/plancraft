@@ -4,16 +4,21 @@
 //! et son échelle.
 
 use crate::photo::{exif_block, exif_segment, gps};
-use crate::underlay::{decode_image, encode_again, orientation, sniff, Kind, UnderlayError};
+use crate::underlay::{
+    decode_image, encode_again, orientation, sniff, whole_jpeg, Kind, UnderlayError,
+};
 
 /// `bytes` sans métadonnées ; `keep_gps` garde la position d'un JPEG. Les pixels et leurs dimensions
 /// ne changent pas. Un TIFF devient un PNG ; un fichier qui n'est pas une image matricielle est
-/// rendu tel quel. Erreur : image illisible ou démesurée, à refuser.
+/// rendu tel quel. Erreur : image illisible, coupée ou trop grande, à refuser.
 pub fn strip(bytes: &[u8], keep_gps: bool) -> Result<Vec<u8>, UnderlayError> {
     let kind = match sniff(bytes) {
         Some(Kind::Pdf) | None => return Ok(bytes.to_vec()),
         Some(kind) => kind,
     };
+    if kind == Kind::Jpeg {
+        whole_jpeg(bytes)?;
+    }
     let turn = orientation(bytes)
         .ok()
         .map(image::metadata::Orientation::to_exif)
@@ -230,9 +235,8 @@ mod tests {
             assert_eq!(has(&clean, "Exif"), turn.is_some());
             let (lat, lon) = gps(&check(&dirty, true)).unwrap();
             assert!((lat - 47.322).abs() < 1e-5 && (lon - 5.0415).abs() < 1e-5);
-            // Coupée au milieu de ses pixels : ses métadonnées partent aussi.
-            let cut = strip(&dirty[..dirty.len() - 200], false).unwrap();
-            assert!(!has(&cut, "Lilas") && gps(&cut).is_none());
+            // Coupée au milieu de ses pixels : refusée, comme par `clean_photo`.
+            assert!(strip(&dirty[..dirty.len() - 200], false).is_err());
         }
     }
 

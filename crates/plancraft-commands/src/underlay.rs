@@ -60,18 +60,20 @@ pub fn find(p: &Project, id: ProjectId) -> Result<&Underlay, CommandError> {
     Ok(&p.levels[l].underlays[i])
 }
 
-fn convert(e: UnderlayError, page: u32) -> CommandError {
+/// `source` : nom de la source et champ d'entrée qui la donne.
+fn convert(e: UnderlayError, page: u32, source: (&str, &str)) -> CommandError {
     match e {
         UnderlayError::Unsupported => CommandError::new("unsupported_media_type")
             .param("media_type", "")
-            .at("/path"),
+            .at(source.1),
         UnderlayError::PageNotFound { pages, .. } => CommandError::new("page_not_found")
             .param("page", page)
             .param("pages", pages)
             .at("/page"),
         UnderlayError::Invalid(detail) => CommandError::new("invalid_underlay_file")
             .param("detail", detail)
-            .at("/path"),
+            .at(source.1),
+        e @ UnderlayError::TooLarge { .. } => crate::file::image_refused(e, source.0).at(source.1),
     }
 }
 
@@ -175,6 +177,7 @@ impl CommandInfo for UnderlayImport {
         "unsupported_media_type",
         "page_not_found",
         "invalid_underlay_file",
+        "image_too_many_pixels",
         "file_not_found",
         "io_error",
         "asset_not_found",
@@ -197,6 +200,11 @@ impl Mutation<Workspace> for UnderlayImport {
         if !d.project.levels.iter().any(|l| l.id == input.level_id) {
             return Err(crate::wall::level_not_found(input.level_id));
         }
+        let source = match (&input.path, &input.asset_id) {
+            (Some(path), _) => (path.as_str(), "/path"),
+            (None, id) => (id.as_deref().unwrap_or_default(), "/asset_id"),
+        };
+        let convert = |e, page| convert(e, page, source);
         let (bytes, file_name): (Arc<Vec<u8>>, Option<String>) =
             match (&input.path, &input.asset_id) {
                 // Photo d'un plan : sans la position ni l'appareil.
@@ -262,18 +270,21 @@ impl Mutation<Workspace> for UnderlayImport {
                 ));
             }
             // TIFF : stocké converti en PNG (format de ressource du projet).
-            if kind == Kind::Tiff {
-                let r = io::decode_upright(&bytes).map_err(|e| convert(e, page))?;
-                (r.width, r.height, Arc::new(r.to_png()), Vec::new())
+            let bytes = if kind == Kind::Tiff {
+                Arc::new(io::encode_again(&bytes).map_err(|e| convert(e, page))?)
             } else {
                 // Photo prise debout : enregistrée à l'endroit, une fois pour toutes (#626).
-                let bytes = match io::upright(&bytes) {
-                    std::borrow::Cow::Owned(b) => Arc::new(b),
-                    std::borrow::Cow::Borrowed(_) => bytes.clone(),
-                };
-                let (w, h) = io::image_size(&bytes).map_err(|e| convert(e, page))?;
-                (w, h, bytes, Vec::new())
-            }
+                // Impossible à redresser, elle est refusée plutôt que posée couchée ; au rejeu,
+                // elle reste comme l'historique l'a posée.
+                match io::upright(&bytes) {
+                    Ok(std::borrow::Cow::Owned(b)) => Arc::new(b),
+                    Ok(std::borrow::Cow::Borrowed(_)) => bytes.clone(),
+                    Err(_) if ws.replaying() => bytes.clone(),
+                    Err(e) => return Err(convert(e, page)),
+                }
+            };
+            let (w, h) = io::image_size(&bytes).map_err(|e| convert(e, page))?;
+            (w, h, bytes, Vec::new())
         };
         ws.progress(80, "underlay-import-progress")?;
         if stored.len() as u64 > max {

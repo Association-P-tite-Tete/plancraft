@@ -2748,15 +2748,16 @@ l'archive tant que le projet la référence.
 
 - En bref : entrée `{doc, media_type, name?, keep_gps?}` et une source : `path`, `base64` ou `blob` (empreinte d'une ressource déjà chargée) ; types : `image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`, `application/pdf`, `model/gltf-binary` ; sortie `{asset_id}` ; inverse : `asset.remove`
 - Une image PNG, JPEG ou WebP entre sans ce que l'appareil ou le logiciel y a noté (position, date, modèle, auteur, commentaire, miniature, données après la fin), ses pixels à l'identique ; restent l'orientation, les couleurs et la résolution. `asset_id` est l'empreinte de ce contenu : l'original n'est ni dans le projet, ni dans son historique. `keep_gps: true` garde la position d'un JPEG. `underlay.import`, `material.create`, `diagnostic.add` et `bcf.import` font de même, sans `keep_gps`
+- Taille admise d'une image : 512 Mio une fois décodée dans son propre format, soit 178 millions de pixels en couleur, 134 avec transparence, 536 en niveaux de gris, deux fois moins en 16 bits par couleur. Au-delà, chaque commande qui lit une image répond `image_too_many_pixels` : réduire ses dimensions ou la convertir en niveaux de gris
 - Limites : `name` est gardé tel quel, ne pas y mettre l'adresse ou le client ; un PDF, un SVG et les images contenues dans un modèle 3D ne changent pas, ni les ressources d'un projet déjà enregistré (`blob`)
-- Erreurs : `doc_not_found`, `asset_too_large` (200 Mio par défaut), `unsupported_media_type`, `unsupported_image` (déclarée PNG, JPEG ou WebP mais illisible ou démesurée), `asset_not_found`, `file_not_found`, `io_error`
+- Erreurs : `doc_not_found`, `asset_too_large` (200 Mio par défaut), `unsupported_media_type`, `unsupported_image` (déclarée PNG, JPEG ou WebP mais illisible ou coupée), `image_too_many_pixels` (`width`, `height`, `max_megapixels`), `asset_not_found`, `file_not_found`, `io_error`
 - Story : S01.2
 
 ## asset.thumbnail
 
 - En bref : lecture (S24.19) ; entrée `{doc, asset_id, size_px?: 64|128|256}` (128 par défaut) ; sortie `{asset_id, png_base64, width, height}` : image réduite, grand côté à `size_px` au plus, proportions gardées, redressée d'après l'orientation notée par l'appareil photo ; une image plus petite garde sa taille
 - Sert les vignettes du panneau Désordres, au bureau et dans le navigateur
-- Erreurs : `asset_not_found`, `unsupported_image` (PDF, modèle 3D ou image illisible), `invalid_input` (`size_px`)
+- Erreurs : `asset_not_found`, `unsupported_image` (PDF, modèle 3D ou image illisible), `image_too_many_pixels` (voir `asset.add`), `invalid_input` (`size_px`)
 - Story : S24.19
 
 ## asset.remove
@@ -2843,9 +2844,9 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 
 ## bcf.import
 
-- En bref : entrée `{doc, path? | issues?}` ; sortie `{topics, linked, warnings: [{code: object_not_found, issue_id, ifc_guid}]}` ; inverse : `issue.restore`, suivi du retrait des captures que l'import a ajoutées
+- En bref : entrée `{doc, path? | issues?}` ; sortie `{topics, linked, skipped_snapshots, warnings: [{code: object_not_found, issue_id, ifc_guid}]}` ; inverse : `issue.restore`, suivi du retrait des captures que l'import a ajoutées
 - `issues` (rejeu, à la place de `path`) : remarques telles qu'elles ont été lues. L'historique les note au lieu du chemin, et le fichier n'est pas relu. Une capture citée doit être une ressource du projet (`asset_not_found`), PNG ou JPEG (`unsupported_image`)
-- Titre vide ou date qui n'est pas au format ISO 8601 : `invalid_bcf`. Une capture qui manque dans le fichier, ou qui n'est ni PNG ni JPEG, est ignorée et la remarque reste
+- Titre vide ou date qui n'est pas au format ISO 8601 : `invalid_bcf`. Une capture qui manque dans le fichier, qui n'est ni PNG ni JPEG, illisible ou trop grande (voir `asset.add`) est laissée de côté et la remarque reste ; `skipped_snapshots` en donne le nombre
 - Annuler retire les remarques et les captures du projet, pas de son historique : tant qu'il est enregistré avec le projet, le fichier garde les remarques, leurs auteurs et leurs captures
 - Sujets, commentaires, points de vue (caméra perspective ou orthogonale, sélection) et captures (PNG, JPEG : ressources du projet). Un sujet de même GUID qu'une remarque existante la remplace. GlobalId sans objet dans le projet : remarque gardée, avertissement (REQ-05)
 - Ignorés : lignes, plans de coupe, images posées, couleurs, documents joints, extraits de modèle
@@ -2977,7 +2978,8 @@ de PDF y est rasterisée à la finesse du zoom.
 - `lines: true` (page de PDF seulement) : les tracés de la page deviennent des segments accrochables (`lines` du calque, en pixels)
 - `underlay_id`, `mm_per_px`, `rotation_deg`, `offset`, `locked`, `visible` : identifiant et placement imposés (annulation de `underlay.delete`, rejeu)
 - Commande longue : servie en tâche aux clients MCP qui le demandent
-- Erreurs : `unsupported_media_type` (GIF, BMP…), `page_not_found`, `invalid_underlay_file`, `level_not_found`, `asset_too_large`
+- Une image déjà dans le projet, prise debout et trop grande pour être redressée, est refusée (`image_too_many_pixels`) plutôt que posée couchée
+- Erreurs : `unsupported_media_type` (GIF, BMP…), `page_not_found`, `invalid_underlay_file`, `image_too_many_pixels` (voir `asset.add`), `level_not_found`, `asset_too_large`
 - Story : S12.1
 
 ## underlay.calibrate
@@ -3119,7 +3121,7 @@ de PDF y est rasterisée à la finesse du zoom.
 - Fin de validité calculée à la lecture avec la règle `<pays>.diagnostics.<type>` du référentiel (S18.14), jamais enregistrée : version en vigueur à la date du diagnostic, sinon celle du jour (anciens DPE). Fin **exclue** (le diagnostic n'est plus valable ce jour-là), en mois calendaires
 - Plomb `below_threshold` : sans limite de durée ; amiante en vente fait avant la date du référentiel : à refaire ; amiante et mesurage : sans terme ; termites et assainissement en location : non exigés ; âge de l'installation (électricité, gaz) non contrôlé
 - Rapport joint (PDF, PNG, JPEG, WebP) rangé dans les ressources du paquet sous son empreinte SHA-256 ; le rejeu le désigne par `asset_id` sans relire le fichier
-- Erreurs : `unknown_diagnostic_type`, `lot_not_found`, `unsupported_media_type`, `asset_too_large`, `file_not_found`, `invalid_input` (date illisible)
+- Erreurs : `unknown_diagnostic_type`, `lot_not_found`, `unsupported_media_type`, `unsupported_image`, `image_too_many_pixels` (voir `asset.add`), `asset_too_large`, `file_not_found`, `invalid_input` (date illisible)
 - Story : S21.1
 
 ## diagnostic.update
@@ -3237,7 +3239,7 @@ de PDF y est rasterisée à la finesse du zoom.
 - Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Licence obligatoire avec une texture : identifiant SPDX CC0-1.0 ou CC-BY-* (sans NC ni ND) et auteur ; sinon `license_required`
 - Identifiant `prj-…` par défaut ; le rejeu reprend l'image depuis l'historique (`blob`)
-- Erreurs : `license_required`, `asset_not_found`, `texture_too_large`, `unsupported_image`, `file_not_found`, `io_error`, `invalid_input` (couleur `#rrggbb`, rugosité de 0 à 1, hachure inconnue, deux sources de texture)
+- Erreurs : `license_required`, `asset_not_found`, `texture_too_large`, `unsupported_image`, `image_too_many_pixels`, `file_not_found`, `io_error`, `invalid_input` (couleur `#rrggbb`, rugosité de 0 à 1, hachure inconnue, deux sources de texture)
 - Story : S06.7, S06.9
 
 ## material.apply
@@ -4253,7 +4255,7 @@ les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
 - Une ressource est désignée par son contenu : la même image jointe à deux désordres garde le nom donné par le premier
 - Chaque photo est décodée à l'ajout, par fichier, contenu ou ressource : une image illisible ou coupée est refusée au lieu de manquer au rapport de visite ; une ressource JPEG coupée après son en-tête reste lisible, sa fin en gris. Rétablir et rejouer ne refont pas ce contrôle (S24.19)
 - `view_dir_deg` : degrés, sens trigonométrique depuis l'axe +X, ramenés dans `[0, 360)` ; flèche dessinée depuis le repère
-- Erreurs : `unsupported_image` (`/photos/i`, `/photos_base64/i`, `/asset_ids/i`), `level_not_found`, `asset_not_found`, `asset_too_large`, `file_not_found`, `invalid_input` (gravité hors 1 à 3)
+- Erreurs : `unsupported_image` ou `image_too_many_pixels` (`/photos/i`, `/photos_base64/i`, `/asset_ids/i`), `level_not_found`, `asset_not_found`, `asset_too_large`, `file_not_found`, `invalid_input` (gravité hors 1 à 3)
 - `wall_id` (S24.19) : mur auquel le désordre est rattaché ; absent, le mur dont l'épaisseur est à moins de 200 mm du point ; `null`, aucun. La position donnée n'est pas déplacée. Erreurs : `wall_not_found` ; `invalid_input` (`/wall_id`) si le point est au-delà des bouts du mur
 - Un désordre rattaché suit son mur : déplacé, tourné ou retourné (la direction de prise de vue tourne aussi, même quand le mur pivote parce que `wall.offset` décale son voisin), changé de niveau, épaissi (il reste à la même distance de la face) ; étiré, il garde sa distance au départ du mur, comme les ouvertures, et reste au bout d'un mur devenu plus court ; coupé, il va au morceau qui le porte ; réuni, au mur gardé ; mur supprimé, il reste noté à sa place, libre. L'annulation rend l'état d'avant
 - Copier un mur ne copie pas ses désordres : ils restent sur le mur d'origine
@@ -4267,7 +4269,7 @@ les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
 - En bref : entrée `{doc, defect_id, position?, wall_id?, kind?, severity?, comment?, add_photos?, add_photos_base64?, keep_gps?, asset_ids?, asset_names?, remove_photos?, view_dir_deg?}` ; sortie `{defect_id, photos, photos_without_gps?, wall_id?}`
 - `wall_id` comme dans `defect.add` ; absent, une nouvelle `position` choisit le mur le plus proche, sinon rien ne change ; `null` détache
 - `comment` vide efface le commentaire, `view_dir_deg: null` efface la direction ; le numéro ne change pas
-- Erreurs : `defect_not_found`, `unsupported_image`, `invalid_input`
+- Erreurs : `defect_not_found`, `unsupported_image`, `image_too_many_pixels`, `invalid_input`
 - Story : S21.3
 
 ## defect.delete
@@ -4427,7 +4429,7 @@ intérieures finies, prises d'angle à angle.
 - `openings` : `door` ou `window`, repérées depuis l'angle de départ du mur, contrôlées tout de suite ; `closure_gap_mm` : distance entre le bout du mur et le point de départ
 - La photo devient une ressource du projet ; elle suit le mur créé (`Wall.photos`). Seule son image est gardée, redressée, sur 3508 pixels au plus : ni position GPS, ni date, ni nom de fichier (elle s'appelle `mur-2.jpg`)
 - Tour revenu à son départ : un mur de plus est refusé (`survey_closed`)
-- Erreurs : `doc_not_found`, `survey_not_found`, `survey_closed`, `opening_out_of_wall`, `opening_overlap`, `unsupported_image`, `asset_too_large`, `file_not_found`, `io_error`, `invalid_input`
+- Erreurs : `doc_not_found`, `survey_not_found`, `survey_closed`, `opening_out_of_wall`, `opening_overlap`, `unsupported_image`, `image_too_many_pixels`, `asset_too_large`, `file_not_found`, `io_error`, `invalid_input`
 - Story : S14.19
 
 ## survey.retake

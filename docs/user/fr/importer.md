@@ -25,6 +25,10 @@ modèle à suivre.
 
 Déposé sans projet ouvert, le fichier en crée un nouveau.
 
+Une image peut compter jusqu'à 178 millions de pixels en couleur, ou 536 en niveaux de gris : un plan
+A0 scanné en couleur à 300 points par pouce passe. Trop grande, elle est refusée avec sa taille et la
+taille admise : réduisez-la, ou convertissez-la en niveaux de gris.
+
 ## Mettre à l'échelle
 
 Un DXF porte ses dimensions. Une image ou un PDF se pose à une échelle provisoire : l'outil

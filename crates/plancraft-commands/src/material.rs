@@ -864,6 +864,7 @@ impl CommandInfo for MaterialCreate {
         "asset_not_found",
         "texture_too_large",
         "unsupported_image",
+        "image_too_many_pixels",
         "file_not_found",
         "io_error",
         "invalid_input",

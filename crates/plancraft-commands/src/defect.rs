@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::command::Inverse;
+use crate::file::image_refused;
 use crate::project::Workspace;
 use crate::{CommandError, CommandInfo, Done, Mutation, Query, Registry};
 
@@ -85,12 +86,9 @@ pub(crate) fn photo_names(
     Ok(ids.iter().filter_map(name).collect())
 }
 
-/// Type de média d'une photo à joindre, nommée `label` dans l'erreur.
-pub(crate) fn photo_type(
-    bytes: &[u8],
-    max: u64,
-    label: &str,
-) -> Result<&'static str, CommandError> {
+/// Type de média d'une photo à joindre, nommée `label` dans l'erreur, d'après ses premiers octets
+/// et son poids.
+fn media_type(bytes: &[u8], max: u64, label: &str) -> Result<&'static str, CommandError> {
     let unsupported = || CommandError::new("unsupported_image").param("path", label.to_owned());
     let kind = plancraft_io::underlay::sniff(bytes).ok_or_else(unsupported)?;
     if kind == plancraft_io::underlay::Kind::Pdf {
@@ -100,10 +98,6 @@ pub(crate) fn photo_type(
         return Err(CommandError::new("asset_too_large")
             .param("size", bytes.len() as u64)
             .param("max", max));
-    }
-    // Décodée en entier : une image illisible manquerait au rapport de visite sans un mot.
-    if plancraft_io::underlay::decode_image(bytes).is_err() {
-        return Err(unsupported());
     }
     Ok(kind.media_type())
 }
@@ -116,20 +110,15 @@ pub(crate) fn clean_photo(
     label: &str,
     keep_gps: bool,
 ) -> Result<(Vec<u8>, &'static str), CommandError> {
-    // Trop lourde ou illisible : refusée avant d'être décodée pour rien.
-    let clean = match bytes.len() as u64 <= max {
-        true => plancraft_io::underlay::clean_photo(bytes),
-        false => None,
-    };
-    let Some(mut clean) = clean else {
-        photo_type(bytes, max, label)?;
-        return Err(CommandError::new("unsupported_image").param("path", label.to_owned()));
-    };
+    // Trop lourde ou d'un autre type : refusée avant d'être décodée pour rien.
+    media_type(bytes, max, label)?;
+    let clean = plancraft_io::underlay::clean_photo(bytes);
+    let mut clean = clean.map_err(|e| image_refused(e, label))?;
     if let Some((lat, lon)) = plancraft_io::photo::gps(bytes).filter(|_| keep_gps) {
         // Seul un JPEG a une position lue ; sa copie nettoyée en est un aussi.
         clean.splice(2..2, plancraft_io::photo::exif_gps_segment(lat, lon));
     }
-    let media_type = photo_type(&clean, max, label)?;
+    let media_type = media_type(&clean, max, label)?;
     Ok((clean, media_type))
 }
 
@@ -250,11 +239,9 @@ pub(crate) fn add_photos(
     for (i, id) in existing.iter().enumerate().filter(|_| direct) {
         // Une photo déjà portée par un désordre a été contrôlée à son ajout.
         let known = d.project.defects.iter().any(|x| x.photos.contains(id));
-        let bad = |b: &Arc<Vec<u8>>| plancraft_io::underlay::decode_image(b).is_err();
-        if !known && d.assets.get(id).is_some_and(bad) {
-            return Err(CommandError::new("unsupported_image")
-                .param("path", id.clone())
-                .at(format!("/asset_ids/{i}")));
+        if let Some(bytes) = d.assets.get(id).filter(|_| !known) {
+            plancraft_io::underlay::decode_image(bytes)
+                .map_err(|e| image_refused(e, id).at(format!("/asset_ids/{i}")))?;
         }
     }
     let d = ws.doc_mut(doc)?;
@@ -629,6 +616,7 @@ impl CommandInfo for DefectAdd {
         "level_not_found",
         "wall_not_found",
         "unsupported_image",
+        "image_too_many_pixels",
         "asset_not_found",
         "asset_too_large",
         "file_not_found",
@@ -807,6 +795,7 @@ impl CommandInfo for DefectUpdate {
         "defect_not_found",
         "wall_not_found",
         "unsupported_image",
+        "image_too_many_pixels",
         "asset_not_found",
         "asset_too_large",
         "file_not_found",

@@ -366,6 +366,7 @@ impl CommandInfo for SurveyMeasure {
         "opening_out_of_wall",
         "opening_overlap",
         "unsupported_image",
+        "image_too_many_pixels",
         "asset_too_large",
         "file_not_found",
         "io_error",

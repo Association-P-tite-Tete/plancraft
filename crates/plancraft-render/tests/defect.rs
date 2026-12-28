@@ -538,7 +538,7 @@ fn autres_images_sans_original() {
     t.check_no_original("images");
 }
 
-/// Image qui annonce une taille démesurée, HEIC renommé en JPEG ou photo coupée avant ses pixels :
+/// Image qui annonce une taille démesurée, HEIC renommé en JPEG ou photo coupée dans ses pixels :
 /// refusés par chaque commande, le projet ne change pas.
 #[test]
 fn images_illisibles_ou_demesurees_refusees() {
@@ -549,6 +549,7 @@ fn images_illisibles_ou_demesurees_refusees() {
         plancraft_io::underlay::oversized(Kind::Png),
         plancraft_io::underlay::oversized(Kind::Tiff),
         whole[..sof].to_vec(),
+        whole[..whole.len() - 40].to_vec(),
         b"\0\0\0\x18ftypheic12 rue des Lilas".to_vec(),
     ];
     let before = t.project().clone();
@@ -581,12 +582,24 @@ fn images_illisibles_ou_demesurees_refusees() {
         t.file(path, file);
         for (command, input) in &calls {
             let e = t.run(command, input.clone()).unwrap_err();
-            let known = [
-                "unsupported_image",
-                "unsupported_media_type",
-                "invalid_underlay_file",
-                "texture_too_large",
-            ];
+            // Annoncée trop grande (les deux premiers fichiers) ou illisible : deux refus distincts.
+            let known: &[&str] = match i {
+                0 | 1 => &[
+                    "image_too_many_pixels",
+                    "texture_too_large",
+                    "unsupported_media_type",
+                    "unsupported_image",
+                ],
+                _ => &[
+                    "unsupported_image",
+                    "unsupported_media_type",
+                    "invalid_underlay_file",
+                    "texture_too_large",
+                ],
+            };
+            if i == 0 && *command != "material.create" {
+                assert_eq!(e.code, "image_too_many_pixels", "{command}");
+            }
             assert!(known.contains(&e.code.as_str()), "{i} {command} : {e:?}");
         }
     }

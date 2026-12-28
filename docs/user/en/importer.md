@@ -25,6 +25,10 @@ follow.
 
 Dropped with no project open, the file creates a new one.
 
+An image can hold up to 178 million pixels in colour, or 536 in greyscale: an A0 plan scanned in
+colour at 300 dots per inch fits. If it is too large, it is refused with its size and the size
+accepted: reduce it, or convert it to greyscale.
+
 ## Set the scale
 
 A DXF carries its dimensions. An image or a PDF is placed at a provisional scale: the

@@ -78,6 +78,13 @@ pub enum UnderlayError {
     PageNotFound { page: u32, pages: u32 },
     /// Fichier illisible (contenu abîmé).
     Invalid(String),
+    /// Image entière mais trop grande pour être décodée ; `max_megapixels` : millions de pixels
+    /// admis pour ses couleurs.
+    TooLarge {
+        width: u32,
+        height: u32,
+        max_megapixels: u32,
+    },
 }
 
 impl std::fmt::Display for UnderlayError {
@@ -88,6 +95,14 @@ impl std::fmt::Display for UnderlayError {
                 write!(f, "page {page} absente ({pages} pages)")
             }
             Self::Invalid(e) => write!(f, "fichier illisible : {e}"),
+            Self::TooLarge {
+                width,
+                height,
+                max_megapixels,
+            } => write!(
+                f,
+                "image trop grande : {width} × {height} pixels, {max_megapixels} millions admis"
+            ),
         }
     }
 }
@@ -145,44 +160,73 @@ fn image_format(bytes: &[u8]) -> Result<image::ImageFormat, UnderlayError> {
     })
 }
 
-/// Décode une image matricielle (PNG, JPEG, TIFF, WebP), pixels tels qu'ils sont enregistrés :
-/// l'orientation notée par l'appareil photo est ignorée (voir [`decode_upright`]).
-pub fn decode_image(bytes: &[u8]) -> Result<Raster, UnderlayError> {
-    let img = image::load_from_memory_with_format(bytes, image_format(bytes)?)
-        .map_err(|e| UnderlayError::Invalid(e.to_string()))?
-        .into_rgba8();
-    Ok(Raster {
+/// Mémoire que prennent au plus les pixels d'une image décodée, dans son propre format : 512 Mio,
+/// soit 178 millions de pixels en couleur ou 536 en niveaux de gris.
+pub const MAX_DECODED_BYTES: u64 = 512 * 1024 * 1024;
+
+/// Ouvre une image pour la décoder en entier. Refusée d'après son en-tête si elle dépasse
+/// [`MAX_DECODED_BYTES`].
+fn open(bytes: &[u8]) -> Result<impl image::ImageDecoder + '_, UnderlayError> {
+    use image::ImageDecoder;
+    let mut decoder =
+        image::ImageReader::with_format(std::io::Cursor::new(bytes), image_format(bytes)?)
+            .into_decoder()
+            .map_err(invalid)?;
+    let total = decoder.total_bytes();
+    if total > MAX_DECODED_BYTES {
+        let (width, height) = decoder.dimensions();
+        let per_pixel = u64::from(decoder.color_type().bytes_per_pixel());
+        return Err(UnderlayError::TooLarge {
+            width,
+            height,
+            max_megapixels: (MAX_DECODED_BYTES / per_pixel / 1_000_000) as u32,
+        });
+    }
+    // La limite s'ajoute aux pixels, déjà comptés : elle borne ce que le décodeur garde à côté, au
+    // plus une bande du fichier et de quoi convertir ses couleurs (TIFF).
+    let mut limits = image::Limits::no_limits();
+    limits.max_alloc = Some(total * 2 + bytes.len() as u64 + 1024 * 1024);
+    decoder.set_limits(limits).map_err(invalid)?;
+    Ok(decoder)
+}
+
+fn invalid(e: image::ImageError) -> UnderlayError {
+    UnderlayError::Invalid(e.to_string())
+}
+
+fn to_raster(img: image::DynamicImage) -> Raster {
+    let img = img.into_rgba8();
+    Raster {
         width: img.width(),
         height: img.height(),
         rgba: img.into_raw(),
-    })
+    }
+}
+
+/// Décode une image matricielle (PNG, JPEG, TIFF, WebP), pixels tels qu'ils sont enregistrés :
+/// l'orientation notée par l'appareil photo est ignorée (voir [`decode_upright`]).
+pub fn decode_image(bytes: &[u8]) -> Result<Raster, UnderlayError> {
+    let img = image::DynamicImage::from_decoder(open(bytes)?).map_err(invalid)?;
+    Ok(to_raster(img))
 }
 
 /// Image réduite pour que son grand côté tienne en `max` pixels, redressée d'après l'orientation
 /// notée par l'appareil photo (EXIF) ; une image plus petite garde sa taille.
 pub fn reduced_image(bytes: &[u8], max: u32) -> Result<Raster, UnderlayError> {
+    reduced(bytes, max).map(to_raster)
+}
+
+/// Comme [`reduced_image`], dans les couleurs du fichier.
+fn reduced(bytes: &[u8], max: u32) -> Result<image::DynamicImage, UnderlayError> {
     use image::ImageDecoder;
-    let invalid = |e: image::ImageError| UnderlayError::Invalid(e.to_string());
-    let mut decoder =
-        image::ImageReader::with_format(std::io::Cursor::new(bytes), image_format(bytes)?)
-            .into_decoder()
-            .map_err(invalid)?;
+    let mut decoder = open(bytes)?;
     let orientation = decoder.orientation().map_err(invalid)?;
-    // Mêmes limites que `decode_image`.
-    let mut limits = image::Limits::default();
-    limits.reserve(decoder.total_bytes()).map_err(invalid)?;
-    decoder.set_limits(limits).map_err(invalid)?;
     let mut img = image::DynamicImage::from_decoder(decoder).map_err(invalid)?;
     if img.width().max(img.height()) > max {
         img = img.thumbnail(max, max);
     }
     img.apply_orientation(orientation);
-    let img = img.into_rgba8();
-    Ok(Raster {
-        width: img.width(),
-        height: img.height(),
-        rgba: img.into_raw(),
-    })
+    Ok(img)
 }
 
 /// Orientation notée dans l'image (EXIF) ; aucune si elle est absente ou illisible.
@@ -216,42 +260,45 @@ pub fn upright_size(bytes: &[u8]) -> Result<(u32, u32), UnderlayError> {
 const UPRIGHT_JPEG_QUALITY: u8 = 92;
 
 /// Octets de la même image dont les pixels sont à l'endroit, sans orientation à appliquer :
-/// inchangés si l'image n'en note pas, ou si elle est illisible.
-pub fn upright(bytes: &[u8]) -> std::borrow::Cow<'_, [u8]> {
-    if !matches!(orientation(bytes), Ok(o) if o != image::metadata::Orientation::NoTransforms) {
-        return bytes.into();
+/// inchangés si l'image n'en note pas. Erreur : image trop grande, ou à redresser et illisible.
+pub fn upright(bytes: &[u8]) -> Result<std::borrow::Cow<'_, [u8]>, UnderlayError> {
+    if matches!(orientation(bytes), Ok(o) if o != image::metadata::Orientation::NoTransforms) {
+        return encode_again(bytes).map(Into::into);
     }
-    let (Ok(r), Ok(format)) = (decode_upright(bytes), image_format(bytes)) else {
-        return bytes.into();
-    };
-    let img = image::RgbaImage::from_raw(r.width, r.height, r.rgba).expect("taille cohérente");
-    let mut out = std::io::Cursor::new(Vec::new());
-    if format == image::ImageFormat::Jpeg {
-        return fine_jpeg(img).into();
-    }
-    match img.write_to(&mut out, format) {
-        Ok(()) => out.into_inner().into(),
-        Err(_) => bytes.into(),
+    match open(bytes) {
+        Err(e @ UnderlayError::TooLarge { .. }) => Err(e),
+        _ => Ok(bytes.into()),
     }
 }
 
 /// Encodage JPEG d'une image gardée dans le projet à la place de son fichier.
-fn fine_jpeg(img: image::RgbaImage) -> Vec<u8> {
+fn fine_jpeg(img: image::DynamicImage) -> Result<Vec<u8>, UnderlayError> {
     let mut out = Vec::new();
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, UPRIGHT_JPEG_QUALITY)
-        .encode_image(&image::DynamicImage::ImageRgba8(img).into_rgb8())
-        .expect("encodage JPEG");
-    out
+        .encode_image(&img.into_rgb8())
+        .map_err(invalid)?;
+    Ok(out)
 }
 
-/// Pixels redressés de `bytes`, encodés de nouveau : JPEG pour un JPEG, PNG sans perte sinon.
-pub(crate) fn encode_again(bytes: &[u8]) -> Result<Vec<u8>, UnderlayError> {
-    let r = decode_upright(bytes)?;
-    if sniff(bytes) != Some(Kind::Jpeg) {
-        return Ok(r.to_png());
-    }
-    let img = image::RgbaImage::from_raw(r.width, r.height, r.rgba).expect("taille cohérente");
-    Ok(fine_jpeg(img))
+/// Pixels redressés de `bytes`, encodés de nouveau : JPEG pour un JPEG, WebP pour un WebP, PNG
+/// sans perte sinon. Les couleurs restent celles du fichier : un scan sans transparence n'en prend
+/// pas, sinon il dépasserait à sa relecture la limite qu'il tenait à l'entrée.
+pub fn encode_again(bytes: &[u8]) -> Result<Vec<u8>, UnderlayError> {
+    let img = reduced(bytes, u32::MAX)?;
+    let format = match sniff(bytes) {
+        Some(Kind::Jpeg) => return fine_jpeg(img),
+        Some(Kind::Webp) => image::ImageFormat::WebP,
+        _ => image::ImageFormat::Png,
+    };
+    // Couleurs en virgule flottante (TIFF) : aucun des deux formats ne les écrit.
+    let img = match img {
+        image::DynamicImage::ImageRgb32F(_) => img.into_rgb8().into(),
+        image::DynamicImage::ImageRgba32F(_) => img.into_rgba8().into(),
+        img => img,
+    };
+    let mut out = std::io::Cursor::new(Vec::new());
+    img.write_to(&mut out, format).map_err(invalid)?;
+    Ok(out.into_inner())
 }
 
 /// Grand côté d'une photo gardée sans ses métadonnées, en pixels : une page A4 à 300 points par
@@ -259,17 +306,26 @@ pub(crate) fn encode_again(bytes: &[u8]) -> Result<Vec<u8>, UnderlayError> {
 const PHOTO_PX: u32 = 3508;
 
 /// Photo sans rien de ce que l'appareil y a noté (position GPS, date, modèle) : seuls ses pixels,
-/// redressés, sont gardés. JPEG pour un JPEG, PNG pour le reste ; `None` pour un fichier qui n'est
+/// redressés, sont gardés. JPEG pour un JPEG, PNG pour le reste ; erreur pour un fichier qui n'est
 /// pas une image lisible.
-pub fn clean_photo(bytes: &[u8]) -> Option<Vec<u8>> {
-    let kind = match sniff(bytes)? {
-        Kind::Pdf => return None,
-        // Le décodeur complète en gris une photo coupée : elle est refusée avant.
-        Kind::Jpeg if !jpeg_complete(bytes) => return None,
-        Kind::Jpeg => Kind::Jpeg,
-        _ => Kind::Png,
+pub fn clean_photo(bytes: &[u8]) -> Result<Vec<u8>, UnderlayError> {
+    let kind = match sniff(bytes) {
+        Some(Kind::Pdf) | None => return Err(UnderlayError::Unsupported),
+        Some(Kind::Jpeg) => {
+            whole_jpeg(bytes)?;
+            Kind::Jpeg
+        }
+        Some(_) => Kind::Png,
     };
-    Some(encode_image(&reduced_image(bytes, PHOTO_PX).ok()?, kind))
+    Ok(encode_image(&reduced_image(bytes, PHOTO_PX)?, kind))
+}
+
+/// Refuse un JPEG coupé : le décodeur en complète la fin en gris sans rien dire.
+pub(crate) fn whole_jpeg(bytes: &[u8]) -> Result<(), UnderlayError> {
+    match jpeg_complete(bytes) {
+        true => Ok(()),
+        false => Err(UnderlayError::Invalid("unexpected end of file".into())),
+    }
 }
 
 /// Le JPEG va jusqu'à sa marque de fin, segment après segment : la miniature de l'appareil photo a
@@ -767,16 +823,16 @@ mod tests {
         let small = clean_photo(&big).unwrap();
         assert_eq!(sniff(&small), Some(Kind::Png));
         assert_eq!(image_size(&small).unwrap().0, PHOTO_PX);
-        assert_eq!(clean_photo(b"texte"), None);
+        assert_eq!(clean_photo(b"texte"), Err(UnderlayError::Unsupported));
         // Photo coupée pendant l'envoi.
         for kind in [Kind::Jpeg, Kind::Png, Kind::Webp] {
             let whole = encode_image(&raster(60, 40), kind);
-            assert!(clean_photo(&whole).is_some(), "{kind:?}");
-            assert_eq!(clean_photo(&whole[..whole.len() / 2]), None, "{kind:?}");
+            assert!(clean_photo(&whole).is_ok(), "{kind:?}");
+            assert!(clean_photo(&whole[..whole.len() / 2]).is_err(), "{kind:?}");
         }
         let cut = photo(6);
-        assert_eq!(clean_photo(&cut[..cut.len() - 2]), None);
-        assert_eq!(clean_photo(&minimal_pdf(&[([10.0, 10.0], "a")])), None);
+        assert!(clean_photo(&cut[..cut.len() - 2]).is_err());
+        assert!(clean_photo(&minimal_pdf(&[([10.0, 10.0], "a")])).is_err());
     }
 
     #[test]
@@ -785,7 +841,7 @@ mod tests {
         let raw = photo(6);
         assert_eq!(image_size(&raw).unwrap(), (40, 20));
         assert_eq!(upright_size(&raw).unwrap(), (20, 40));
-        let same = upright(&raw);
+        let same = upright(&raw).unwrap();
         for r in [decode_upright(&raw).unwrap(), decode_image(&same).unwrap()] {
             assert_eq!((r.width, r.height), (20, 40));
             let px = |x: usize, y: usize| &r.rgba[(y * 20 + x) * 4..][..3];
@@ -798,9 +854,67 @@ mod tests {
         }
         // Image déjà à l'endroit : octets inchangés.
         let plain = photo(1);
-        assert_eq!(&*upright(&plain), &plain[..]);
+        assert_eq!(&*upright(&plain).unwrap(), &plain[..]);
         assert_eq!(upright_size(&plain).unwrap(), (40, 20));
-        assert_eq!(&*upright(b"GIF89a"), b"GIF89a");
+        assert_eq!(&*upright(b"GIF89a").unwrap(), b"GIF89a");
+    }
+
+    /// TIFF en couleur sans compression, ses pixels noirs en une seule bande.
+    fn scan(width: u32, height: u32) -> Vec<u8> {
+        let size = width * height * 3;
+        let entries: [(u16, u32); 9] = [
+            (256, width),
+            (257, height),
+            (258, 8),
+            (259, 1),
+            (262, 2),
+            (273, 8 + 2 + 9 * 12 + 4),
+            (277, 3),
+            (278, height),
+            (279, size),
+        ];
+        let mut tiff = b"II*\0\x08\0\0\0\x09\0".to_vec();
+        for (tag, value) in entries {
+            tiff.extend(tag.to_le_bytes());
+            tiff.extend([4, 0, 1, 0, 0, 0]);
+            tiff.extend(value.to_le_bytes());
+        }
+        tiff.extend([0; 4]);
+        tiff.resize(tiff.len() + size as usize, 0);
+        tiff
+    }
+
+    /// Scan de 257 Mio une fois décodé : admis, et enregistré en PNG sans prendre de transparence,
+    /// qui lui ferait dépasser la limite à sa relecture.
+    #[test]
+    fn grand_scan_admis() {
+        let tiff = scan(10_000, 9_000);
+        assert!(tiff.len() as u64 > MAX_DECODED_BYTES / 2);
+        let png = encode_again(&tiff).unwrap();
+        drop(tiff);
+        assert_eq!(image_size(&png).unwrap(), (10_000, 9_000));
+        let kept = open(&png).unwrap();
+        assert_eq!(
+            image::ImageDecoder::color_type(&kept),
+            image::ColorType::Rgb8
+        );
+    }
+
+    /// Trop grande : refusée d'après son en-tête, avec ses dimensions et la taille admise.
+    #[test]
+    fn image_trop_grande() {
+        for kind in [Kind::Png, Kind::Tiff] {
+            let big = oversized(kind);
+            let refused = UnderlayError::TooLarge {
+                width: 600_000,
+                height: 600_000,
+                max_megapixels: 134,
+            };
+            assert_eq!(decode_image(&big), Err(refused.clone()), "{kind:?}");
+            assert_eq!(reduced_image(&big, 64), Err(refused.clone()));
+            assert_eq!(clean_photo(&big), Err(refused.clone()));
+            assert_eq!(upright(&big), Err(refused));
+        }
     }
 
     #[test]

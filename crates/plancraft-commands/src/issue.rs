@@ -617,6 +617,9 @@ pub struct ImportOutput {
     pub topics: usize,
     /// Liens résolus vers des objets du projet.
     pub linked: usize,
+    /// Captures laissées de côté : absentes du fichier, ni PNG ni JPEG, illisibles ou trop grandes.
+    /// Leur remarque est gardée.
+    pub skipped_snapshots: usize,
     pub warnings: Vec<ImportWarning>,
     /// Remarques lues, gardées pour le rejeu.
     #[serde(skip)]
@@ -654,7 +657,11 @@ fn kept_archive(
             snapshots.insert(id.clone(), shot);
         }
     }
-    Ok(bcf::Archive { issues, snapshots })
+    Ok(bcf::Archive {
+        issues,
+        snapshots,
+        skipped_snapshots: 0,
+    })
 }
 
 /// Titre et dates des remarques et de leurs commentaires.
@@ -788,6 +795,7 @@ impl Mutation<Workspace> for BcfImport {
             output: ImportOutput {
                 topics,
                 linked,
+                skipped_snapshots: archive.skipped_snapshots,
                 warnings,
                 issues,
             },

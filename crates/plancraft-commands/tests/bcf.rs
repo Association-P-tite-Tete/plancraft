@@ -498,8 +498,10 @@ fn capture_nettoyee_ou_laissee() {
     let name = "7b1c5a52-0000-4000-8000-000000000001/s.png";
     for (bytes, kept) in [(dirty, Some(clean)), (oversized(Kind::Png), None)] {
         let mut t = T::new();
-        t.import(archive("1 1 2", "60", "", &[(name, bytes)]))
+        let out = t
+            .import(archive("1 1 2", "60", "", &[(name, bytes)]))
             .unwrap();
+        assert_eq!(out["skipped_snapshots"], usize::from(kept.is_none()));
         let p = &t.ws.docs[&t.doc].project;
         let shot = &p.issues[0].viewpoints[0].snapshot_asset_id;
         assert_eq!(*shot, kept);

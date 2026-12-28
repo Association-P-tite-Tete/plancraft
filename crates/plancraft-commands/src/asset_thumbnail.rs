@@ -50,6 +50,7 @@ impl CommandInfo for AssetThumbnail {
         "doc_not_found",
         "asset_not_found",
         "unsupported_image",
+        "image_too_many_pixels",
         "invalid_input",
     ];
 }
@@ -69,11 +70,8 @@ impl Query<Workspace> for AssetThumbnail {
                 .param("asset_id", input.asset_id.clone())
                 .at("/asset_id")
         })?;
-        let raster = reduced_image(bytes, size).map_err(|_| {
-            CommandError::new("unsupported_image")
-                .param("path", input.asset_id.clone())
-                .at("/asset_id")
-        })?;
+        let raster = reduced_image(bytes, size)
+            .map_err(|e| crate::file::image_refused(e, &input.asset_id).at("/asset_id"))?;
         Ok(ThumbnailOutput {
             asset_id: input.asset_id,
             png_base64: base64::engine::general_purpose::STANDARD

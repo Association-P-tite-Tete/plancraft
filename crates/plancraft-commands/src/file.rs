@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use base64::Engine;
+use plancraft_io::underlay::UnderlayError;
 use plancraft_model::{
     asset_extension, read_archive, sha256_hex, write_archive, ArchiveError, Asset, Timestamp,
 };
@@ -327,6 +328,23 @@ pub struct AddOutput {
     pub asset_id: String,
 }
 
+/// Refus d'une image nommée `label` : trop grande, avec la taille admise, ou illisible.
+pub(crate) fn image_refused(e: UnderlayError, label: &str) -> CommandError {
+    let UnderlayError::TooLarge {
+        width,
+        height,
+        max_megapixels,
+    } = e
+    else {
+        return CommandError::new("unsupported_image").param("path", label);
+    };
+    CommandError::new("image_too_many_pixels")
+        .param("path", label)
+        .param("width", width)
+        .param("height", height)
+        .param("max_megapixels", max_megapixels)
+}
+
 pub struct AssetAdd;
 impl CommandInfo for AssetAdd {
     type Input = AddInput;
@@ -338,6 +356,7 @@ impl CommandInfo for AssetAdd {
         "asset_too_large",
         "unsupported_media_type",
         "unsupported_image",
+        "image_too_many_pixels",
         "file_not_found",
         "io_error",
     ];
@@ -401,18 +420,17 @@ impl Mutation<Workspace> for AssetAdd {
                 let raster = ["image/png", "image/jpeg", "image/webp"];
                 let known = plancraft_io::underlay::sniff(&bytes)
                     .is_some_and(|k| k != plancraft_io::underlay::Kind::Pdf);
-                let clean = plancraft_io::metadata::strip(&bytes, input.keep_gps)
-                    .ok()
-                    .filter(|_| known || !raster.contains(&input.media_type.as_str()))
-                    .ok_or_else(|| {
-                        let from = [&input.path, &input.name].into_iter().flatten().next();
-                        CommandError::new("unsupported_image")
-                            .param("path", from.unwrap_or(&input.media_type).clone())
-                            .at(match input.path {
-                                Some(_) => "/path",
-                                None => "/base64",
-                            })
-                    })?;
+                let clean = match known || !raster.contains(&input.media_type.as_str()) {
+                    true => plancraft_io::metadata::strip(&bytes, input.keep_gps),
+                    false => Err(UnderlayError::Unsupported),
+                };
+                let clean = clean.map_err(|e| {
+                    let from = [&input.path, &input.name].into_iter().flatten().next();
+                    image_refused(e, from.unwrap_or(&input.media_type)).at(match input.path {
+                        Some(_) => "/path",
+                        None => "/base64",
+                    })
+                })?;
                 Arc::new(clean)
             }
             Some(_) => bytes,

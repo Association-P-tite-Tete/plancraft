@@ -5,6 +5,7 @@
     "asset_not_found",
     "command_not_found",
     "doc_not_found",
+    "image_too_many_pixels",
     "invalid_input",
     "invalid_underlay_file",
     "underlay_not_calibrated",
