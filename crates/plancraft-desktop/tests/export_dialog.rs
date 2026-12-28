@@ -372,3 +372,37 @@ fn format_inconnu() {
     assert_eq!(e.code, "format_not_supported");
     assert_eq!(d.export_status().state, ExportState::Idle);
 }
+
+/// S14.17 : « Partager pour revue » écrit un dossier, avec les feuilles cochées.
+#[test]
+fn s14_17_dossier_de_revue() {
+    let dir = Dir::new("revue");
+    let (mut d, _, ids) = app(&dir, 2);
+    let dialog = d.export_dialog().unwrap();
+    let (format, stem) = dialog.target("review").unwrap();
+    assert_eq!(stem, "Maison - revue");
+    assert!(format.sheets && format.long_running && format.extensions.is_empty());
+    assert_eq!(format.folder.as_ref().unwrap().entry, "index.html");
+    let mut req = request("review", &dir.file("Maison - revue"), json!({}));
+    req.sheet_ids = Some(vec![ids[0].clone()]);
+    d.export_start(req).unwrap();
+    let s = d.export_wait(120_000);
+    assert_eq!(s.state, ExportState::Done, "{:?}", s.error);
+    let page = std::fs::read_to_string(dir.0.join("Maison - revue/index.html")).unwrap();
+    assert!(page.contains("Maison") && page.contains("review-pdf"));
+}
+
+/// S14.17/REQ-06 : ouvrir des remarques reçues montre le panneau qui les liste.
+#[test]
+fn s14_17_remarques_recues() {
+    let dir = Dir::new("remarques");
+    let (mut d, doc, _) = app(&dir, 0);
+    let file = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/corpus/bcf/plancraft-deux-remarques.bcf"
+    );
+    d.open_any(file).unwrap();
+    let list = d.execute("issue.list", json!({ "doc": doc })).unwrap();
+    assert_eq!(list["issues"].as_array().unwrap().len(), 2);
+    assert_eq!(d.layout().unwrap()["active"]["right"], "issues");
+}

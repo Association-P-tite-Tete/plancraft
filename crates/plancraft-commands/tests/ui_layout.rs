@@ -136,8 +136,13 @@ fn req09_req10_fermer_un_panneau_et_redemarrer() {
     )
     .unwrap();
     assert_eq!(set["active"]["bottom"], "library");
+    // `ui.layout.get` y ajoute la forme de l'écran (S14.15).
+    let mut set = set;
+    set["form"] = json!("desktop");
     let got = run(&mut ws, "ui.layout.get", json!({})).unwrap();
     assert_eq!(got, set);
+    // Les panneaux renvoient cette sortie, retouchée, telle quelle.
+    run(&mut ws, "ui.layout.set", got.clone()).unwrap();
     assert!(!ids(&got["slots"]["right"]).contains(&"journal".to_owned()));
     // Redémarrage : nouvel environnement sur le même dossier de données.
     let mut again = dir.ws();
@@ -181,4 +186,102 @@ fn req11_disposition_citant_un_panneau_inconnu() {
     // La disposition par défaut couvre les trois emplacements.
     let d = ui_layout::default_layout();
     assert_eq!(d.slots.len(), Slot::ALL.len());
+}
+
+/// S14.15/REQ-02 : le coin de l'éventail se choisit seul, sans toucher aux panneaux, et reste.
+#[test]
+fn s14_15_req02_coin_de_l_eventail_garde() {
+    let dir = Dir::new("coin");
+    let mut ws = dir.ws();
+    let before = run(&mut ws, "ui.layout.get", json!({})).unwrap();
+    assert_eq!(before["fan_corner"], "bottom_left");
+    assert_eq!(before["form"], "desktop");
+    let set = run(
+        &mut ws,
+        "ui.layout.set",
+        json!({ "fan_corner": "bottom_right" }),
+    )
+    .unwrap();
+    assert_eq!(set["slots"], before["slots"]);
+    let again = run(&mut dir.ws(), "ui.layout.get", json!({})).unwrap();
+    assert_eq!(again["fan_corner"], "bottom_right");
+    // Une disposition enregistrée ensuite par les panneaux garde le coin.
+    run(
+        &mut ws,
+        "ui.layout.set",
+        json!({ "slots": { "right": ["journal"] } }),
+    )
+    .unwrap();
+    let again = run(&mut dir.ws(), "ui.layout.get", json!({})).unwrap();
+    assert_eq!(again["fan_corner"], "bottom_right");
+    assert_eq!(again["slots"]["right"], json!(["journal"]));
+}
+
+/// S14.15/REQ-09 : coin inconnu refusé, disposition inchangée.
+#[test]
+fn s14_15_req09_coin_inconnu() {
+    let dir = Dir::new("coin-inconnu");
+    let mut ws = dir.ws();
+    let before = run(&mut ws, "ui.layout.get", json!({})).unwrap();
+    let e = run(&mut ws, "ui.layout.set", json!({ "fan_corner": "centre" })).unwrap_err();
+    assert_eq!(e.0, "invalid_input");
+    assert_eq!(run(&mut ws, "ui.layout.get", json!({})).unwrap(), before);
+}
+
+/// S14.15 : forme déduite de la taille et du pointeur.
+#[test]
+fn s14_15_forme_de_l_ecran() {
+    use ui_layout::Form;
+    assert_eq!(Form::of(1024.0, 768.0, true), Form::Tablet);
+    assert_eq!(Form::of(390.0, 844.0, true), Form::Phone);
+    assert_eq!(Form::of(844.0, 390.0, true), Form::Phone);
+    assert_eq!(Form::of(500.0, 500.0, false), Form::Desktop);
+}
+
+/// S14.15 : un emplacement, un onglet ou une taille donnés seuls gardent les autres.
+#[test]
+fn s14_15_disposition_partielle() {
+    let dir = Dir::new("partielle");
+    let mut ws = dir.ws();
+    let full = json!({ "slots": { "left": ["levels"], "right": ["inspector", "journal"], "bottom": ["takeoff"] },
+                       "active": { "right": "journal" }, "sizes": { "right": 320, "bottom": 200 } });
+    run(&mut ws, "ui.layout.set", full).unwrap();
+    let got = run(
+        &mut ws,
+        "ui.layout.set",
+        json!({ "slots": { "left": ["levels", "journal"] }, "sizes": { "left": 260 } }),
+    )
+    .unwrap();
+    // Le Journal a changé de côté, le reste n'a pas bougé.
+    assert_eq!(ids(&got["slots"]["left"]), ["levels", "journal"]);
+    assert_eq!(ids(&got["slots"]["right"]), ["inspector"]);
+    assert_eq!(ids(&got["slots"]["bottom"]), ["takeoff"]);
+    assert_eq!(got["active"]["right"], "inspector");
+    assert_eq!(
+        got["sizes"],
+        json!({ "left": 260, "right": 320, "bottom": 200 })
+    );
+    let got = run(
+        &mut ws,
+        "ui.layout.set",
+        json!({ "active": { "left": "journal" } }),
+    )
+    .unwrap();
+    assert_eq!(got["active"]["left"], "journal");
+    assert_eq!(got["active"]["bottom"], "takeoff");
+}
+
+/// S14.15 : un coin inconnu dans la disposition gardée ne fait pas perdre les panneaux.
+#[test]
+fn s14_15_coin_garde_inconnu() {
+    let dir = Dir::new("coin-garde");
+    std::fs::create_dir_all(dir.0.join("ui")).unwrap();
+    std::fs::write(
+        dir.0.join("ui/layout-2.json"),
+        r#"{"slots":{"right":["journal"]},"fan_corner":"centre"}"#,
+    )
+    .unwrap();
+    let got = run(&mut dir.ws(), "ui.layout.get", json!({})).unwrap();
+    assert_eq!(ids(&got["slots"]["right"]), ["journal"]);
+    assert_eq!(got["fan_corner"], "bottom_left");
 }

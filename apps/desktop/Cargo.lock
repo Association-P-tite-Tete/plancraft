@@ -4310,6 +4310,7 @@ dependencies = [
  "tauri-runtime-wry",
  "tokio",
  "wgpu",
+ "windows",
 ]
 
 [[package]]
@@ -4415,6 +4416,7 @@ dependencies = [
  "schemars 1.2.3",
  "serde",
  "serde_json",
+ "sha2",
  "skrifa 0.42.1",
  "web-sys",
  "wgpu",

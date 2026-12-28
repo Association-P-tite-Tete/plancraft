@@ -325,3 +325,249 @@ fn req07_annulation_rend_les_blocs() {
     assert_eq!(t.rooms().len(), 3);
     assert!(t.blocks().is_empty());
 }
+
+// --- S14.16 : trait à main levée reconnu ---------------------------------------------------------
+
+/// Trait de `len` mm depuis `from`, à `deg` degrés, avec un tremblement.
+fn stroke(from: [f64; 2], deg: f64, len: f64) -> Vec<[f64; 2]> {
+    let (s, c) = deg.to_radians().sin_cos();
+    (0..=60)
+        .map(|k| {
+            let k = f64::from(k);
+            let (t, shake) = (len * k / 60.0, 6.0 * (k * 1.3).sin());
+            [from[0] + t * c - shake * s, from[1] + t * s + shake * c]
+        })
+        .collect()
+}
+
+fn ends(out: &Value) -> [[f64; 2]; 2] {
+    serde_json::from_value(out["input"]["points"].clone()).unwrap()
+}
+
+/// Angle du segment proposé, en degrés.
+fn heading(out: &Value) -> f64 {
+    let [a, b] = ends(out);
+    (b[1] - a[1]).atan2(b[0] - a[0]).to_degrees()
+}
+
+impl T {
+    fn recognize(&mut self, points: &[[f64; 2]]) -> Value {
+        let l0 = self.l0.clone();
+        self.run(
+            "sketch.recognize",
+            json!({"level_id": l0, "points": points}),
+        )
+    }
+    fn wall(&mut self, a: [f64; 2], b: [f64; 2]) {
+        let l0 = self.l0.clone();
+        self.run("wall.create", json!({"level_id": l0, "points": [a, b]}));
+    }
+}
+
+#[test]
+fn s14_16_req01_trait_tremble_redresse() {
+    let mut t = T::new();
+    let out = t.recognize(&stroke([300.0, 200.0], 1.5, 2500.0));
+    assert_eq!(out["command"], "wall.create");
+    assert!((out["length_mm"].as_f64().unwrap() - 2500.0).abs() <= 10.0);
+    assert_eq!(out["snapped"], json!({"start": false, "end": false}));
+    assert_eq!(heading(&out), 0.0);
+}
+
+#[test]
+fn s14_16_req02_angle() {
+    let mut t = T::new();
+    // Magnétisme actif : toujours l'angle prévu le plus proche.
+    let check = |t: &mut T, deg: f64, want: f64, tolerance: f64| {
+        let out = t.recognize(&stroke([0.0, 0.0], deg, 3000.0));
+        let got = heading(&out);
+        let gap = (got - want + 540.0).rem_euclid(360.0) - 180.0;
+        assert!(gap.abs() < tolerance, "{deg} → {got}");
+    };
+    for (deg, want) in [
+        (87.0, 90.0),
+        (80.0, 75.0),
+        (37.4, 30.0),
+        (37.6, 45.0),
+        (-178.0, 180.0),
+        (-93.0, -90.0),
+    ] {
+        check(&mut t, deg, want, 1e-3);
+    }
+    // Le pas est celui du projet.
+    t.run("snap.set", json!({"angle_deg": 20}));
+    check(&mut t, 87.0, 80.0, 1e-3);
+    // Coupé, ou suspendu pour ce trait : un segment droit, à l'angle tracé.
+    let l0 = t.l0.clone();
+    let points = stroke([0.0, 0.0], 80.0, 3000.0);
+    let out = t.run(
+        "sketch.recognize",
+        json!({"level_id": l0, "points": points, "snap": 0}),
+    );
+    assert!((heading(&out) - 80.0).abs() < 0.3);
+    t.run("snap.set", json!({"modes": {"angle": false}}));
+    for deg in [80.0, 87.0, 37.4, -178.0] {
+        check(&mut t, deg, deg, 0.3);
+    }
+}
+
+/// Un long trait parti d'un coin y reste accroché : l'angle tourne autour de lui.
+#[test]
+fn s14_16_req03_long_trait_depuis_un_coin() {
+    let mut t = T::new();
+    t.wall([0.0, 0.0], [0.0, 4000.0]);
+    for (deg, len) in [(6.0, 3500.0), (5.0, 5000.0), (-6.0, 9000.0)] {
+        let out = t.recognize(&stroke([0.0, 0.0], deg, len));
+        assert_eq!(
+            out["snapped"],
+            json!({"start": true, "end": false}),
+            "{deg}"
+        );
+        assert_eq!(ends(&out)[0], [0.0, 0.0]);
+        assert_eq!(heading(&out), 0.0);
+        // Tracé dans l'autre sens, c'est l'arrivée qui tient.
+        let mut back = stroke([0.0, 0.0], deg, len);
+        back.reverse();
+        let out = t.recognize(&back);
+        assert_eq!(
+            out["snapped"],
+            json!({"start": false, "end": true}),
+            "{deg}"
+        );
+        assert_eq!(ends(&out)[1], [0.0, 0.0]);
+    }
+    // Aimant coupé : ni coin ni angle, le segment suit le trait.
+    let free = json!({"start": false, "end": false});
+    t.run("snap.set", json!({"modes": {"angle": false}}));
+    let out = t.recognize(&stroke([60.0, 40.0], 5.0, 5000.0));
+    assert_eq!(out["snapped"], free);
+    assert!((heading(&out) - 5.0).abs() < 0.3);
+    let start = ends(&out)[0];
+    assert!((start[0] - 60.0).hypot(start[1] - 40.0) < 30.0, "{start:?}");
+    // Aimant en marche, accroche aux extrémités coupée dans le projet : l'angle seul.
+    let modes = json!({"modes": {"angle": true, "endpoint": false}});
+    t.run("snap.set", modes);
+    let out = t.recognize(&stroke([0.0, 0.0], 5.0, 5000.0));
+    assert_eq!(out["snapped"], free);
+    assert_eq!(heading(&out), 0.0);
+}
+
+/// Un mur que le plan ne montre pas n'attire pas le trait.
+#[test]
+fn s14_16_mur_masque_sans_accroche() {
+    let mut t = T::new();
+    t.wall([0.0, 0.0], [0.0, 4000.0]);
+    let near = stroke([80.0, 60.0], 0.0, 2500.0);
+    assert_eq!(t.recognize(&near)["snapped"]["start"], true);
+    let layers = t.run("layer.list", json!({}));
+    let walls = layers["layers"].as_array().unwrap().iter();
+    let layer = walls
+        .filter(|l| l["default_for"] == "wall")
+        .map(|l| l["layer_id"].clone())
+        .next()
+        .unwrap();
+    for shown in [false, true] {
+        let visibility = json!({"layer_id": layer, "visibility": {"plan": shown}});
+        t.run("layer.update", visibility);
+        assert_eq!(t.recognize(&near)["snapped"]["start"], shown);
+    }
+}
+
+#[test]
+fn s14_16_req03_accroche_aux_extremites() {
+    let mut t = T::new();
+    t.wall([0.0, 0.0], [0.0, 4000.0]);
+    let out = t.recognize(&stroke([80.0, 60.0], 2.0, 2500.0));
+    assert_eq!(out["snapped"], json!({"start": true, "end": false}));
+    let [a, b] = ends(&out);
+    assert_eq!(a, [0.0, 0.0]);
+    // Accroche après l'angle : le mur reste d'aplomb et sa longueur ronde.
+    assert_eq!(b, [out["length_mm"].as_f64().unwrap(), 0.0]);
+    // Tracé vers le mur : c'est l'arrivée qui rejoint le coin.
+    let out = t.recognize(&stroke([2600.0, 4050.0], 181.0, 2520.0));
+    assert_eq!(out["snapped"], json!({"start": false, "end": true}));
+    assert_eq!(ends(&out)[1], [0.0, 4000.0]);
+    // Les deux bouts : la distance exacte entre les deux murs.
+    t.wall([3003.0, 0.0], [3003.0, 4000.0]);
+    let out = t.recognize(&stroke([70.0, 40.0], 0.0, 2900.0));
+    assert_eq!(out["snapped"], json!({"start": true, "end": true}));
+    assert_eq!(ends(&out), [[0.0, 0.0], [3003.0, 0.0]]);
+    assert_eq!(out["length_mm"], 3003.0);
+    // À plus de 150 mm, ou accroche réduite : rien.
+    let out = t.recognize(&stroke([400.0, 200.0], 0.0, 1500.0));
+    assert_eq!(out["snapped"], json!({"start": false, "end": false}));
+    let l0 = t.l0.clone();
+    let near = stroke([80.0, 60.0], 2.0, 2500.0);
+    let out = t.run(
+        "sketch.recognize",
+        json!({"level_id": l0, "points": near, "snap": 20}),
+    );
+    assert_eq!(out["snapped"], json!({"start": false, "end": false}));
+}
+
+#[test]
+fn s14_16_req04_longueur_au_centimetre() {
+    let mut t = T::new();
+    let points: Vec<[f64; 2]> =
+        serde_json::from_str(include_str!("../../../tests/fixtures/sketch/trait-1.json")).unwrap();
+    let out = t.recognize(&points);
+    assert_eq!(out["length_mm"], 2570.0);
+    assert_eq!(heading(&out), 90.0);
+}
+
+#[test]
+fn s14_16_req05_projet_inchange_et_req06_proposition_creee_telle_quelle() {
+    let mut t = T::new();
+    let l0 = t.l0.clone();
+    let before = t.run("history.list", json!({}));
+    for (kind, command) in [("wall", "wall.create"), ("partition", "partition.create")] {
+        let y = if kind == "wall" { 0.0 } else { 900.0 };
+        let out = t.run(
+            "sketch.recognize",
+            json!({"level_id": l0, "points": stroke([20.0, y], 0.0, 2000.0), "kind": kind}),
+        );
+        assert_eq!(out["command"], command);
+        if kind == "wall" {
+            assert_eq!(t.run("history.list", json!({})), before);
+        }
+        let made = t.run(command, out["input"].clone());
+        let id = made["wall_ids"][0].as_str().unwrap().to_owned();
+        let level = &t.ws.docs[&t.doc].project.levels[0];
+        let w = level.walls.iter().find(|w| w.id.to_string() == id).unwrap();
+        assert_eq!([w.start, w.end], ends(&out));
+    }
+}
+
+#[test]
+fn s14_16_req08_non_reconnu() {
+    let mut t = T::new();
+    let l0 = t.l0.clone();
+    let circle: Vec<[f64; 2]> = (0..=40)
+        .map(|k| (f64::from(k) * 9.0).to_radians())
+        .map(|a| [900.0 * a.cos(), 900.0 * a.sin()])
+        .collect();
+    for points in [
+        stroke([0.0, 0.0], 0.0, 50.0),
+        circle,
+        vec![],
+        vec![[1.0, 2.0]],
+    ] {
+        let e = t
+            .exec(
+                "sketch.recognize",
+                json!({"level_id": l0, "points": points}),
+            )
+            .unwrap_err();
+        assert_eq!(
+            (e.code.as_str(), e.path.as_str()),
+            ("not_recognized", "/points")
+        );
+    }
+    let e = t
+        .exec(
+            "sketch.recognize",
+            json!({"level_id": "01a24f84-4c00-7000-8000-0000000000ff", "points": []}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "level_not_found");
+}

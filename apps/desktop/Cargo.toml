@@ -53,5 +53,13 @@ minisign = "0.11.0"
 gtk = "0.19"
 gdkx11 = "0.19"
 
+# Premier doigt posé d'un écran tactile (S14.15) ; même version que la fenêtre.
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62.2", features = [
+  "Win32_Foundation",
+  "Win32_UI_Input_Pointer",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
 [profile.release]
 opt-level = 3

@@ -5,7 +5,7 @@
   import { api } from "./lib/api.js";
   import { onMount } from "svelte";
   import { routeDrop } from "../../../shared/ui/panels/defects/defects.js";
-  let { state: app, t, run } = $props();
+  let { state: app, t, run, only = null } = $props();
 
   // Bureau : le système donne le dépôt à l'application, pas à la page. Un désordre visé prend la
   // photo (S24.19/REQ-08), sinon les fichiers s'ouvrent comme ailleurs (S25.9/REQ-07).
@@ -19,6 +19,7 @@
 
 <PanelHost
   place="right"
+  {only}
   panels={app.panels}
   layout={app.layout}
   state={app}

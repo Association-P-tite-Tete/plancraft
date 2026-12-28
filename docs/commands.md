@@ -115,6 +115,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Projets récents (`recent.*`) | [`recent.forget`](#recentforget), [`recent.list`](#recentlist) |
 | Reprise après plantage (`recovery.*`) | [`recovery.discard`](#recoverydiscard), [`recovery.list`](#recoverylist), [`recovery.open`](#recoveryopen) |
 | Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama) |
+| Review (`review.*`) | [`review.export`](#reviewexport) |
 | Revision_table (`revision_table.*`) | [`revision_table.place`](#revision_tableplace) |
 | Toitures (`roof.*`) | [`roof.check`](#roofcheck), [`roof.delete`](#roofdelete), [`roof.edge.set`](#roofedgeset), [`roof.generate`](#roofgenerate), [`roof.handles`](#roofhandles), [`roof.list`](#rooflist), [`roof.pick`](#roofpick), [`roof.plane.update`](#roofplaneupdate), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
 | Lucarnes et fenêtres de toit (`roof_opening.*`) | [`roof_opening.types`](#roof_openingtypes) |
@@ -130,7 +131,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.revision.add`](#sheetrevisionadd), [`sheet.revision.list`](#sheetrevisionlist), [`sheet.table.move`](#sheettablemove), [`sheet.update`](#sheetupdate) |
 | Terrain (`site.*`) | [`site.feature.delete`](#sitefeaturedelete), [`site.feature.place`](#sitefeatureplace), [`site.get`](#siteget), [`site.parcel.import_cadastre`](#siteparcelimport_cadastre), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_location`](#siteset_location), [`site.set_north`](#siteset_north) |
 | Plan de masse (`siteplan.*`) | [`siteplan.create`](#siteplancreate), [`siteplan.delete`](#siteplandelete), [`siteplan.setback_dims`](#siteplansetback_dims) |
-| Esquisse par blocs de pièces (`sketch.*`) | [`sketch.convert`](#sketchconvert), [`sketch.create`](#sketchcreate), [`sketch.delete`](#sketchdelete), [`sketch.list`](#sketchlist), [`sketch.restore`](#sketchrestore), [`sketch.update`](#sketchupdate) |
+| Esquisse par blocs de pièces (`sketch.*`) | [`sketch.convert`](#sketchconvert), [`sketch.create`](#sketchcreate), [`sketch.delete`](#sketchdelete), [`sketch.list`](#sketchlist), [`sketch.recognize`](#sketchrecognize), [`sketch.restore`](#sketchrestore), [`sketch.update`](#sketchupdate) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Accrochages (`snap.*`) | [`snap.get`](#snapget), [`snap.restore`](#snaprestore), [`snap.set`](#snapset) |
@@ -138,6 +139,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Outils du métier Structure (`structure.*`) | [`structure.room_outline`](#structureroom_outline) |
 | Ensoleillement (`sun.*`) | [`sun.set`](#sunset), [`sun.study`](#sunstudy) |
 | Surfaces (`surface.*`) | [`surface.methods.list`](#surfacemethodslist), [`surface.report`](#surfacereport) |
+| Relevé de chantier (`survey.*`) | [`survey.cancel`](#surveycancel), [`survey.finish`](#surveyfinish), [`survey.interpret`](#surveyinterpret), [`survey.list`](#surveylist), [`survey.measure`](#surveymeasure), [`survey.restore`](#surveyrestore), [`survey.retake`](#surveyretake), [`survey.start`](#surveystart) |
 | Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.export`](#takeoffexport), [`takeoff.rules`](#takeoffrules), [`takeoff.shape.create`](#takeoffshapecreate), [`takeoff.shape.delete`](#takeoffshapedelete), [`takeoff.shape.restore`](#takeoffshaperestore), [`takeoff.shape.update`](#takeoffshapeupdate) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Thème et jetons de design (`theme.*`) | [`theme.get`](#themeget), [`theme.set`](#themeset) |
@@ -817,6 +819,7 @@ Schéma : [`commands/bcf.export.schema.json`](commands/bcf.export.schema.json)
 - Sujets, commentaires, points de vue (caméra perspective ou orthogonale, sélection) et captures (PNG, JPEG : ressources du projet). Un sujet de même GUID qu'une remarque existante la remplace. GlobalId sans objet dans le projet : remarque gardée, avertissement (REQ-05)
 - Ignorés : lignes, plans de coupe, images posées, couleurs, documents joints, extraits de modèle
 - BCF 2.1 et autres versions : `unsupported_version` (structure différente) ; archive ou XML illisible : `invalid_bcf`
+- `bcf_too_large` : au-delà de 256 Mio décompressés (16 Mio par fichier XML), 200 000 éléments XML, 64 niveaux d'imbrication ou 50 000 objets liés, tout le fichier compris
 - Story : S12.11
 
 Entrée :
@@ -835,7 +838,7 @@ Sortie :
 | `topics` | entier (min 0) | oui | Remarques créées ou remplacées (même GUID de sujet). |
 | `warnings` | tableau de ImportWarning | oui |  |
 
-Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_bcf`, `invalid_input`, `io_error`, `unsupported_image`, `unsupported_version`.
+Erreurs : `asset_not_found`, `bcf_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_bcf`, `invalid_input`, `io_error`, `unsupported_image`, `unsupported_version`.
 
 Schéma : [`commands/bcf.import.schema.json`](commands/bcf.import.schema.json)
 
@@ -4892,7 +4895,7 @@ Entrée :
 | `doc` | texte ou `null` | non | Projet ouvert où importer. Sans lui, un fichier d'import crée d'abord un projet vide nommé d'après le fichier. |
 | `license` | LicenseInput ou `null` | non | Objet 3D : licence du modèle, obligatoire pour l'importer (`license_required` sinon). |
 | `name` | texte ou `null` | non | Objet 3D (glTF, OBJ) : nom dans la bibliothèque ; par défaut le nom du fichier. |
-| `path` | texte | oui | Chemin du fichier : projet `.plancraft` ou fichier à importer (DXF, DWG, PDF, image, glTF, OBJ). |
+| `path` | texte | oui | Chemin du fichier : projet `.plancraft` ou fichier à importer (DXF, DWG, PDF, image, glTF, OBJ, remarques BCF). |
 
 Sortie :
 
@@ -4900,7 +4903,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `action` | `opened`, `imported` | oui |  |
 | `already_open` | booléen | non | Vrai si le projet était déjà ouvert : rien n'a été relu (REQ-04). |
-| `command` | texte | oui | Commande appelée (`project.open`, `import.dxf`, `underlay.import`, `import.model`). |
+| `command` | texte | oui | Commande appelée (`project.open`, `import.dxf`, `underlay.import`, `import.model`, `bcf.import`). |
 | `created` | booléen | non | Vrai si un projet vide a été créé pour recevoir l'import. |
 | `doc` | texte | oui | Document ouvert ou qui a reçu l'import. |
 | `format_id` | texte | oui | Format reconnu, identifiant du registre (`plancraft`, `dxf`, `pdf_underlay`…). |
@@ -5456,7 +5459,7 @@ Sortie de la commande :
 ```json
 {
   "help_id": "guide.index",
-  "html": "<p>Vous débutez ? Commencez par <a href=\"help:guide.first_plan\">votre premier plan</a>, pas à pas.</p>\n<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.first_plan\">Votre premier plan</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.structure\">Dalles, escaliers et doublages</a></li>\n<li><a href=\"help:guide.roof\">Toiture</a></li>\n<li><a href=\"help:guide.renovation\">Rénovation et état des lieux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.hvac\">Chauffage et ventilation</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.library\">Meubles et objets</a></li>\n<li><a href=\"help:guide.views\">Coupes, façades et 3D</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.import\">Partir d'un plan existant</a></li>\n<li><a href=\"help:guide.takeoff\">Métrés et estimation</a></li>\n<li><a href=\"help:guide.checks\">Conformité</a></li>\n<li><a href=\"help:guide.dossier\">Dossier acquéreur et diagnostics</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n<li><a href=\"help:guide.site\">Terrain et ensoleillement</a></li>\n<li><a href=\"help:guide.versions\">Navigateur ou application de bureau</a></li>\n<li><a href=\"help:guide.shortcuts\">Raccourcis clavier et souris</a></li>\n<li><a href=\"help:guide.troubleshooting\">Résoudre un problème</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
+  "html": "<p>Vous débutez ? Commencez par <a href=\"help:guide.first_plan\">votre premier plan</a>, pas à pas.</p>\n<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.first_plan\">Votre premier plan</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.structure\">Dalles, escaliers et doublages</a></li>\n<li><a href=\"help:guide.roof\">Toiture</a></li>\n<li><a href=\"help:guide.renovation\">Rénovation et état des lieux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.hvac\">Chauffage et ventilation</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.library\">Meubles et objets</a></li>\n<li><a href=\"help:guide.views\">Coupes, façades et 3D</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.review\">Partager pour revue</a></li>\n<li><a href=\"help:guide.import\">Partir d'un plan existant</a></li>\n<li><a href=\"help:guide.takeoff\">Métrés et estimation</a></li>\n<li><a href=\"help:guide.checks\">Conformité</a></li>\n<li><a href=\"help:guide.dossier\">Dossier acquéreur et diagnostics</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n<li><a href=\"help:guide.site\">Terrain et ensoleillement</a></li>\n<li><a href=\"help:guide.versions\">Navigateur ou application de bureau</a></li>\n<li><a href=\"help:guide.shortcuts\">Raccourcis clavier et souris</a></li>\n<li><a href=\"help:guide.troubleshooting\">Résoudre un problème</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
   "language": "fr",
   "title": "Guide utilisateur",
   "topic": "panel:help",
@@ -5551,7 +5554,7 @@ Sortie de la commande :
 ```json
 {
   "help_id": "guide.index",
-  "html": "<p>Vous débutez ? Commencez par <a href=\"help:guide.first_plan\">votre premier plan</a>, pas à pas.</p>\n<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.first_plan\">Votre premier plan</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.structure\">Dalles, escaliers et doublages</a></li>\n<li><a href=\"help:guide.roof\">Toiture</a></li>\n<li><a href=\"help:guide.renovation\">Rénovation et état des lieux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.hvac\">Chauffage et ventilation</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.library\">Meubles et objets</a></li>\n<li><a href=\"help:guide.views\">Coupes, façades et 3D</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.import\">Partir d'un plan existant</a></li>\n<li><a href=\"help:guide.takeoff\">Métrés et estimation</a></li>\n<li><a href=\"help:guide.checks\">Conformité</a></li>\n<li><a href=\"help:guide.dossier\">Dossier acquéreur et diagnostics</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n<li><a href=\"help:guide.site\">Terrain et ensoleillement</a></li>\n<li><a href=\"help:guide.versions\">Navigateur ou application de bureau</a></li>\n<li><a href=\"help:guide.shortcuts\">Raccourcis clavier et souris</a></li>\n<li><a href=\"help:guide.troubleshooting\">Résoudre un problème</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
+  "html": "<p>Vous débutez ? Commencez par <a href=\"help:guide.first_plan\">votre premier plan</a>, pas à pas.</p>\n<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.first_plan\">Votre premier plan</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.structure\">Dalles, escaliers et doublages</a></li>\n<li><a href=\"help:guide.roof\">Toiture</a></li>\n<li><a href=\"help:guide.renovation\">Rénovation et état des lieux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.hvac\">Chauffage et ventilation</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.library\">Meubles et objets</a></li>\n<li><a href=\"help:guide.views\">Coupes, façades et 3D</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.review\">Partager pour revue</a></li>\n<li><a href=\"help:guide.import\">Partir d'un plan existant</a></li>\n<li><a href=\"help:guide.takeoff\">Métrés et estimation</a></li>\n<li><a href=\"help:guide.checks\">Conformité</a></li>\n<li><a href=\"help:guide.dossier\">Dossier acquéreur et diagnostics</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n<li><a href=\"help:guide.site\">Terrain et ensoleillement</a></li>\n<li><a href=\"help:guide.versions\">Navigateur ou application de bureau</a></li>\n<li><a href=\"help:guide.shortcuts\">Raccourcis clavier et souris</a></li>\n<li><a href=\"help:guide.troubleshooting\">Résoudre un problème</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
   "language": "fr",
   "title": "Guide utilisateur",
   "url": "https://plancraft.ptitetete.org/guide/"
@@ -12046,6 +12049,62 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_foun
 
 Schéma : [`commands/render.panorama.schema.json`](commands/render.panorama.schema.json)
 
+## Review (`review.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `review.export` | read | Écrit un dossier de revue : une page à ouvrir dans un navigateur, en lecture seule, avec filtres, mesure et remarques. |
+
+### `review.export`
+
+**read** : Écrit un dossier de revue : une page à ouvrir dans un navigateur, en lecture seule, avec filtres, mesure et remarques.
+
+- En bref : entrée `{doc, dir, sheets?, language?}` ; sortie `{dir, size_bytes}` ; tâche longue par MCP
+- Dossier : un seul fichier `index.html`, qui s'ouvre d'un double-clic, sans logiciel, compte ni réseau ; `dir` est créé s'il manque, son dossier parent doit exister
+- Page : un plan par niveau, tel qu'affiché (phase, calques), filtres par métier, mesure accrochée aux angles des murs, remarques épinglées, feuilles choisies en PDF (toutes par défaut, `[]` pour aucune)
+- La page contient des dessins, pas le projet : ni son fichier, ni son historique, ni aucune commande. Le cartouche des feuilles et les textes du plan y figurent tels quels
+- Les fonds de plan importés (image, PDF) n'y sont pas
+- Remarques : gardées dans le navigateur du lecteur, puis enregistrées en BCF 3.0 ; `bcf.import` les relit, chacune à sa place et liée à l'objet touché
+- `language` : langue de la page ; les textes du plan restent dans celle du projet
+- Erreurs : `sheet_not_found`, `write_failed` (dossier non inscriptible)
+- Story : S14.17
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dir` | texte | oui | Dossier écrit ; créé s'il manque. |
+| `doc` | texte | oui | Document visé. |
+| `include_hidden` | booléen | non | Montre aussi les métiers, objets et calques masqués à l'écran ; par défaut la page les omet. |
+| `language` | texte ou `null` | non | Langue de la page ; absente : celle du projet. |
+| `sheets` | tableau de texte ou `null` | non | Feuilles jointes en PDF, dans cet ordre ; absent : toutes, liste vide : aucune. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dir` | texte | oui |  |
+| `size_bytes` | entier (min 0) | oui | Taille du dossier, en octets. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `sheet_not_found`, `write_failed`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command review.export '{"dir":"/revue"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "dir": "/revue",
+  "size_bytes": 29248
+}
+```
+
+Schéma : [`commands/review.export.schema.json`](commands/review.export.schema.json)
+
 ## Revision_table (`revision_table.*`)
 
 | Commande | Nature | Résumé |
@@ -14673,6 +14732,7 @@ désigne la bibliothèque de l'utilisateur (S14.5).
 | `sketch.create` | write | Pose un bloc de pièce dans l'esquisse d'un niveau (contour intérieur, nom, usage), accroché aux blocs voisins. |
 | `sketch.delete` | write | Supprime un bloc d'esquisse. |
 | `sketch.list` | read | Liste les blocs d'esquisse avec leur surface. |
+| `sketch.recognize` | read | Redresse un trait à main levée en segment et propose le mur ou la cloison à créer, sans rien modifier. |
 | `sketch.restore` | write | Remet les blocs d'esquisse d'un niveau (annulation des commandes d'esquisse). |
 | `sketch.update` | write | Déplace, redimensionne, renomme un bloc d'esquisse ou change son usage. |
 
@@ -14787,6 +14847,73 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
 Schéma : [`commands/sketch.list.schema.json`](commands/sketch.list.schema.json)
+
+### `sketch.recognize`
+
+**read** : Redresse un trait à main levée en segment et propose le mur ou la cloison à créer, sans rien modifier.
+
+- En bref : entrée `{doc, level_id, points, kind?, snap?}` : un trait à main levée ; sortie `{command, input, length_mm, snapped: {start, end}}` : le segment redressé, prêt à créer par la commande `command` avec l'entrée `input` ; lecture seule, rien n'est créé
+- Le segment suit le trait au plus près (moindres carrés), rejoint l'extrémité de mur montrée dans le plan à moins de `snap` (150 mm par défaut, et au plus), se cale sur l'angle le plus proche en tournant autour du bout accroché, et sa longueur est arrondie au centimètre. L'angle suit les réglages d'accrochage du projet (`snap.set`) : pas `angle_deg` (15° par défaut) si `modes.angle` est actif ; coupé, le segment garde l'angle et les bouts tracés, sans rejoindre aucun mur. `modes.endpoint` coupé, rien n'est rejoint non plus, mais l'angle se cale. `snap` à 0 suspend l'accroche et l'angle. Accroché aux deux bouts, il garde la distance exacte entre les deux murs
+- Refusé (`not_recognized`) : un trait de moins de 100 mm, qui s'écarte du segment de plus de 8 % de sa longueur (30 mm pour un trait court), ou qui revient sur ses pas
+- `kind` : `wall` (défaut, `wall.create`) ou `partition` (`partition.create`, sans autre accroche)
+- Erreurs : `doc_not_found`, `level_not_found`, `not_recognized`, `invalid_input`
+- Story : S14.16
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `kind` | `wall`, `partition` ou `null` | non | Élément représenté : `wall` (défaut) ou `partition`. |
+| `level_id` | texte | oui | Niveau sur lequel le trait est tracé. |
+| `points` | tableau de tableau de nombre | oui | Points du trait `[x, y]` en mm, du départ à l'arrivée. |
+| `snap` | nombre ou `null` (min 0.0, max 150.0) | non | Distance en mm sous laquelle une extrémité rejoint celle d'un mur (150 par défaut, et au plus) ; 0 : ni accroche ni angle redressé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `command` | texte | oui | Commande qui crée l'élément : `wall.create` ou `partition.create`. |
+| `input` | valeur JSON | oui | Entrée à lui passer, telle quelle. |
+| `length_mm` | nombre | oui | Longueur du segment en mm, au centimètre ; entre deux murs accrochés, leur distance exacte. |
+| `snapped` | Snapped | oui | Extrémités posées sur celle d'un mur. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `not_recognized`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command sketch.recognize '{"level_id":"01a24f84-4c00-7000-8000-000000000002","points":[[0,0],[1200,15],[2504,60]]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "command": "wall.create",
+  "input": {
+    "doc": "doc-1",
+    "level_id": "01a24f84-4c00-7000-8000-000000000002",
+    "points": [
+      [
+        -0.196,
+        23.234
+      ],
+      [
+        2499.804,
+        23.234
+      ]
+    ]
+  },
+  "length_mm": 2500.0,
+  "snapped": {
+    "end": false,
+    "start": false
+  }
+}
+```
+
+Schéma : [`commands/sketch.recognize.schema.json`](commands/sketch.recognize.schema.json)
 
 ### `sketch.restore`
 
@@ -15715,6 +15842,373 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_foun
 
 Schéma : [`commands/surface.report.schema.json`](commands/surface.report.schema.json)
 
+## Relevé de chantier (`survey.*`)
+
+Relevé guidé d'une pièce, mur après mur (S14.19). Le relevé en cours est un brouillon gardé dans le
+projet (`Project.surveys`) : il survit à une fermeture de l'application, n'entre pas dans
+l'historique et ne change rien au plan avant `survey.finish`. Les longueurs sont des cotes
+intérieures finies, prises d'angle à angle.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `survey.cancel` | session | Abandonne le relevé en cours sans changer le plan. |
+| `survey.finish` | write | Termine le relevé : crée les murs, les ouvertures et la pièce en une seule opération. |
+| `survey.interpret` | read | Lit une longueur et un mot tapés ou dictés pendant un relevé. |
+| `survey.list` | read | Relevés en cours, avec leur croquis et l'écart de fermeture. |
+| `survey.measure` | session | Ajoute un mur mesuré au relevé, avec son angle, ses ouvertures et sa photo. |
+| `survey.restore` | write | Remet en cours le relevé d'une pièce annulée. |
+| `survey.retake` | session | Retire la dernière mesure du relevé. |
+| `survey.start` | session | Ouvre le relevé d'une pièce, mur après mur, sur un niveau. |
+
+### `survey.cancel`
+
+**session** : Abandonne le relevé en cours sans changer le plan.
+
+- En bref : entrée `{doc, survey_id}` ; supprime le relevé et ses photos, sans toucher au plan ; sortie `{}` ; hors historique
+- Erreurs : `doc_not_found`, `survey_not_found`
+- Story : S14.19
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `survey_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `survey_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command survey.cancel '{"survey_id":"01a24f84-4c00-7000-8000-000000000003"}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/survey.cancel.schema.json`](commands/survey.cancel.schema.json)
+
+### `survey.finish`
+
+**write** : Termine le relevé : crée les murs, les ouvertures et la pièce en une seule opération.
+
+- En bref : entrée `{doc, survey_id, survey?, asset_names?, wall_ids?, opening_ids?}` (les quatre derniers : rejeu) ; sortie `{room_id, wall_ids, closure_gap_mm}` ; inverse : `command.sequence` qui retire les murs et la pièce et remet le relevé en cours, en une étape
+- Murs créés par `wall.create`, corps vers l'extérieur de la pièce ; portes battantes de 2040 mm de haut et fenêtres à deux vantaux (allège 950 mm, hauteur 1150 mm), à ajuster ensuite ; la pièce se pose à l'origine d'un niveau vide, sinon à 1 m à droite de ses murs
+- Écart de fermeture de 20 mm au plus : réparti sur les murs au prorata de leur longueur, sans changer les angles ; au-delà : `survey_not_closed` avec `gap_mm`
+- Erreurs : `doc_not_found`, `level_not_found`, `survey_not_found`, `survey_not_closed`, `survey_crosses` (murs qui se croisent, ou angles pris du mauvais côté), `opening_out_of_wall`, `opening_overlap`, `asset_not_found`, `invalid_input`
+- Story : S14.19
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `asset_names` | objet | non | Nom des photos du relevé, par ressource (rejeu). |
+| `doc` | texte | oui | Document visé. |
+| `opening_ids` | tableau de texte ou `null` | non | Identifiants imposés, un par ouverture, mur après mur (rejeu). |
+| `survey` | Survey ou `null` | non | Relevé tel qu'il était à la fin (rejeu) ; par défaut celui du projet. |
+| `survey_id` | texte | oui |  |
+| `wall_ids` | tableau de texte ou `null` | non | Identifiants imposés, un par mur (rejeu). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `closure_gap_mm` | nombre | oui | Écart de fermeture du relevé, réparti sur les murs. |
+| `room_id` | texte | oui |  |
+| `wall_ids` | tableau de texte | oui | Murs créés, dans l'ordre du relevé. |
+
+Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `opening_out_of_wall`, `opening_overlap`, `survey_crosses`, `survey_not_closed`, `survey_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command survey.finish '{"survey_id":"01a24f84-4c00-7000-8000-000000000003"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "closure_gap_mm": 0.0,
+  "room_id": "eb8855fc-0dac-88ed-b9a8-6c27f9cbecb8",
+  "wall_ids": [
+    "01a24f84-4c00-7000-8000-000000000004",
+    "01a24f84-4c00-7000-8000-000000000005",
+    "01a24f84-4c00-7000-8000-000000000006",
+    "01a24f84-4c00-7000-8000-000000000007"
+  ]
+}
+```
+
+Schéma : [`commands/survey.finish.schema.json`](commands/survey.finish.schema.json)
+
+### `survey.interpret`
+
+**read** : Lit une longueur et un mot tapés ou dictés pendant un relevé.
+
+- En bref : entrée `{doc, text, language?}` ; sortie `{length_mm?, action?: "accept" | "retake"}` ; lecture seule
+- Lit « 3,20 » (en mètres, ou en pieds dans un projet en pieds et pouces), « 3,20 m », « 3 m 20 », « 320 cm », suivis ou non d'un mot de commande (clés `survey-voice-accept` et `survey-voice-retake`) ; un texte ambigu (« 3 m 5 ») ne rend pas de longueur
+- Erreurs : `doc_not_found`
+- Story : S14.19
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `language` | texte ou `null` | non | Langue des mots de commande ; par défaut celle du projet. |
+| `text` | texte | oui | Texte tapé ou dicté : « 3,20 m », « 3 m 20 valider », « reprendre »… |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `action` | `accept`, `retake` ou `null` | non |  |
+| `length_mm` | nombre ou `null` | non | Longueur lue, en mm ; absente : le texte n'en porte pas. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command survey.interpret '{"text":"3 m 20 valider"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "action": "accept",
+  "length_mm": 3200.0
+}
+```
+
+Schéma : [`commands/survey.interpret.schema.json`](commands/survey.interpret.schema.json)
+
+### `survey.list`
+
+**read** : Relevés en cours, avec leur croquis et l'écart de fermeture.
+
+- En bref : entrée `{doc}` ; sortie `{surveys: [{survey_id, level_id, room_name?, direction, wall_thickness_mm, walls: [{length_mm, angle_deg, openings?, photos?, start, end}], closure_gap_mm, can_finish}], closure_limit_mm, unit}` ; `unit` (`m` ou `ft`) : unité d'une longueur tapée sans unité ; `start` et `end` placent chaque mur sur le croquis
+- Erreurs : `doc_not_found`
+- Story : S14.19
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `closure_limit_mm` | nombre | oui | Écart de fermeture admis par `survey.finish`, en mm. |
+| `surveys` | tableau de ListedSurvey | oui |  |
+| `unit` | `m`, `ft` | oui | Unité d'une longueur tapée sans unité dans `survey.interpret`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command survey.list '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "closure_limit_mm": 20.0,
+  "surveys": [],
+  "unit": "m"
+}
+```
+
+Schéma : [`commands/survey.list.schema.json`](commands/survey.list.schema.json)
+
+### `survey.measure`
+
+**session** : Ajoute un mur mesuré au relevé, avec son angle, ses ouvertures et sa photo.
+
+- En bref : entrée `{doc, survey_id, length_mm, angle_deg?, openings?: [{kind, offset_mm, width_mm}], photo? | photo_base64?}` ; sortie `{wall_index, closure_gap_mm}` ; hors historique
+- `angle_deg` : angle intérieur de la pièce entre le mur précédent et celui-ci (90 par défaut, 270 dans un angle rentrant, 180 dans l'alignement) ; refusé sur le premier mur, qui n'en a pas
+- `openings` : `door` ou `window`, repérées depuis l'angle de départ du mur, contrôlées tout de suite ; `closure_gap_mm` : distance entre le bout du mur et le point de départ
+- La photo devient une ressource du projet ; elle suit le mur créé (`Wall.photos`). Seule son image est gardée, redressée, sur 3508 pixels au plus : ni position GPS, ni date, ni nom de fichier (elle s'appelle `mur-2.jpg`)
+- Tour revenu à son départ : un mur de plus est refusé (`survey_closed`)
+- Erreurs : `doc_not_found`, `survey_not_found`, `survey_closed`, `opening_out_of_wall`, `opening_overlap`, `unsupported_image`, `asset_too_large`, `file_not_found`, `io_error`, `invalid_input`
+- Story : S14.19
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `angle_deg` | nombre ou `null` | non | Angle intérieur de la pièce, en degrés, entre le mur précédent et celui-ci (90 par défaut ; 270 dans un angle rentrant, 180 dans l'alignement). Le premier mur n'en a pas. |
+| `doc` | texte | oui | Document visé. |
+| `length_mm` | nombre (min 10.0, max 100000.0) | oui | Longueur du mur en mm, d'angle à angle, sur sa face intérieure. |
+| `openings` | tableau de SurveyOpening | non | Portes et fenêtres du mur, repérées depuis son angle de départ (REQ-04). |
+| `photo` | texte ou `null` | non | Photo du mur : fichier de l'hôte (PNG, JPEG, WebP, TIFF) (REQ-05). Seule l'image est gardée : ni son nom de fichier, ni la position et la date notées par l'appareil. |
+| `photo_base64` | texte ou `null` | non | Photo du mur, encodée en base64, à la place de `photo`. |
+| `survey_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `closure_gap_mm` | nombre | oui | Distance en mm entre le bout de ce mur et le point de départ. |
+| `wall_index` | entier (min 0) | oui | Rang du mur, à partir de 0. |
+
+Erreurs : `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `opening_out_of_wall`, `opening_overlap`, `survey_closed`, `survey_not_found`, `unsupported_image`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command survey.measure '{"length_mm":2570,"openings":[{"kind":"door","offset_mm":400,"width_mm":830}],"survey_id":"01a24f84-4c00-7000-8000-000000000003"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "closure_gap_mm": 4104.3,
+  "wall_index": 1
+}
+```
+
+Schéma : [`commands/survey.measure.schema.json`](commands/survey.measure.schema.json)
+
+### `survey.restore`
+
+**write** : Remet en cours le relevé d'une pièce annulée.
+
+- En bref : entrée `{doc, survey_id, survey?}` ; remet le relevé en cours, ou le retire si `survey` est absent (annulation de `survey.finish`) ; sortie `{}`
+- Erreurs : `doc_not_found`, `invalid_input`
+- Story : S14.19
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `survey` | Survey ou `null` | non | Relevé à remettre en cours ; absent : à retirer. |
+| `survey_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command survey.restore '{"survey_id":"01a24f84-4c00-7000-8000-000000000003"}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/survey.restore.schema.json`](commands/survey.restore.schema.json)
+
+### `survey.retake`
+
+**session** : Retire la dernière mesure du relevé.
+
+- En bref : entrée `{doc, survey_id}` ; retire la dernière mesure et sa photo ; sortie `{removed, walls, closure_gap_mm}` ; hors historique
+- Erreurs : `doc_not_found`, `survey_not_found`, `survey_empty`
+- Story : S14.19
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `survey_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `closure_gap_mm` | nombre | oui |  |
+| `removed` | SurveyWall | oui | Mesure retirée, à reprendre. |
+| `walls` | entier (min 0) | oui | Murs encore dans le relevé. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `survey_empty`, `survey_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command survey.retake '{"survey_id":"01a24f84-4c00-7000-8000-000000000003"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "closure_gap_mm": 2570.0,
+  "removed": {
+    "angle_deg": 90.0,
+    "length_mm": 2570.0
+  },
+  "walls": 3
+}
+```
+
+Schéma : [`commands/survey.retake.schema.json`](commands/survey.retake.schema.json)
+
+### `survey.start`
+
+**session** : Ouvre le relevé d'une pièce, mur après mur, sur un niveau.
+
+- En bref : entrée `{doc, level_id, room_name?, direction?, wall_thickness_mm?}` ; sortie `{survey_id}` ; hors historique
+- `direction` : `cw` (défaut, sens des aiguilles d'une montre vu de dessus : la pièce est à droite des murs parcourus) ou `ccw` ; épaisseur par défaut : celle des préférences du projet
+- Erreurs : `doc_not_found`, `level_not_found`, `invalid_input`
+- Story : S14.19
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `direction` | `cw`, `ccw` ou `null` | non | Sens du tour de la pièce, vu de dessus : `cw` (défaut, un angle d'équerre se prend à droite) ou `ccw`. |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui | Niveau qui recevra la pièce. |
+| `room_name` | texte ou `null` | non | Nom de la pièce ; par défaut celui que la détection lui donne. |
+| `wall_thickness_mm` | nombre ou `null` | non | Épaisseur des murs à créer, en mm ; par défaut celle des préférences du projet. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `survey_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command survey.start '{"direction":"cw","level_id":"01a24f84-4c00-7000-8000-000000000002","room_name":"Chambre"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "survey_id": "01a24f84-4c00-7000-8000-000000000003"
+}
+```
+
+Schéma : [`commands/survey.start.schema.json`](commands/survey.start.schema.json)
+
 ## Takeoff (`takeoff.*`)
 
 | Commande | Nature | Résumé |
@@ -16496,8 +16990,8 @@ Schéma : [`commands/tour.status.schema.json`](commands/tour.status.schema.json)
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
-| `ui.layout.get` | read | Donne la disposition des panneaux : ouverts par emplacement, onglet actif, tailles. |
-| `ui.layout.set` | session | Enregistre la disposition des panneaux ; préférence de l'utilisateur, hors du projet. |
+| `ui.layout.get` | read | Donne la disposition des panneaux : ouverts par emplacement, onglet actif, tailles ; et le coin de l'éventail d'outils sur tablette. |
+| `ui.layout.set` | session | Enregistre la disposition des panneaux ou le coin de l'éventail d'outils ; préférence de l'utilisateur, hors du projet. |
 | `ui.panels.list` | read | Donne les panneaux de l'interface visibles dans le mode courant : nom, icône, emplacement, commandes qui les rafraîchissent. |
 | `ui.views.close` | session | Ferme un onglet de vue ; l'onglet du plan ne se ferme pas. |
 | `ui.views.list` | read | Donne les onglets de vues ouverts dans la zone de dessin, le partage et l'onglet actif de chaque moitié. |
@@ -16506,11 +17000,12 @@ Schéma : [`commands/tour.status.schema.json`](commands/tour.status.schema.json)
 
 ### `ui.layout.get`
 
-**read** : Donne la disposition des panneaux : ouverts par emplacement, onglet actif, tailles.
+**read** : Donne la disposition des panneaux : ouverts par emplacement, onglet actif, tailles ; et le coin de l'éventail d'outils sur tablette.
 
-- En bref : entrée `{}` ; sortie `{slots: {left, right, bottom}, active: {slot: id}, sizes: {slot: px}}` ; lecture
+- En bref : entrée `{}` ; sortie `{slots: {left, right, bottom}, active: {slot: id}, sizes: {slot: px}, fan_corner, form}` ; lecture
 - Disposition enregistrée par `ui.layout.set` (données de l'utilisateur `ui/layout.json`), sinon panneaux déclarés `open` ; un panneau inconnu d'une disposition enregistrée est ignoré
-- Story : S24.2
+- `fan_corner` : coin de l'éventail d'outils de la tablette (`bottom_left` par défaut) ; `form` : `desktop`, `tablet` ou `phone`, déduite de la taille de l'écran et du type de pointeur, `desktop` hors de l'application
+- Story : S24.2, S14.15
 
 Entrée :
 
@@ -16521,6 +17016,8 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `active` | objet | non | Onglet actif par emplacement. |
+| `fan_corner` | `bottom_left`, `bottom_right`, `top_left`, `top_right` | non | Coin de l'éventail d'outils de la tablette. |
+| `form` | `desktop`, `tablet`, `phone` | oui | Forme de l'interface, déduite par l'application ; `desktop` hors de l'application. |
 | `sizes` | objet | non | Taille de chaque emplacement, en pixels. |
 | `slots` | objet | oui | Panneaux ouverts par emplacement, dans l'ordre des onglets. |
 
@@ -16530,26 +17027,30 @@ Schéma : [`commands/ui.layout.get.schema.json`](commands/ui.layout.get.schema.j
 
 ### `ui.layout.set`
 
-**session** : Enregistre la disposition des panneaux ; préférence de l'utilisateur, hors du projet.
+**session** : Enregistre la disposition des panneaux ou le coin de l'éventail d'outils ; préférence de l'utilisateur, hors du projet.
 
-- En bref : entrée `{slots, active?, sizes?}` ; sortie la disposition gardée, onglet actif complété ; hors historique (préférence de l'utilisateur, rien n'est écrit dans le projet)
-- Erreur : `invalid_input` (panneau inconnu, chemin `/slots/<emplacement>`)
+- En bref : entrée `{slots?, active?, sizes?, fan_corner?}` (`form`, rendue par `ui.layout.get`, est acceptée sans effet), un champ ou un emplacement absent garde sa valeur ; un panneau donné quitte l'emplacement où il était ; sortie la disposition gardée, onglet actif complété ; hors historique (préférence de l'utilisateur, rien n'est écrit dans le projet)
+- Erreur : `invalid_input` (panneau inconnu, chemin `/slots/<emplacement>` ; coin inconnu)
+- Interface : appui long sur la pastille de coin, puis le coin voulu
 - Les panneaux appellent le registre par `ui_call(command, args)` (bureau : commande Tauri ; navigateur : `app.call`), jamais par une fonction propre au panneau
-- Story : S24.2
+- Story : S24.2, S14.15
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `active` | objet | non | Onglet actif par emplacement. |
-| `sizes` | objet | non | Taille de chaque emplacement, en pixels. |
-| `slots` | objet | oui | Panneaux ouverts par emplacement, dans l'ordre des onglets. |
+| `active` | objet ou `null` | non | Onglet actif par emplacement. |
+| `fan_corner` | `bottom_left`, `bottom_right`, `top_left`, `top_right` ou `null` | non | Coin de l'éventail d'outils de la tablette (S14.15). |
+| `form` | `desktop`, `tablet`, `phone` ou `null` | non | Forme rendue par `ui.layout.get`, acceptée pour renvoyer sa sortie telle quelle et sans effet : l'application la déduit de l'écran. |
+| `sizes` | objet ou `null` | non | Taille de chaque emplacement, en pixels. |
+| `slots` | objet ou `null` | non | Panneaux ouverts par emplacement, dans l'ordre des onglets. Un panneau donné ici quitte l'emplacement où il était. |
 
 Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `active` | objet | non | Onglet actif par emplacement. |
+| `fan_corner` | `bottom_left`, `bottom_right`, `top_left`, `top_right` | non | Coin de l'éventail d'outils de la tablette. |
 | `sizes` | objet | non | Taille de chaque emplacement, en pixels. |
 | `slots` | objet | oui | Panneaux ouverts par emplacement, dans l'ordre des onglets. |
 
@@ -16568,6 +17069,7 @@ Sortie de la commande :
   "active": {
     "right": "inspector"
   },
+  "fan_corner": "bottom_left",
   "sizes": {},
   "slots": {
     "bottom": [],
@@ -16710,6 +17212,16 @@ Sortie de la commande :
       "name": "Désordres",
       "refresh": [
         "defect.list"
+      ],
+      "slot": "right"
+    },
+    {
+      "component": "issues",
+      "icon": "comment",
+      "id": "issues",
+      "name": "Remarques",
+      "refresh": [
+        "issue.list"
       ],
       "slot": "right"
     },
@@ -17995,6 +18507,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `object_ids` | tableau de texte ou `null` | non | Objets à cadrer ; par défaut tous les objets du niveau affiché. |
+| `point` | tableau de nombre ou `null` | non | Point du niveau affiché à cadrer avec ses abords, en mm, à la place d'objets. |
 | `view_id` | texte | oui | Vue visée. |
 
 Sortie :

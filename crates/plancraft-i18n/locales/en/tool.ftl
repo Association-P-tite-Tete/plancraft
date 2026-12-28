@@ -30,6 +30,7 @@ tool-unavailable = Not yet available with the mouse: use the command line or an 
 tool-active = Tool: { $tool }
 tool-unavailable-named = Tool “{ $tool }” cannot be driven with the mouse yet.
 tool-partition = Partition
+tool-sketch = Sketch
 tool-wall-split = Split
 tool-wall-join = Join
 tool-wall-extend = Extend

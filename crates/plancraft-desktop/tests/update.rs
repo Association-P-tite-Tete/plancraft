@@ -248,7 +248,7 @@ fn wait_calls(service: &Service, n: usize) {
 /// Seul le bandeau lance une recherche ou une installation : un panneau n'y arrive pas.
 #[test]
 fn commandes_refusees_aux_panneaux() {
-    let (mut d, service, _dir) = app(published());
+    let (mut d, service, dir) = app(published());
     d.update_check(false);
     d.update_wait(WAIT_MS);
     for (name, input) in [
@@ -263,6 +263,11 @@ fn commandes_refusees_aux_panneaux() {
         );
     }
     assert_eq!(service.calls(), ["check"]);
+    // REQ-10 : sans service, comme dans le navigateur.
+    let env = Arc::new(SystemEnv::with_data_dir(dir.0.join("sans")));
+    let mut d = Desktop::with_adapter(env, "fr", Adapter::Software);
+    let e = d.ui_call("update.check", json!({})).unwrap_err();
+    assert_eq!(e.code, "not_applicable");
 }
 
 /// Windows : une modification demandée pendant l'installation attend sa fin. Si l'installateur ne

@@ -22,6 +22,7 @@ Un export fait un fichier que les autres peuvent ouvrir sans PlanCraft. Votre pr
 | --- | --- |
 | Envoyer ou imprimer un plan à l'échelle | PDF (il faut une [feuille](feuilles.md)) |
 | Mettre le plan dans un message ou un document | image PNG ou SVG |
+| Avoir l'avis d'un client ou d'un artisan | [Partager pour revue](revue.md) |
 | Un dessinateur, un géomètre, un bureau d'études | DXF |
 | Un architecte qui travaille en maquette numérique | IFC |
 | Un logiciel de 3D | glTF ou OBJ |

@@ -29,14 +29,14 @@ pub fn apply_tool(name: &str) -> Option<(&'static str, &'static str)> {
 }
 
 /// Outil `name` conduit par un geste de saisie (S24.1) : identifiant, commande, geste et hôte.
-/// Mur et Cloison gardent leur outil propre (accrochage, fermeture, épaisseur).
+/// Mur et Cloison gardent leur outil propre (accrochage, fermeture, épaisseur), Croquis aussi.
 pub fn gesture_tool(
     name: &str,
 ) -> Option<(&'static str, &'static str, Gesture, Option<&'static str>)> {
     spec(name)
         .filter(|t| {
             t.gesture != Gesture::Apply
-                && !matches!(t.id, "wall" | "partition")
+                && !matches!(t.id, "wall" | "partition" | crate::sketch_ui::SKETCH_TOOL)
                 && crate::annotate::Kind::of(t.id).is_none()
         })
         .map(|t| (t.id, t.command, t.gesture, t.host))

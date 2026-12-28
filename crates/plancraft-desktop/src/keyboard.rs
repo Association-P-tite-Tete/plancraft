@@ -162,6 +162,7 @@ impl Desktop {
                 Tool::Gesture(t) => !t.points().is_empty(),
                 Tool::Annotate(t) => !t.points().is_empty() || t.asking().is_some(),
                 Tool::Link(t) => !t.is_empty(),
+                Tool::Sketch(t) => t.started(),
                 Tool::Select | Tool::Place(_) | Tool::Apply(_) => false,
             }
     }

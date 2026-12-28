@@ -102,6 +102,16 @@
       "help_id": "guide.renovation"
     },
     {
+      "id": "issues",
+      "component": "issues",
+      "icon": "comment",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["issue.list"],
+      "help_id": "guide.review"
+    },
+    {
       "id": "dossier",
       "component": "dossier",
       "icon": "export",

@@ -1,7 +1,7 @@
 ---
 title: Starting from an existing plan
 help_id: guide.import
-order: 19
+order: 20
 ---
 
 A scan, a photo of a plan, a PDF or a drawing file goes under your drawing and serves as a model to
@@ -20,6 +20,7 @@ follow.
 | PDF | its first page under the plan (`underlay.import`) |
 | DXF | lines of the drawing, at the size given by the file (`import.dxf`) |
 | glTF (`.glb`, `.gltf`), OBJ | 3D object in the project library (`import.model`) |
+| BCF (`.bcf`) | [remarks you received](revue.md) (`bcf.import`) |
 | `.plancraft` | opens this project instead of the other one |
 
 Dropped with no project open, the file creates a new one.

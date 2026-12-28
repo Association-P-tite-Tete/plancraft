@@ -158,6 +158,7 @@ pub mod stair;
 pub mod structure_ui;
 pub mod sun;
 pub mod surface;
+pub mod survey;
 pub mod table_export;
 pub mod takeoff;
 pub mod takeoff_name;

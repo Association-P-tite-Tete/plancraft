@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Écrit un dossier de revue : une page à ouvrir dans un navigateur, en lecture seule, avec filtres, mesure et remarques.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "sheet_not_found",
+    "write_failed"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "dir": {
+        "description": "Dossier écrit ; créé s'il manque.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "include_hidden": {
+        "default": false,
+        "description": "Montre aussi les métiers, objets et calques masqués à l'écran ; par défaut la page les omet.",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
+      "language": {
+        "description": "Langue de la page ; absente : celle du projet.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "sheets": {
+        "description": "Feuilles jointes en PDF, dans cet ordre ; absent : toutes, liste vide : aucune.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "dir"
+    ],
+    "title": "ReviewExportInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "dir": {
+        "type": "string"
+      },
+      "size_bytes": {
+        "description": "Taille du dossier, en octets.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "dir",
+      "size_bytes"
+    ],
+    "title": "ReviewExportOutput",
+    "type": "object"
+  },
+  "title": "review.export"
+}

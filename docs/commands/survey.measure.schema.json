@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ajoute un mur mesuré au relevé, avec son angle, ses ouvertures et sa photo.",
+  "errors": [
+    "asset_too_large",
+    "command_not_found",
+    "doc_not_found",
+    "file_not_found",
+    "invalid_input",
+    "io_error",
+    "opening_out_of_wall",
+    "opening_overlap",
+    "survey_closed",
+    "survey_not_found",
+    "unsupported_image"
+  ],
+  "input": {
+    "$defs": {
+      "SurveyOpening": {
+        "additionalProperties": false,
+        "description": "Ouverture relevée sur un mur.",
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/SurveyOpeningKind"
+          },
+          "offset_mm": {
+            "description": "Distance en mm entre l'angle de départ du mur et l'ouverture, dans le sens du parcours.",
+            "format": "double",
+            "type": "number"
+          },
+          "width_mm": {
+            "description": "Largeur en mm.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "offset_mm",
+          "width_mm"
+        ],
+        "type": "object"
+      },
+      "SurveyOpeningKind": {
+        "description": "Nature d'une ouverture relevée.",
+        "enum": [
+          "door",
+          "window"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "angle_deg": {
+        "description": "Angle intérieur de la pièce, en degrés, entre le mur précédent et celui-ci (90 par défaut ;\n270 dans un angle rentrant, 180 dans l'alignement). Le premier mur n'en a pas.",
+        "exclusiveMaximum": 360,
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "length_mm": {
+        "description": "Longueur du mur en mm, d'angle à angle, sur sa face intérieure.",
+        "format": "double",
+        "maximum": 100000.0,
+        "minimum": 10.0,
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "openings": {
+        "description": "Portes et fenêtres du mur, repérées depuis son angle de départ (REQ-04).",
+        "items": {
+          "$ref": "#/$defs/SurveyOpening"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "photo": {
+        "description": "Photo du mur : fichier de l'hôte (PNG, JPEG, WebP, TIFF) (REQ-05). Seule l'image est gardée :\nni son nom de fichier, ni la position et la date notées par l'appareil.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "photo_base64": {
+        "description": "Photo du mur, encodée en base64, à la place de `photo`.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "survey_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "survey_id",
+      "length_mm"
+    ],
+    "title": "MeasureInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "closure_gap_mm": {
+        "description": "Distance en mm entre le bout de ce mur et le point de départ.",
+        "format": "double",
+        "type": "number"
+      },
+      "wall_index": {
+        "description": "Rang du mur, à partir de 0.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "wall_index",
+      "closure_gap_mm"
+    ],
+    "title": "MeasureOutput",
+    "type": "object"
+  },
+  "title": "survey.measure"
+}

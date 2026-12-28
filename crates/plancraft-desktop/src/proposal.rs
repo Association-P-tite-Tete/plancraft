@@ -507,8 +507,18 @@ impl Desktop {
     /// Tracés de l'aperçu dans la vue `frame`, en mm : lignes en tireté, longueurs écrites et
     /// contours des objets en conflit.
     pub(crate) fn proposal_drawing(&mut self, frame: &PlanFrame) -> ProposalDrawing {
+        // Mur ou cloison de l'outil Croquis (S14.16), dans le même magenta tireté.
+        let (mut lines, mut labels) = (Vec::new(), Vec::new());
+        if let Some(([a, b], text)) = self.sketch_drawing() {
+            lines.push(vec![a, b]);
+            labels.push(([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0], text));
+        }
         let Some(o) = self.proposal_outline(frame.level) else {
-            return ProposalDrawing::default();
+            return ProposalDrawing {
+                lines,
+                labels,
+                ..ProposalDrawing::default()
+            };
         };
         let unit = band_unit(self.length_unit());
         // Objet en conflit tel qu'il est ; supprimé du projet, tel que la proposition l'attend.
@@ -524,15 +534,16 @@ impl Desktop {
                 }
             })
             .collect();
-        let mut lines = o.lines.clone();
+        lines.extend(o.lines.iter().cloned());
         lines.extend(frame.outlines(&o.removed));
+        labels.extend(
+            o.lengths
+                .iter()
+                .map(|(at, mm)| (*at, readable(*mm, unit, &self.lang))),
+        );
         ProposalDrawing {
             lines,
-            labels: o
-                .lengths
-                .iter()
-                .map(|(at, mm)| (*at, readable(*mm, unit, &self.lang)))
-                .collect(),
+            labels,
             conflicts,
         }
     }

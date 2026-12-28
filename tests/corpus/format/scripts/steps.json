@@ -2185,6 +2185,105 @@
     "pitch_deg": 10,
     "fall": "inward"
    }
+  },
+  {
+   "since": 85,
+   "id": "sv",
+   "command": "survey.start",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "room_name": "Cellier",
+    "direction": "cw",
+    "wall_thickness_mm": 100
+   }
+  },
+  {
+   "since": 85,
+   "id": "sv1",
+   "command": "survey.measure",
+   "input": {
+    "doc": "$ref:p.doc",
+    "survey_id": "$ref:sv.survey_id",
+    "length_mm": 2000,
+    "photo_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAADklEQVR4nGOIAgMGCAUAHZYEObKWwgEAAAAASUVORK5CYII="
+   }
+  },
+  {
+   "since": 85,
+   "id": "sv2",
+   "command": "survey.measure",
+   "input": {
+    "doc": "$ref:p.doc",
+    "survey_id": "$ref:sv.survey_id",
+    "length_mm": 1500,
+    "angle_deg": 90,
+    "openings": [
+     {
+      "kind": "door",
+      "offset_mm": 300,
+      "width_mm": 830
+     }
+    ]
+   }
+  },
+  {
+   "since": 85,
+   "id": "sv3",
+   "command": "survey.measure",
+   "input": {
+    "doc": "$ref:p.doc",
+    "survey_id": "$ref:sv.survey_id",
+    "length_mm": 2010
+   }
+  },
+  {
+   "since": 85,
+   "id": "sv4",
+   "command": "survey.measure",
+   "input": {
+    "doc": "$ref:p.doc",
+    "survey_id": "$ref:sv.survey_id",
+    "length_mm": 1500
+   }
+  },
+  {
+   "since": 85,
+   "id": "svf",
+   "command": "survey.finish",
+   "input": {
+    "doc": "$ref:p.doc",
+    "survey_id": "$ref:sv.survey_id"
+   }
+  },
+  {
+   "since": 85,
+   "id": "survo",
+   "command": "survey.start",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "room_name": "Entrée",
+    "direction": "ccw"
+   }
+  },
+  {
+   "since": 85,
+   "id": "survo1",
+   "command": "survey.measure",
+   "input": {
+    "doc": "$ref:p.doc",
+    "survey_id": "$ref:survo.survey_id",
+    "length_mm": 1800,
+    "openings": [
+     {
+      "kind": "window",
+      "offset_mm": 400,
+      "width_mm": 600
+     }
+    ],
+    "photo_base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAADklEQVR4nGOIAgMGCAUAHZYEObKWwgEAAAAASUVORK5CYII="
+   }
   }
  ]
 }

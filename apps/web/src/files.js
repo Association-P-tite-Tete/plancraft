@@ -4,10 +4,10 @@
 // ne part vers un serveur.
 const EXT = ".plancraft";
 /** Fichiers à importer (S25.9) : formats lus par le registre, reconnus ensuite par le contenu. */
-const IMPORTS = [".dxf", ".dwg", ".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".gltf", ".glb", ".obj"];
+const IMPORTS = [".dxf", ".dwg", ".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".gltf", ".glb", ".obj", ".bcf"];
 const TYPES = [
   { description: "PlanCraft", accept: { "application/octet-stream": [EXT] } },
-  { description: "Plans, images, modèles 3D", accept: { "application/octet-stream": IMPORTS } },
+  { description: "Plans, images, modèles 3D, remarques", accept: { "application/octet-stream": IMPORTS } },
 ];
 
 /** Nom d'un projet rangé sous une autre extension : `projet.zip` devient `projet.plancraft`. */
@@ -219,6 +219,7 @@ export function pageFiles(app, backend, storage, onstored = () => {}, leave = ()
     if (file || ask) target = file && { file, doc };
     // Une modification faite pendant l'écriture reste à enregistrer.
     backend().raw("web_saved", { doc, path, revision });
+    await saved(doc);
     return { path: name };
   }
 
@@ -239,9 +240,142 @@ export function pageFiles(app, backend, storage, onstored = () => {}, leave = ()
     return null;
   }
 
+  // Copies de secours (S14.19) : un fichier « <identifiant> <nom du projet> » par projet ouvert dans
+  // cet onglet, hors des projets enregistrés. Tant que l'onglet vit, un verrou du navigateur porte
+  // ce nom : un autre onglet ne propose pas de reprendre un travail en cours ici.
+  /** Copie de l'onglet : `{ doc, file, release }`. */
+  let rescue = null;
+  /** Écritures l'une après l'autre : la dernière est la plus récente. */
+  let copying = Promise.resolve();
+  const queue = (work) => (copying = copying.then(work, work));
+
+  /** Retient `file` comme copie du document `doc` ; `false` si un autre onglet l'a déjà. */
+  async function hold(doc, file) {
+    let release = () => {};
+    if (navigator.locks) {
+      const mine = await new Promise((settled) => {
+        navigator.locks
+          .request(file, { ifAvailable: true }, (lock) => {
+            settled(Boolean(lock));
+            return lock && new Promise((done) => (release = done));
+          })
+          .catch(() => settled(false));
+      });
+      if (!mine) return false;
+    }
+    rescue?.release();
+    rescue = { doc, file, release };
+    return true;
+  }
+
+  /**
+   * Garde le projet affiché dans sa copie de secours : ni le projet enregistré, ni son fichier sur le
+   * disque, ni sa marque « modifié » ne changent. Rend `false` si le navigateur ne peut pas le garder.
+   */
+  function keep() {
+    return queue(async () => {
+      const { doc } = status();
+      if (!doc) return true;
+      if (rescue?.doc !== doc) await hold(doc, `${crypto.randomUUID()} ${diskName()}`);
+      if (status().doc !== doc) return true;
+      const path = `/${storage.RESCUE}/${rescue.file}`;
+      backend().raw("web_copy", { path });
+      return storage.put(rescue.file, app.takeFile(path), storage.RESCUE);
+    }).catch(() => false);
+  }
+
+  /** Projet enregistré : sa copie de secours ne sert plus, sauf s'il a changé depuis. */
+  const saved = (doc) =>
+    queue(async () => {
+      if (rescue?.doc !== doc || status().modified) return;
+      await storage.remove(rescue.file, storage.RESCUE);
+      rescue.release();
+      rescue = null;
+    }).catch(() => {});
+
+  /** Copies à reprendre, la plus récente d'abord : `{ file, name, at, survey }`, `survey` si un relevé
+   *  y est en cours. Celles des autres onglets ouverts n'y sont pas. */
+  async function rescues() {
+    await copying.catch(() => {});
+    if (rescue && rescue.doc !== status().doc) {
+      rescue.release();
+      rescue = null;
+      // Le verrou se libère au tour suivant.
+      await new Promise((r) => setTimeout(r));
+    }
+    const files = await storage.list(storage.RESCUE).catch(() => []);
+    const locks = files.length ? await navigator.locks?.query() : null;
+    const held = new Set((locks?.held ?? []).map((l) => l.name));
+    const out = [];
+    for (const file of files) {
+      if (held.has(file)) continue;
+      try {
+        const bytes = await storage.get(file, storage.RESCUE);
+        // Écriture coupée avant d'aboutir : rien à reprendre.
+        if (!bytes.length) continue;
+        const at = await storage.changedAt(file, storage.RESCUE);
+        out.push({ file, name: rescuedName(file).slice(0, -EXT.length), at, survey: hasSurvey(file, bytes) });
+      } catch {
+        // Retirée entre-temps par un autre onglet.
+      }
+    }
+    return out.sort((a, b) => b.at - a.at);
+  }
+
+  const rescuedName = (file) => file.slice(file.indexOf(" ") + 1);
+
+  /** Un relevé est-il en cours dans la copie ? Illisible : proposée quand même, l'ouvrir dira pourquoi. */
+  function hasSurvey(file, bytes) {
+    try {
+      return Boolean(probe(file, bytes).survey);
+    } catch {
+      return false;
+    }
+  }
+
+  /** Rouvre une copie de secours, encore à enregistrer. Un projet enregistré depuis dans un autre
+   *  onglet garde sa place : « Enregistrer » écrit alors à côté. Rend `false` si un autre onglet a
+   *  repris ou supprimé la copie. */
+  function resume(file) {
+    return queue(async () => {
+      if (!(await hold(null, file))) return false;
+      try {
+        const bytes = await storage.get(file, storage.RESCUE);
+        const name = rescuedName(file);
+        const { saved_at: savedAt } = probe(name, bytes);
+        const path = `/${name}`;
+        app.putFile(path, bytes);
+        backend().raw("web_resume", { path });
+        const { doc } = status();
+        opened = { doc, savedAt };
+        kept = null;
+        rescue.doc = doc;
+        backend().raw("ui_action", { name: "fit" });
+        return true;
+      } catch (e) {
+        rescue.release();
+        rescue = null;
+        if (e?.name === "NotFoundError") return false;
+        throw e;
+      }
+    });
+  }
+
+  /** Efface une copie de secours ; `false` si un autre onglet l'a reprise depuis. */
+  async function discard(file) {
+    const erase = async () => {
+      await storage.remove(file, storage.RESCUE).catch((e) => {
+        if (e?.name !== "NotFoundError") throw e;
+      });
+      return true;
+    };
+    if (!navigator.locks) return erase();
+    return navigator.locks.request(file, { ifAvailable: true }, (lock) => (lock ? erase() : false));
+  }
+
   async function openStored(name) {
     await load(name, await storage.get(name));
   }
 
-  return { run, openStored, load, drop };
+  return { run, openStored, load, drop, keep, rescues, resume, discard };
 }

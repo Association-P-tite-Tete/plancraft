@@ -2821,6 +2821,7 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 - Sujets, commentaires, points de vue (caméra perspective ou orthogonale, sélection) et captures (PNG, JPEG : ressources du projet). Un sujet de même GUID qu'une remarque existante la remplace. GlobalId sans objet dans le projet : remarque gardée, avertissement (REQ-05)
 - Ignorés : lignes, plans de coupe, images posées, couleurs, documents joints, extraits de modèle
 - BCF 2.1 et autres versions : `unsupported_version` (structure différente) ; archive ou XML illisible : `invalid_bcf`
+- `bcf_too_large` : au-delà de 256 Mio décompressés (16 Mio par fichier XML), 200 000 éléments XML, 64 niveaux d'imbrication ou 50 000 objets liés, tout le fichier compris
 - Story : S12.11
 
 ## export.dxf
@@ -3628,16 +3629,18 @@ tel qu'au registre.
 
 ## ui.layout.get
 
-- En bref : entrée `{}` ; sortie `{slots: {left, right, bottom}, active: {slot: id}, sizes: {slot: px}}` ; lecture
+- En bref : entrée `{}` ; sortie `{slots: {left, right, bottom}, active: {slot: id}, sizes: {slot: px}, fan_corner, form}` ; lecture
 - Disposition enregistrée par `ui.layout.set` (données de l'utilisateur `ui/layout.json`), sinon panneaux déclarés `open` ; un panneau inconnu d'une disposition enregistrée est ignoré
-- Story : S24.2
+- `fan_corner` : coin de l'éventail d'outils de la tablette (`bottom_left` par défaut) ; `form` : `desktop`, `tablet` ou `phone`, déduite de la taille de l'écran et du type de pointeur, `desktop` hors de l'application
+- Story : S24.2, S14.15
 
 ## ui.layout.set
 
-- En bref : entrée `{slots, active?, sizes?}` ; sortie la disposition gardée, onglet actif complété ; hors historique (préférence de l'utilisateur, rien n'est écrit dans le projet)
-- Erreur : `invalid_input` (panneau inconnu, chemin `/slots/<emplacement>`)
+- En bref : entrée `{slots?, active?, sizes?, fan_corner?}` (`form`, rendue par `ui.layout.get`, est acceptée sans effet), un champ ou un emplacement absent garde sa valeur ; un panneau donné quitte l'emplacement où il était ; sortie la disposition gardée, onglet actif complété ; hors historique (préférence de l'utilisateur, rien n'est écrit dans le projet)
+- Erreur : `invalid_input` (panneau inconnu, chemin `/slots/<emplacement>` ; coin inconnu)
+- Interface : appui long sur la pastille de coin, puis le coin voulu
 - Les panneaux appellent le registre par `ui_call(command, args)` (bureau : commande Tauri ; navigateur : `app.call`), jamais par une fonction propre au panneau
-- Story : S24.2
+- Story : S24.2, S14.15
 
 # Domaine snap : Accrochages
 
@@ -4272,6 +4275,18 @@ les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
 - Erreur : `write_failed`
 - Story : S21.3
 
+## review.export
+
+- En bref : entrée `{doc, dir, sheets?, language?}` ; sortie `{dir, size_bytes}` ; tâche longue par MCP
+- Dossier : un seul fichier `index.html`, qui s'ouvre d'un double-clic, sans logiciel, compte ni réseau ; `dir` est créé s'il manque, son dossier parent doit exister
+- Page : un plan par niveau, tel qu'affiché (phase, calques), filtres par métier, mesure accrochée aux angles des murs, remarques épinglées, feuilles choisies en PDF (toutes par défaut, `[]` pour aucune)
+- La page contient des dessins, pas le projet : ni son fichier, ni son historique, ni aucune commande. Le cartouche des feuilles et les textes du plan y figurent tels quels
+- Les fonds de plan importés (image, PDF) n'y sont pas
+- Remarques : gardées dans le navigateur du lecteur, puis enregistrées en BCF 3.0 ; `bcf.import` les relit, chacune à sa place et liée à l'objet touché
+- `language` : langue de la page ; les textes du plan restent dans celle du projet
+- Erreurs : `sheet_not_found`, `write_failed` (dossier non inscriptible)
+- Story : S14.17
+
 # Domaine dossier : Dossier acquéreur
 
 Dossier de vente d'un bien rénové (S11.4) : un PDF qui assemble, dans l'ordre, la page de garde,
@@ -4353,12 +4368,84 @@ désigne la bibliothèque de l'utilisateur (S14.5).
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S13.6
 
+## sketch.recognize
+
+- En bref : entrée `{doc, level_id, points, kind?, snap?}` : un trait à main levée ; sortie `{command, input, length_mm, snapped: {start, end}}` : le segment redressé, prêt à créer par la commande `command` avec l'entrée `input` ; lecture seule, rien n'est créé
+- Le segment suit le trait au plus près (moindres carrés), rejoint l'extrémité de mur montrée dans le plan à moins de `snap` (150 mm par défaut, et au plus), se cale sur l'angle le plus proche en tournant autour du bout accroché, et sa longueur est arrondie au centimètre. L'angle suit les réglages d'accrochage du projet (`snap.set`) : pas `angle_deg` (15° par défaut) si `modes.angle` est actif ; coupé, le segment garde l'angle et les bouts tracés, sans rejoindre aucun mur. `modes.endpoint` coupé, rien n'est rejoint non plus, mais l'angle se cale. `snap` à 0 suspend l'accroche et l'angle. Accroché aux deux bouts, il garde la distance exacte entre les deux murs
+- Refusé (`not_recognized`) : un trait de moins de 100 mm, qui s'écarte du segment de plus de 8 % de sa longueur (30 mm pour un trait court), ou qui revient sur ses pas
+- `kind` : `wall` (défaut, `wall.create`) ou `partition` (`partition.create`, sans autre accroche)
+- Erreurs : `doc_not_found`, `level_not_found`, `not_recognized`, `invalid_input`
+- Story : S14.16
+
 ## sketch.convert
 
 - En bref : entrée `{doc, level_id, block_ids?, exterior_type_id?, partition_type_id?, wall_ids?}` ; sortie `{walls, rooms}` (murs extérieurs puis cloisons ; pièces dans l'ordre des blocs) ; inverse : `command.sequence` qui retire murs et pièces et rend les blocs, en une étape
 - Les blocs gardent leurs dimensions intérieures : le contour extérieur devient la face intérieure des murs extérieurs (corps vers l'extérieur) ; deux blocs voisins sont écartés de l'épaisseur de la cloison, posée sur l'axe de l'écart ; les pièces détectées prennent le nom et l'usage de leur bloc ; les blocs convertis quittent l'esquisse ; les murs déjà présents ne changent pas
 - Erreurs : `doc_not_found`, `level_not_found`, `block_not_found`, `blocks_overlap` (paramètre `block_ids` : les blocs en cause), `invalid_polygon`, `walltype_not_found`, `wall_too_short`
 - Story : S13.6
+
+# Domaine survey : Relevé de chantier
+
+Relevé guidé d'une pièce, mur après mur (S14.19). Le relevé en cours est un brouillon gardé dans le
+projet (`Project.surveys`) : il survit à une fermeture de l'application, n'entre pas dans
+l'historique et ne change rien au plan avant `survey.finish`. Les longueurs sont des cotes
+intérieures finies, prises d'angle à angle.
+
+## survey.start
+
+- En bref : entrée `{doc, level_id, room_name?, direction?, wall_thickness_mm?}` ; sortie `{survey_id}` ; hors historique
+- `direction` : `cw` (défaut, sens des aiguilles d'une montre vu de dessus : la pièce est à droite des murs parcourus) ou `ccw` ; épaisseur par défaut : celle des préférences du projet
+- Erreurs : `doc_not_found`, `level_not_found`, `invalid_input`
+- Story : S14.19
+
+## survey.measure
+
+- En bref : entrée `{doc, survey_id, length_mm, angle_deg?, openings?: [{kind, offset_mm, width_mm}], photo? | photo_base64?}` ; sortie `{wall_index, closure_gap_mm}` ; hors historique
+- `angle_deg` : angle intérieur de la pièce entre le mur précédent et celui-ci (90 par défaut, 270 dans un angle rentrant, 180 dans l'alignement) ; refusé sur le premier mur, qui n'en a pas
+- `openings` : `door` ou `window`, repérées depuis l'angle de départ du mur, contrôlées tout de suite ; `closure_gap_mm` : distance entre le bout du mur et le point de départ
+- La photo devient une ressource du projet ; elle suit le mur créé (`Wall.photos`). Seule son image est gardée, redressée, sur 3508 pixels au plus : ni position GPS, ni date, ni nom de fichier (elle s'appelle `mur-2.jpg`)
+- Tour revenu à son départ : un mur de plus est refusé (`survey_closed`)
+- Erreurs : `doc_not_found`, `survey_not_found`, `survey_closed`, `opening_out_of_wall`, `opening_overlap`, `unsupported_image`, `asset_too_large`, `file_not_found`, `io_error`, `invalid_input`
+- Story : S14.19
+
+## survey.retake
+
+- En bref : entrée `{doc, survey_id}` ; retire la dernière mesure et sa photo ; sortie `{removed, walls, closure_gap_mm}` ; hors historique
+- Erreurs : `doc_not_found`, `survey_not_found`, `survey_empty`
+- Story : S14.19
+
+## survey.cancel
+
+- En bref : entrée `{doc, survey_id}` ; supprime le relevé et ses photos, sans toucher au plan ; sortie `{}` ; hors historique
+- Erreurs : `doc_not_found`, `survey_not_found`
+- Story : S14.19
+
+## survey.list
+
+- En bref : entrée `{doc}` ; sortie `{surveys: [{survey_id, level_id, room_name?, direction, wall_thickness_mm, walls: [{length_mm, angle_deg, openings?, photos?, start, end}], closure_gap_mm, can_finish}], closure_limit_mm, unit}` ; `unit` (`m` ou `ft`) : unité d'une longueur tapée sans unité ; `start` et `end` placent chaque mur sur le croquis
+- Erreurs : `doc_not_found`
+- Story : S14.19
+
+## survey.interpret
+
+- En bref : entrée `{doc, text, language?}` ; sortie `{length_mm?, action?: "accept" | "retake"}` ; lecture seule
+- Lit « 3,20 » (en mètres, ou en pieds dans un projet en pieds et pouces), « 3,20 m », « 3 m 20 », « 320 cm », suivis ou non d'un mot de commande (clés `survey-voice-accept` et `survey-voice-retake`) ; un texte ambigu (« 3 m 5 ») ne rend pas de longueur
+- Erreurs : `doc_not_found`
+- Story : S14.19
+
+## survey.finish
+
+- En bref : entrée `{doc, survey_id, survey?, asset_names?, wall_ids?, opening_ids?}` (les quatre derniers : rejeu) ; sortie `{room_id, wall_ids, closure_gap_mm}` ; inverse : `command.sequence` qui retire les murs et la pièce et remet le relevé en cours, en une étape
+- Murs créés par `wall.create`, corps vers l'extérieur de la pièce ; portes battantes de 2040 mm de haut et fenêtres à deux vantaux (allège 950 mm, hauteur 1150 mm), à ajuster ensuite ; la pièce se pose à l'origine d'un niveau vide, sinon à 1 m à droite de ses murs
+- Écart de fermeture de 20 mm au plus : réparti sur les murs au prorata de leur longueur, sans changer les angles ; au-delà : `survey_not_closed` avec `gap_mm`
+- Erreurs : `doc_not_found`, `level_not_found`, `survey_not_found`, `survey_not_closed`, `survey_crosses` (murs qui se croisent, ou angles pris du mauvais côté), `opening_out_of_wall`, `opening_overlap`, `asset_not_found`, `invalid_input`
+- Story : S14.19
+
+## survey.restore
+
+- En bref : entrée `{doc, survey_id, survey?}` ; remet le relevé en cours, ou le retire si `survey` est absent (annulation de `survey.finish`) ; sortie `{}`
+- Erreurs : `doc_not_found`, `invalid_input`
+- Story : S14.19
 
 # Domaine help : Aide
 

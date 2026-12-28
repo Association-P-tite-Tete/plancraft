@@ -6,6 +6,8 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use plancraft_commands::ui_views::ViewTabs;
+use plancraft_commands::view::PlanView;
 use plancraft_commands::{i18n, CommandError, Env, Origin, Progress};
 use plancraft_model::write_archive;
 use serde::{Deserialize, Serialize};
@@ -13,15 +15,22 @@ use serde_json::{json, Map, Value};
 
 use crate::inspector::{self, FieldKind};
 use crate::log::LogOrigin;
-use crate::{Desktop, UiError};
+use crate::{Desktop, UiError, PLAN_VIEW};
 
 /// Champs jamais montrés en option : document et chemin (posés par le dialogue), feuilles
 /// (cases à cocher à part, REQ-03).
-const HIDDEN: &[&str] = &["doc", "path", "sheet_ids"];
+const HIDDEN: &[&str] = &["doc", "path", "sheet_ids", DIR, FOLDER_SHEETS];
 /// Vue exportée : liste des façades et des coupes du projet (S06.3, S06.4).
 const VIEW_ID: &str = "view_id";
 /// Champ des feuilles exportées (REQ-03).
 pub const SHEETS: &str = "sheet_ids";
+/// Champs d'une commande qui écrit un dossier : le dossier, ses feuilles.
+const DIR: &str = "dir";
+const FOLDER_SHEETS: &str = "sheets";
+/// Dossier de revue (S14.17) : seul format qui écrit un dossier.
+const REVIEW: &str = "review";
+const REVIEW_COMMAND: &str = "review.export";
+const REVIEW_PAGE: &str = "index.html";
 /// Rapport de visite (S21.3), lancé par le panneau Désordres (S24.19).
 pub const VISIT_REPORT: &str = "visit_report";
 const VISIT_COMMAND: &str = "visit.report";
@@ -65,6 +74,20 @@ pub struct ExportFormat {
     pub sheets: bool,
     /// Tâche longue : progression et bouton Annuler (REQ-06).
     pub long_running: bool,
+    /// Le format écrit un dossier, pas un fichier (S14.17).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub folder: Option<ExportFolder>,
+}
+
+/// Dossier écrit par un format (S14.17).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ExportFolder {
+    /// Fichier à ouvrir ; il se suffit, la page web ne télécharge que lui.
+    pub entry: String,
+    /// Ajouté au nom du projet pour nommer le dossier.
+    pub suffix: String,
+    /// Ce que l'utilisateur en fait, montré sous les options.
+    pub hint: String,
 }
 
 impl ExportFormat {
@@ -109,10 +132,15 @@ pub struct ExportSheet {
 
 impl ExportDialog {
     /// Format ou document `id`, avec le nom de fichier proposé sans extension : celui du projet,
-    /// suivi du nom du document pour ne pas proposer d'écraser le dossier de plans.
+    /// suivi du nom du document pour ne pas proposer d'écraser le dossier de plans, ou de celui
+    /// du dossier que le format écrit.
     pub fn target(&self, id: &str) -> Option<(&ExportFormat, String)> {
         let format = self.formats.iter().find(|f| f.id == id);
-        format.map(|f| (f, self.file_stem.clone())).or_else(|| {
+        let stem = |f: &ExportFormat| match &f.folder {
+            Some(d) => format!("{} - {}", self.file_stem, d.suffix),
+            None => self.file_stem.clone(),
+        };
+        format.map(|f| (f, stem(f))).or_else(|| {
             let f = self.documents.iter().find(|f| f.id == id)?;
             Some((f, format!("{} - {}", self.file_stem, f.name)))
         })
@@ -192,6 +220,9 @@ pub struct ExportJob {
 pub struct DetachedExport {
     pub command: String,
     pub input: Value,
+    /// Vue plan et ce qu'elle masque : hors du fichier de projet, mais suivis par l'export.
+    pub plan: PlanView,
+    pub tabs: ViewTabs,
     /// Projet au format `.plancraft`, sans son historique.
     #[serde(skip)]
     pub project: Vec<u8>,
@@ -414,9 +445,11 @@ impl Desktop {
                 long_running: self.registry.is_long_running(command),
                 fixed,
                 options,
+                folder: None,
                 id,
             });
         }
+        formats.extend(self.review_format());
         let file_stem = self
             .status()
             .project
@@ -432,6 +465,36 @@ impl Desktop {
         })
     }
 
+    /// « Partager pour revue » (S14.17) : un dossier, donc hors de `io.formats.list`.
+    fn review_format(&self) -> Option<ExportFormat> {
+        let schema = self.registry.input_schema(REVIEW_COMMAND).ok()?;
+        // Un seul choix, jamais repris du dernier envoi : la page part chez quelqu'un d'autre.
+        let mut options = self.export_options(
+            REVIEW_COMMAND,
+            schema,
+            &Map::new(),
+            None,
+            &Choices::default(),
+        );
+        options.retain(|o| o.name == "include_hidden");
+        let lang = &self.lang;
+        Some(ExportFormat {
+            id: REVIEW.into(),
+            name: label(lang, "export-format-review", REVIEW),
+            extensions: Vec::new(),
+            command: REVIEW_COMMAND.into(),
+            fixed: Map::new(),
+            options,
+            sheets: true,
+            long_running: self.registry.is_long_running(REVIEW_COMMAND),
+            folder: Some(ExportFolder {
+                entry: REVIEW_PAGE.into(),
+                suffix: label(lang, "review-folder", REVIEW),
+                hint: label(lang, "review-share-hint", REVIEW),
+            }),
+        })
+    }
+
     /// Documents d'un panneau (S24.19/REQ-11) : même dialogue d'enregistrement, même progression
     /// et même annulation qu'un export, sans figurer parmi les formats proposés.
     fn export_documents(&self) -> Vec<ExportFormat> {
@@ -444,6 +507,7 @@ impl Desktop {
             extensions: vec![".pdf".into()],
             command: VISIT_COMMAND.into(),
             sheets: false,
+            folder: None,
             long_running: self.registry.is_long_running(VISIT_COMMAND),
             fixed: Map::new(),
             options: self.export_options(
@@ -617,13 +681,17 @@ impl Desktop {
                 input.insert("view".into(), json!(kind));
             }
         }
+        let (path, sheets) = match &format.folder {
+            Some(_) => (DIR, FOLDER_SHEETS),
+            None => ("path", SHEETS),
+        };
         if format.sheets {
             if let Some(ids) = &req.sheet_ids {
-                input.insert(SHEETS.into(), json!(ids));
+                input.insert(sheets.into(), json!(ids));
             }
         }
         input.insert("doc".into(), json!(doc));
-        input.insert("path".into(), json!(req.path));
+        input.insert(path.into(), json!(req.path));
         Ok((format, Value::Object(input)))
     }
 
@@ -659,17 +727,23 @@ impl Desktop {
         let doc = self.doc_or_err()?;
         let (format, input) = self.export_begin(req, true)?;
         let ws = self.ws();
-        let project = ws
+        let (project, plan, tabs) = ws
             .doc(&doc)
-            .map(|d| {
+            .and_then(|d| {
                 let app = concat!("PlanCraft ", env!("CARGO_PKG_VERSION"));
-                write_archive(&d.project, &d.assets, &Default::default(), app, ws.now())
+                Ok((
+                    write_archive(&d.project, &d.assets, &Default::default(), app, ws.now()),
+                    plancraft_commands::view::view(&ws, &doc, PLAN_VIEW)?.clone(),
+                    plancraft_commands::ui_views::tabs(&ws, &doc)?,
+                ))
             })
             .map_err(|e| translated(&self.lang, &e))?;
         drop(ws);
         Ok(DetachedExport {
             command: format.command,
             input,
+            plan,
+            tabs,
             project,
         })
     }
@@ -685,6 +759,13 @@ impl Desktop {
         let opened = self.execute("project.open", json!({ "path": project }))?;
         let mut input = task.input;
         input["doc"] = opened["doc"].clone();
+        if let Some(doc) = opened["doc"].as_str() {
+            let mut ws = self.ws();
+            if let Some(d) = ws.docs.get_mut(doc) {
+                d.views.insert(PLAN_VIEW.into(), task.plan);
+            }
+            ws.ui_views.insert(doc.to_owned(), task.tabs);
+        }
         self.ws().set_progress(Some(progress));
         let out = self.execute(&task.command, input);
         self.ws().set_progress(None);

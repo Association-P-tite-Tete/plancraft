@@ -1072,6 +1072,91 @@ pub(crate) fn date_parts(ts: &str) -> [u16; 6] {
     ]
 }
 
+/// Feuilles demandées, dans l'ordre donné ; absent : toutes. `path` situe une feuille inconnue.
+pub(crate) fn chosen_sheets<'p>(
+    p: &'p Project,
+    ids: Option<&[ProjectId]>,
+    path: &str,
+) -> Result<Vec<&'p Sheet>, CommandError> {
+    let Some(ids) = ids else {
+        return Ok(p.sheets.iter().collect());
+    };
+    ids.iter()
+        .enumerate()
+        .map(|(i, id)| {
+            plancraft_commands::sheet::find(p, *id).map_err(|_| {
+                plancraft_commands::sheet::sheet_not_found(*id).at(format!("{path}/{i}"))
+            })
+        })
+        .collect()
+}
+
+/// PDF des feuilles `sheets` de `p`, projet de `d` anonymisé ou non ; `key` : étape publiée.
+/// L'échec d'écriture rend une erreur `io_error` sans chemin.
+pub(crate) fn sheets_pdf(
+    ws: &Workspace,
+    d: &plancraft_commands::project::Document,
+    p: &Project,
+    sheets: &[&Sheet],
+    input: &ExportPdfInput,
+    key: &str,
+) -> Result<Vec<u8>, CommandError> {
+    let anonymize = input.anonymize.unwrap_or(false);
+    let tr = |key: &str, project: &str| {
+        let mut m = serde_json::Map::new();
+        m.insert("project".into(), project.into());
+        plancraft_commands::i18n::translate(&p.language, key, &m)
+    };
+    let options = PdfOptions {
+        image_dpi: input.image_dpi.unwrap_or(DEFAULT_IMAGE_DPI),
+        pdfa: input.pdfa.unwrap_or(false),
+        title: if anonymize {
+            String::new()
+        } else {
+            p.name.clone()
+        },
+        author: p
+            .info
+            .designer
+            .as_ref()
+            .and_then(|d| d.company_name.clone())
+            .filter(|_| !anonymize),
+        subject: if anonymize {
+            String::new()
+        } else {
+            tr("export-pdf-subject", &p.name)
+        },
+        language: p.language.clone(),
+        date: date_parts(&ws.now().0),
+        layers: input.layers.unwrap_or(false),
+    };
+    let logo = p
+        .info
+        .designer
+        .as_ref()
+        .and_then(|d| d.logo_asset_id.as_ref())
+        .and_then(|id| d.assets.get(id))
+        .map(|b| b.as_slice());
+    ws.progress(0, key)?;
+    let total = sheets.len();
+    let mut cancelled: Option<CommandError> = None;
+    let bytes = write(p, sheets, logo, &options, &mut |done| {
+        ws.progress((done * 95 / total) as u8, key).map_err(|e| {
+            let msg = e.code.clone();
+            cancelled = Some(e);
+            PdfError(msg)
+        })
+    });
+    if let Some(e) = cancelled {
+        return Err(e);
+    }
+    bytes.map_err(|e| {
+        CommandError::new("io_error")
+            .param("path", input.path.clone())
+            .param("detail", e.0)
+    })
+}
+
 /// `export.pdf` : écrit les feuilles en PDF vectoriel, une page par feuille (S11.3), tâche
 /// longue par MCP (REQ-09).
 pub struct ExportPdf;
@@ -1095,83 +1180,20 @@ impl Query<Workspace> for ExportPdf {
         let anonymize = input.anonymize.unwrap_or(false);
         let anonymized = anonymize.then(|| plancraft_commands::anonymize::anonymize(&d.project));
         let p = anonymized.as_ref().map_or(&d.project, |(q, _)| q);
-        let sheets: Vec<&Sheet> = match &input.sheet_ids {
-            Some(ids) => ids
-                .iter()
-                .enumerate()
-                .map(|(i, id)| {
-                    plancraft_commands::sheet::find(p, *id).map_err(|_| {
-                        plancraft_commands::sheet::sheet_not_found(*id)
-                            .at(format!("/sheet_ids/{i}"))
-                    })
-                })
-                .collect::<Result<_, _>>()?,
-            None => p.sheets.iter().collect(),
-        };
+        let sheets = chosen_sheets(p, input.sheet_ids.as_deref(), "/sheet_ids")?;
         if sheets.is_empty() {
             return Err(invalid("/sheet_ids", "aucune feuille à exporter"));
         }
-        let tr = |key: &str, project: &str| {
-            let mut m = serde_json::Map::new();
-            m.insert("project".into(), project.into());
-            plancraft_commands::i18n::translate(&p.language, key, &m)
-        };
-        let options = PdfOptions {
-            image_dpi: input.image_dpi.unwrap_or(DEFAULT_IMAGE_DPI),
-            pdfa: input.pdfa.unwrap_or(false),
-            title: if anonymize {
-                String::new()
-            } else {
-                p.name.clone()
-            },
-            author: p
-                .info
-                .designer
-                .as_ref()
-                .and_then(|d| d.company_name.clone())
-                .filter(|_| !anonymize),
-            subject: if anonymize {
-                String::new()
-            } else {
-                tr("export-pdf-subject", &p.name)
-            },
-            language: p.language.clone(),
-            date: date_parts(&ws.now().0),
-            layers: input.layers.unwrap_or(false),
-        };
-        let logo = p
-            .info
-            .designer
-            .as_ref()
-            .and_then(|d| d.logo_asset_id.as_ref())
-            .and_then(|id| d.assets.get(id))
-            .map(|b| b.as_slice());
-        ws.progress(0, Self::SUMMARY_KEY)?;
         let total = sheets.len();
-        let mut cancelled: Option<CommandError> = None;
-        let bytes = write(p, &sheets, logo, &options, &mut |done| {
-            ws.progress((done * 95 / total) as u8, Self::SUMMARY_KEY)
-                .map_err(|e| {
-                    let msg = e.code.clone();
-                    cancelled = Some(e);
-                    PdfError(msg)
-                })
-        });
-        if let Some(e) = cancelled {
-            return Err(e);
-        }
-        let bytes = bytes.map_err(|e| {
-            CommandError::new("io_error")
-                .param("path", input.path.clone())
-                .param("detail", e.0)
-        })?;
+        let language = p.language.clone();
+        let bytes = sheets_pdf(ws, d, p, &sheets, &input, Self::SUMMARY_KEY)?;
         ws.env()
             .write_file_atomic(&input.path, &bytes)
             .map_err(|e| e.into_command_error())?;
         ws.progress(100, Self::SUMMARY_KEY)?;
         Ok(ExportPdfOutput {
             path: input.path,
-            pages: total + attribution_page_count(p, &options.language),
+            pages: total + attribution_page_count(p, &language),
             bytes: bytes.len() as u64,
             removed_fields: anonymized.map(|(_, r)| r),
         })

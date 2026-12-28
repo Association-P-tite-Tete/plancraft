@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Relevés en cours, avec leur croquis et l'écart de fermeture.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "ListedSurvey": {
+        "properties": {
+          "can_finish": {
+            "description": "`survey.finish` peut créer la pièce.",
+            "type": "boolean"
+          },
+          "closure_gap_mm": {
+            "description": "Distance en mm entre le bout du dernier mur et le point de départ.",
+            "format": "double",
+            "type": "number"
+          },
+          "direction": {
+            "$ref": "#/$defs/SurveyDirection"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "room_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "survey_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "wall_thickness_mm": {
+            "format": "double",
+            "type": "number"
+          },
+          "walls": {
+            "items": {
+              "$ref": "#/$defs/ListedWall"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "survey_id",
+          "level_id",
+          "direction",
+          "wall_thickness_mm",
+          "walls",
+          "closure_gap_mm",
+          "can_finish"
+        ],
+        "type": "object"
+      },
+      "ListedWall": {
+        "description": "Mur d'un relevé, avec sa place sur le croquis.",
+        "properties": {
+          "angle_deg": {
+            "description": "Angle intérieur de la pièce, en degrés, entre le mur précédent et celui-ci.",
+            "format": "double",
+            "type": "number"
+          },
+          "end": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "length_mm": {
+            "format": "double",
+            "type": "number"
+          },
+          "openings": {
+            "items": {
+              "$ref": "#/$defs/SurveyOpening"
+            },
+            "type": "array"
+          },
+          "photos": {
+            "description": "Photos prises devant le mur (ressources du projet).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "start": {
+            "description": "Angles de départ et d'arrivée `[x, y]` en mm, depuis le point de départ du relevé.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "length_mm",
+          "angle_deg",
+          "start",
+          "end"
+        ],
+        "type": "object"
+      },
+      "SurveyDirection": {
+        "description": "Sens dans lequel on fait le tour de la pièce, vu de dessus.",
+        "oneOf": [
+          {
+            "const": "cw",
+            "description": "Sens des aiguilles d'une montre.",
+            "type": "string"
+          },
+          {
+            "const": "ccw",
+            "description": "Sens inverse.",
+            "type": "string"
+          }
+        ]
+      },
+      "SurveyOpening": {
+        "additionalProperties": false,
+        "description": "Ouverture relevée sur un mur.",
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/SurveyOpeningKind"
+          },
+          "offset_mm": {
+            "description": "Distance en mm entre l'angle de départ du mur et l'ouverture, dans le sens du parcours.",
+            "format": "double",
+            "type": "number"
+          },
+          "width_mm": {
+            "description": "Largeur en mm.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "offset_mm",
+          "width_mm"
+        ],
+        "type": "object"
+      },
+      "SurveyOpeningKind": {
+        "description": "Nature d'une ouverture relevée.",
+        "enum": [
+          "door",
+          "window"
+        ],
+        "type": "string"
+      },
+      "SurveyUnit": {
+        "description": "Unité d'une longueur de relevé tapée sans unité.",
+        "enum": [
+          "m",
+          "ft"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "closure_limit_mm": {
+        "description": "Écart de fermeture admis par `survey.finish`, en mm.",
+        "format": "double",
+        "type": "number"
+      },
+      "surveys": {
+        "items": {
+          "$ref": "#/$defs/ListedSurvey"
+        },
+        "type": "array"
+      },
+      "unit": {
+        "$ref": "#/$defs/SurveyUnit",
+        "description": "Unité d'une longueur tapée sans unité dans `survey.interpret`."
+      }
+    },
+    "required": [
+      "surveys",
+      "closure_limit_mm",
+      "unit"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "survey.list"
+}

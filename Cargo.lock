@@ -3198,6 +3198,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "sha2",
  "skrifa 0.42.1",
  "web-sys",
  "wgpu",

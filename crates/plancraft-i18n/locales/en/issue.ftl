@@ -5,3 +5,9 @@ issue-open-summary = Opens an issue: the 3D view takes the viewpoint camera and 
 issue-restore-summary = Restores the project issues (undo of issue commands).
 issue-bcf-export-summary = Exports issues to BCF 3.0 (topics, comments, viewpoints, snapshots).
 issue-bcf-import-summary = Imports a BCF 3.0 file: creates the issues and links them to objects with the same IFC GlobalId.
+
+# Remarks panel
+issue-panel-import = Open remarks you received
+issue-panel-empty = No remarks. Share the plan, then open the file you get back here.
+issue-panel-see = Show the remark: { $title }
+issue-panel-missing = The object it points to is no longer in the project.

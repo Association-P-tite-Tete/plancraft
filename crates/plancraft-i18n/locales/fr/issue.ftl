@@ -5,3 +5,9 @@ issue-open-summary = Ouvre une remarque : la vue 3D reprend la caméra du point 
 issue-restore-summary = Remet les remarques du projet (annulation des commandes de remarques).
 issue-bcf-export-summary = Exporte les remarques en BCF 3.0 (sujets, commentaires, points de vue, captures).
 issue-bcf-import-summary = Importe un fichier BCF 3.0 : crée les remarques et les relie aux objets de même GlobalId IFC.
+
+# Panneau Remarques
+issue-panel-import = Ouvrir des remarques reçues
+issue-panel-empty = Aucune remarque. Partagez le plan, puis ouvrez ici le fichier que l'on vous renvoie.
+issue-panel-see = Voir la remarque : { $title }
+issue-panel-missing = L'objet visé n'est plus dans le projet.

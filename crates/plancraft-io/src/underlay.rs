@@ -234,6 +234,49 @@ pub fn upright(bytes: &[u8]) -> std::borrow::Cow<'_, [u8]> {
     }
 }
 
+/// Grand côté d'une photo gardée sans ses métadonnées, en pixels : une page A4 à 300 points par
+/// pouce.
+const PHOTO_PX: u32 = 3508;
+
+/// Photo sans rien de ce que l'appareil y a noté (position GPS, date, modèle) : seuls ses pixels,
+/// redressés, sont gardés. JPEG pour un JPEG, PNG pour le reste ; `None` pour un fichier qui n'est
+/// pas une image lisible.
+pub fn clean_photo(bytes: &[u8]) -> Option<Vec<u8>> {
+    let kind = match sniff(bytes)? {
+        Kind::Pdf => return None,
+        // Le décodeur complète en gris une photo coupée : elle est refusée avant.
+        Kind::Jpeg if !jpeg_complete(bytes) => return None,
+        Kind::Jpeg => Kind::Jpeg,
+        _ => Kind::Png,
+    };
+    Some(encode_image(&reduced_image(bytes, PHOTO_PX).ok()?, kind))
+}
+
+/// Le JPEG va jusqu'à sa marque de fin, segment après segment : la miniature de l'appareil photo a
+/// la sienne, qui ne compte pas.
+fn jpeg_complete(bytes: &[u8]) -> bool {
+    let mut at = 2;
+    loop {
+        // Données de l'image, puis marque : `FF` suivi d'autre chose que 0 ou d'une reprise.
+        while let Some(pair) = bytes.get(at..at + 2) {
+            if pair[0] == 0xff && !matches!(pair[1], 0x00 | 0xd0..=0xd7 | 0xff) {
+                break;
+            }
+            at += 1;
+        }
+        let Some(&marker) = bytes.get(at + 1) else {
+            return false;
+        };
+        if marker == 0xd9 {
+            return true;
+        }
+        let Some(size) = bytes.get(at + 2..at + 4) else {
+            return false;
+        };
+        at += 2 + usize::from(u16::from_be_bytes([size[0], size[1]]));
+    }
+}
+
 /// Dimensions d'une image matricielle, lues dans son en-tête.
 pub fn image_size(bytes: &[u8]) -> Result<(u32, u32), UnderlayError> {
     let (w, h) = image::ImageReader::with_format(std::io::Cursor::new(bytes), image_format(bytes)?)
@@ -590,8 +633,7 @@ fn pdf_with_resources(pages: &[([f64; 2], &str)], resources: &str) -> Vec<u8> {
     out
 }
 
-/// Encode une image RGBA dans le format `kind` (tests : fichiers de chaque format).
-#[doc(hidden)]
+/// Encode une image RGBA dans le format `kind`, image seulement.
 pub fn encode_image(raster: &Raster, kind: Kind) -> Vec<u8> {
     let format = match kind {
         Kind::Png => image::ImageFormat::Png,
@@ -659,6 +701,31 @@ mod tests {
             b"\xff\xe1\x00\x22Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0".to_vec();
         exif.extend([o, 0, 0, 0, 0, 0, 0]);
         [&jpeg[..2], &exif, &jpeg[2..]].concat()
+    }
+
+    #[test]
+    fn photo_sans_metadonnees() {
+        let clean = clean_photo(&photo(6)).unwrap();
+        assert_eq!(sniff(&clean), Some(Kind::Jpeg));
+        assert!(!clean.windows(4).any(|w| w == b"Exif"));
+        // Redressée dans ses pixels : la note de l'appareil n'est plus là pour le dire.
+        assert_eq!(image_size(&clean).unwrap(), (20, 40));
+        let px = &decode_image(&clean).unwrap().rgba[(5 * 20 + 10) * 4..][..3];
+        assert!(px[0] > 200 && px[2] < 60, "{px:?}");
+        let big = encode_image(&raster(PHOTO_PX + 500, 20), Kind::Webp);
+        let small = clean_photo(&big).unwrap();
+        assert_eq!(sniff(&small), Some(Kind::Png));
+        assert_eq!(image_size(&small).unwrap().0, PHOTO_PX);
+        assert_eq!(clean_photo(b"texte"), None);
+        // Photo coupée pendant l'envoi.
+        for kind in [Kind::Jpeg, Kind::Png, Kind::Webp] {
+            let whole = encode_image(&raster(60, 40), kind);
+            assert!(clean_photo(&whole).is_some(), "{kind:?}");
+            assert_eq!(clean_photo(&whole[..whole.len() / 2]), None, "{kind:?}");
+        }
+        let cut = photo(6);
+        assert_eq!(clean_photo(&cut[..cut.len() - 2]), None);
+        assert_eq!(clean_photo(&minimal_pdf(&[([10.0, 10.0], "a")])), None);
     }
 
     #[test]

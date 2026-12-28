@@ -50,6 +50,8 @@ lequel a raison et corrige l'autre dans la même PR.
   `mesa-vulkan-drivers` installé et `PLANCRAFT_REQUIRE_GPU=1`.
 - Playwright n'intercepte les requêtes d'un worker que dans Chromium : sous Firefox et WebKit, un
   essai joindrait le vrai service. Le simuler par un serveur local (`apps/web/tests/site.spec.js`).
+- Un essai de mise en page qui n'échoue que sous WebKit, d'une fraction de pixel, signale un élément
+  collé au bord : lui laisser une marge, ne pas donner de tolérance à l'essai.
 - macOS n'est testé que sur `main` : après une fusion, regarder ce résultat.
 - La CI peut commiter des captures du guide sur la branche de la PR, sans relancer les contrôles :
   `git pull` avant de pousser, et ne conclure « vert » que sur le dernier commit.

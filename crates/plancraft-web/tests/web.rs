@@ -138,6 +138,36 @@ fn enregistre_une_fois_le_fichier_ecrit() {
     assert_eq!(status(&mut app), (json!(true), json!(path)));
 }
 
+/// S14.19 : la copie de secours laisse le projet « à enregistrer » et sans fichier ; reprise dans une
+/// page neuve, elle rend son contenu, toujours à enregistrer.
+#[test]
+fn copie_de_secours_puis_reprise() {
+    let status = |app: &mut App| {
+        let s = app.call("ui_state", &json!({})).unwrap()["status"].clone();
+        (s["modified"].clone(), s["path"].clone())
+    };
+    let mut app = App::new("fr");
+    app.call("ui_action", &json!({ "name": "new" })).unwrap();
+    let doc = app.desktop().doc().unwrap().to_owned();
+    let level = app.call("ui_state", &json!({})).unwrap()["levels"]["active"].clone();
+    let start = json!({ "name": "survey.start", "input": {
+        "doc": doc, "level_id": level, "room_name": "Chambre" } });
+    app.call("web_execute", &start).unwrap();
+    let path = "/secours/Maison.plancraft";
+    app.call("web_copy", &json!({ "path": path })).unwrap();
+    assert_eq!(status(&mut app), (json!(true), json!(null)));
+
+    let mut next = App::new("fr");
+    let path = "/Maison.plancraft";
+    next.put_file(path, app.file("/secours/Maison.plancraft").unwrap());
+    next.call("web_resume", &json!({ "path": path })).unwrap();
+    assert_eq!(status(&mut next).0, json!(true));
+    let doc = next.desktop().doc().unwrap().to_owned();
+    let list = json!({ "name": "survey.list", "input": { "doc": doc } });
+    let list = next.call("web_execute", &list).unwrap();
+    assert_eq!(list["surveys"][0]["room_name"], "Chambre");
+}
+
 /// S15.10 : l'outil actif se règle dans le navigateur comme au bureau, refus compris.
 #[test]
 fn s15_10_reglage_de_l_outil() {

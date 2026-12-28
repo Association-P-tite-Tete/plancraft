@@ -15,7 +15,7 @@ use crate::Shell;
 const EXT: &str = "plancraft";
 /// Extensions des fichiers à importer (S25.9), proposées par Fichier > Ouvrir.
 const IMPORTS: &[&str] = &[
-    "dxf", "dwg", "pdf", "png", "jpg", "jpeg", "tif", "tiff", "webp", "gltf", "glb", "obj",
+    "dxf", "dwg", "pdf", "png", "jpg", "jpeg", "tif", "tiff", "webp", "gltf", "glb", "obj", "bcf",
 ];
 /// Facteur de zoom d'un pas de menu.
 const ZOOM_STEP: f64 = 1.25;

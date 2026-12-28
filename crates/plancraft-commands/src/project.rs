@@ -36,6 +36,12 @@ pub trait Env: Send + Sync {
         let _ = bytes;
         Err(IoError::unsupported(path))
     }
+    /// Crée le dossier `path` s'il manque ; son dossier parent doit exister. Sans effet pour un
+    /// hôte sans dossiers (S14.17).
+    fn create_dir(&self, path: &str) -> Result<(), IoError> {
+        let _ = path;
+        Ok(())
+    }
     /// Garde hors mémoire un bloc d'historique sous la clé `key` (S01.3/REQ-12). Un bloc écrit
     /// n'est jamais modifié. Sans prise en charge par l'hôte, l'historique reste en mémoire.
     fn spill_write(&self, key: &str, bytes: &[u8]) -> Result<(), IoError> {
@@ -297,6 +303,13 @@ impl Env for SystemEnv {
             .map_err(|e| crate::fs::io_error(path, &e))
     }
 
+    fn create_dir(&self, path: &str) -> Result<(), IoError> {
+        if std::path::Path::new(path).is_dir() {
+            return Ok(());
+        }
+        std::fs::create_dir(path).map_err(|e| crate::fs::io_error(path, &e))
+    }
+
     fn spill_write(&self, key: &str, bytes: &[u8]) -> Result<(), IoError> {
         let path = self.spill_path(key);
         let shown = path.display().to_string();
@@ -528,6 +541,8 @@ pub struct Workspace {
     pub ui_theme: Option<crate::theme::Theme>,
     /// Thème du système, fourni par l'hôte (sombre ou non) : résout le thème `system`.
     pub system_dark: bool,
+    /// Forme de l'interface (S14.15), donnée par l'application d'après son écran.
+    pub ui_form: crate::ui_layout::Form,
     /// Outil actif de l'application (S14.10), partagé par l'interface, la CLI et l'agent.
     pub active_tool: Option<crate::active_tool::ActiveTool>,
     /// Langue de l'interface choisie dans la session (S22.2) ; absente : préférence gardée.
@@ -579,6 +594,7 @@ impl Workspace {
             ui_mode: None,
             ui_theme: None,
             system_dark: false,
+            ui_form: Default::default(),
             active_tool: None,
             ui_language: None,
             system_languages: Vec::new(),
@@ -1123,6 +1139,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::underlay::register(reg)?;
     crate::trace::register(reg)?;
     crate::sketch::register(reg)?;
+    crate::survey::register(reg)?;
     crate::variant::register(reg)?;
     crate::dxf::register(reg)?;
     crate::selection::register(reg)?;

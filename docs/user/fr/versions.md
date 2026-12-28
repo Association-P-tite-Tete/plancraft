@@ -1,7 +1,7 @@
 ---
 title: Navigateur ou application de bureau
 help_id: guide.versions
-order: 25
+order: 26
 ---
 
 PlanCraft a deux versions : l'une s'ouvre dans le navigateur, sans rien installer, l'autre est une
