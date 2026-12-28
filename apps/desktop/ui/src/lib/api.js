@@ -86,6 +86,7 @@ export const api = {
   home: () => backend.call("ui_home"),
   createProject: (answers) => backend.call("ui_create_project", { answers }),
   forgetRecent: (path) => backend.call("ui_forget_recent", { path }),
+  openKept: (projectId, archiveId) => backend.call("ui_open_kept", { projectId, archiveId }),
   openRecent: (path) => backend.call("ui_open_recent", { path }),
   /** Appel générique d'un panneau (S24.2) : une commande du registre, sa sortie JSON. */
   call: (command, args = {}) => backend.call("ui_call", { command, args }),
@@ -101,6 +102,10 @@ export const api = {
   help: (panel) => backend.call("ui_help", { panel: panel ?? null }),
   /** Lien vers le guide publié en ligne (S25.4/REQ-08). */
   openUrl: (url) => backend.call("ui_open_url", { url }),
+  /** Fichier montré dans le Finder, l'Explorateur ou le gestionnaire de fichiers. */
+  reveal: (path) => backend.call("ui_reveal", { path }),
+  /** Faux dans le navigateur, qui télécharge le fichier sans dire où. */
+  canReveal: () => backend.reveals !== false,
   /** Touche passée à la vue de dessin par un panneau (S14.14/REQ-01). */
   key: (key) => backend.call("ui_key", { key }),
   /** F6 dans une webview (S14.14/REQ-01) : focus à la zone suivante de la fenêtre. */

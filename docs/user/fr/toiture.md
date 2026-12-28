@@ -75,6 +75,10 @@ Dans **{{t:trade-roof}}**, choisissez **{{t:tool-dormer}}** ou **{{t:tool-roof-w
 l'endroit voulu sur un pan (`dormer.create`, `roof_window.place`). Pour une lucarne, le clic donne le
 pied de sa façade. Elle doit tenir dans le pan : sinon, cliquez plus bas ou réduisez-la.
 
+Une lucarne pendante s'ajuste à sa fenêtre : son petit toit commence 20 cm au-dessus, un peu
+plus dans un mur épais, et la suit si vous la changez. Pour choisir vous-même la hauteur, saisissez **{{t:inspector-field-height_mm}}** ; videz le
+champ pour revenir à la fenêtre. Les lucarnes déjà posées dans vos projets gardent leur hauteur.
+
 Pour changer une lucarne posée, cliquez-la avec **{{t:tool-select}}** : **{{t:inspector-title}}** montre
 ses formes et ses dimensions. Une autre forme repart de sa pente habituelle ; videz le champ
 **{{t:inspector-field-slope_deg}}** pour y revenir.
@@ -86,8 +90,7 @@ compris : PlanCraft n'en propose aucune. Elle est prise vers l'intérieur : la l
 vue de dehors, et sa fenêtre dessinée d'office rétrécit s'il le faut, sans changer de forme, pour rester
 entière entre les joues et sous le toit. Des épaisseurs qui ne laissent plus la place à la fenêtre sont
 refusées. Une fenêtre dont vous avez choisi les dimensions n'est jamais modifiée. La 3D, les coupes, les
-métrés et l'impression 3D reprennent l'épaisseur ; l'export IFC, pas encore. Videz le champ pour la
-retirer.
+métrés, l'impression 3D et l'export IFC reprennent l'épaisseur. Videz le champ pour la retirer.
 
 ## « Toit à vérifier » dans la barre du bas
 

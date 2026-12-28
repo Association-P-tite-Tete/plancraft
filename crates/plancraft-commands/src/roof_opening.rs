@@ -5,7 +5,8 @@
 
 use plancraft_geom::roof::{self, RoofGeometry};
 use plancraft_model::{
-    Dormer, DormerKind, Level, Project, ProjectId, Roof, RoofWindow, RoofWindowOperation,
+    Dormer, DormerKind, DormerPlacement, Level, Project, ProjectId, Roof, RoofWindow,
+    RoofWindowOperation,
 };
 
 use schemars::JsonSchema;
@@ -92,33 +93,39 @@ impl CommandInfo for RoofOpeningTypes {
     }];
 }
 
+/// Formes de lucarne, les plus courantes d'abord : largeur et hauteur de départ, en mm.
+const STARTS: [(DormerKind, f64, f64); 10] = [
+    (DormerKind::Gable, 1200.0, 1000.0),
+    (DormerKind::Hip, 1200.0, 1000.0),
+    (DormerKind::Shed, 1800.0, 900.0),
+    (DormerKind::Reverse, 1000.0, 700.0),
+    (DormerKind::HalfHip, 1200.0, 1000.0),
+    (DormerKind::Trapezoid, 1200.0, 900.0),
+    (DormerKind::Pediment, 1200.0, 1200.0),
+    (DormerKind::Arched, 1200.0, 900.0),
+    (DormerKind::Oculus, 600.0, 600.0),
+    (DormerKind::Vent, 600.0, 400.0),
+];
+
+/// Largeur et hauteur de départ d'une forme de lucarne, en mm.
+pub(crate) fn start_size(kind: DormerKind) -> [f64; 2] {
+    let found = STARTS.iter().find(|s| s.0 == kind);
+    found.map_or([1200.0, 1000.0], |s| [s.1, s.2])
+}
+
 impl Query<Workspace> for RoofOpeningTypes {
     fn run(&self, _: TypesInput, _: &Workspace) -> Result<TypesOutput, CommandError> {
-        use DormerKind::{
-            Arched, Gable, HalfHip, Hip, Oculus, Pediment, Reverse, Shed, Trapezoid, Vent,
-        };
         use RoofWindowOperation::{Balcony, Fixed, GlazedRoof, Pivot, TopHung};
         Ok(TypesOutput {
-            dormers: [
-                (Gable, 1200.0, 1000.0),
-                (Hip, 1200.0, 1000.0),
-                (Shed, 1800.0, 900.0),
-                (Reverse, 1000.0, 700.0),
-                (HalfHip, 1200.0, 1000.0),
-                (Trapezoid, 1200.0, 900.0),
-                (Pediment, 1200.0, 1200.0),
-                (Arched, 1200.0, 900.0),
-                (Oculus, 600.0, 600.0),
-                (Vent, 600.0, 400.0),
-            ]
-            .map(|(kind, width_mm, height_mm)| DormerType {
-                kind,
-                name_key: format!("dormer-kind-{}", slug(&kind)),
-                icon: format!("dormer-{}", slug(&kind)),
-                width_mm,
-                height_mm,
-            })
-            .into(),
+            dormers: STARTS
+                .map(|(kind, width_mm, height_mm)| DormerType {
+                    kind,
+                    name_key: format!("dormer-kind-{}", slug(&kind)),
+                    icon: format!("dormer-{}", slug(&kind)),
+                    width_mm,
+                    height_mm,
+                })
+                .into(),
             placements: [
                 PlacementChoice::Roof,
                 PlacementChoice::Wall,
@@ -213,6 +220,13 @@ pub(crate) fn object(p: &Project, id: ProjectId) -> Option<ObjectRef> {
     })
 }
 
+/// Vrai si la hauteur de la lucarne peut suivre la fenêtre du mur : pendante, et d'une forme sans
+/// proportions propres.
+fn can_follow(d: &Dormer) -> bool {
+    d.placement == DormerPlacement::Hanging
+        && !matches!(d.kind, DormerKind::Oculus | DormerKind::Vent)
+}
+
 fn dormer_properties(p: &Project, level: &Level, r: &Roof, d: &Dormer) -> Value {
     // Pente d'office quand la lucarne n'en a pas de réglée.
     let slope = d.slope_deg.or_else(|| {
@@ -226,6 +240,7 @@ fn dormer_properties(p: &Project, level: &Level, r: &Roof, d: &Dormer) -> Value 
         "position": d.position,
         "width_mm": d.width,
         "height_mm": d.height,
+        "height_follows_bay": d.height_follows_bay && can_follow(d),
         "slope_deg": slope,
         "placement": d.placement,
         "front_overhang_mm": d.front_overhang.unwrap_or(roof::FRONT_OVERHANG),
@@ -270,6 +285,8 @@ pub fn applies(command: &str, field: &str, object: &Value) -> bool {
         ("roof.update", "ridge_direction_deg") => object["shape"] != "shed",
         ("roof.update", "fall") => object["shape"] == "shed" && object["rooms"].is_array(),
         ("dormer.update" | "roof_window.update", "plane_id") => false,
+        // Lue seulement : `height_mm` à `null` fait suivre la fenêtre, une valeur l'arrête.
+        ("dormer.update", "height_follows_bay") => false,
         ("roof_window.update", "open_deg") => {
             object["operation"] != "fixed" && object["operation"] != "glazed_roof"
         }
@@ -569,7 +586,14 @@ fn rectangle(
     let (dir, inward) = g.outline[edge].frame();
     let slope = g.outline[edge].slope_deg.to_radians();
     let size = |k: &str| params.get(k).and_then(Value::as_f64).unwrap_or(0.0);
-    let (half, height) = (size("width_mm") / 2.0, size("height_mm"));
+    // Lucarne sans hauteur saisie : celle de départ de sa forme.
+    let kind = params.get("kind").cloned();
+    let start = || {
+        let kind = serde_json::from_value(kind.unwrap_or_default());
+        kind.map_or(0.0, |k| start_size(k)[1])
+    };
+    let given = params.get("height_mm").and_then(Value::as_f64);
+    let (half, height) = (size("width_mm") / 2.0, given.unwrap_or_else(start));
     let recessed = params.get("placement").is_some_and(|p| p == "recessed");
     let (u0, u1) = if recessed {
         let depth = params.get("depth_mm").and_then(Value::as_f64);

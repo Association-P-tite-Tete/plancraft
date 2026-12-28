@@ -825,6 +825,70 @@ pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, I
     steps
 }
 
+/// Hauteur d'une lucarne pendante d'après les fenêtres du mur qui montent dans elle.
+fn own_height(p: &Project, level: &Level, g: &RoofGeometry, d: &Dormer) -> Option<f64> {
+    let pan = g.pans.iter().find(|x| x.edge == d.plane as usize)?;
+    plancraft_geom::roof::bay_height(p, level, d, pan, g.outline.get(pan.edge)?)
+}
+
+/// Lucarnes du niveau dont la hauteur suit la fenêtre, remises juste au-dessus d'elle ; celle qui ne
+/// tiendrait plus dans son pan garde sa hauteur. Vrai si une a changé.
+pub(crate) fn fit_dormers(p: &Project, level: &mut Level) -> bool {
+    let mut changed = false;
+    for ri in 0..level.roofs.len() {
+        let follows = |d: &Dormer| d.height_follows_bay && d.placement == DormerPlacement::Hanging;
+        if !level.roofs[ri].dormers.iter().any(follows) {
+            continue;
+        }
+        let Ok(g) = compute(p, level, &level.roofs[ri]) else {
+            continue;
+        };
+        for di in 0..level.roofs[ri].dormers.len() {
+            let d = &level.roofs[ri].dormers[di];
+            let height = own_height(p, level, &g, d).filter(|h| follows(d) && *h != d.height);
+            let Some(height) = height else { continue };
+            let (id, before) = (d.id, d.height);
+            level.roofs[ri].dormers[di].height = height;
+            let fits = compute(p, level, &level.roofs[ri]).is_ok_and(|x| {
+                let drawn = x.dormers.iter().any(|x| x.id == id && !x.cramped);
+                drawn && (x.overlapped(id).iter()).all(|o| g.overlapped(id).contains(o))
+            });
+            match fits {
+                true => changed = true,
+                false => level.roofs[ri].dormers[di].height = before,
+            }
+        }
+    }
+    changed
+}
+
+/// Suite de toute commande modifiante : une lucarne pendante dont la hauteur n'est pas saisie reste juste
+/// au-dessus de sa fenêtre quand celle-ci, le mur ou le toit change.
+pub fn follow_heights(before: &Workspace, after: &mut Workspace) -> Vec<(String, Inverse)> {
+    let mut steps = Vec::new();
+    for (name, doc) in after.docs.iter_mut() {
+        let Some(old) = before.docs.get(name).map(|d| &d.project) else {
+            continue;
+        };
+        for li in 0..doc.project.levels.len() {
+            let p = &doc.project;
+            let id = p.levels[li].id;
+            let Some(prev) = old.levels.iter().find(|l| l.id == id) else {
+                continue;
+            };
+            if *prev == p.levels[li] && old.wall_types == p.wall_types {
+                continue;
+            }
+            let mut level = p.levels[li].clone();
+            if fit_dormers(p, &mut level) {
+                doc.project.levels[li] = level;
+                steps.push((name.clone(), restore_inverse(name.clone(), prev)));
+            }
+        }
+    }
+    steps
+}
+
 /// Résultat de création et de modification.
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct RoofOutput {
@@ -1984,9 +2048,12 @@ pub struct DormerCreateInput {
     /// Largeur de la façade, en mm.
     #[schemars(extend("exclusiveMinimum" = 0))]
     pub width_mm: f64,
-    /// Hauteur de la façade au-dessus du pan, en mm.
+    /// Hauteur de la façade au-dessus du pan, en mm. Absente : une lucarne pendante monte 200 mm
+    /// au moins au-dessus de sa fenêtre et la suit ; les autres, et une pendante sans fenêtre, prennent la hauteur de
+    /// départ de leur forme (`roof_opening.types`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(extend("exclusiveMinimum" = 0))]
-    pub height_mm: f64,
+    pub height_mm: Option<f64>,
     /// Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine, capucine, normande), 30
     /// (à fronton), un tiers du pan (rampante et trapèze, 5 au moins) ou 15 (chien-assis). Refusée pour
     /// `arched`, `oculus` et `vent`.
@@ -2421,10 +2488,19 @@ fn put_hanging(
     p: &mut Project,
     doc: String,
     (li, ri): (usize, usize),
-    d: Dormer,
+    mut d: Dormer,
     facade: &Facade,
     o: Opening,
 ) -> Result<Inverse, CommandError> {
+    if d.height_follows_bay {
+        let mut level = p.levels[li].clone();
+        for w in &mut level.walls {
+            w.openings.retain(|x| x.id != o.id);
+        }
+        level.walls[facade.wall].openings.push(o.clone());
+        let g = geometry(p, &level, &level.roofs[ri])?;
+        d.height = own_height(p, &level, &g, &d).unwrap_or(d.height);
+    }
     let (wall, half) = (facade.wall, d.width / 2.0);
     let clear = plancraft_geom::roof::clear_half(&d);
     // Une modification ne donne pas la baie : le refus porte sur ce qu'elle change.
@@ -2505,7 +2581,9 @@ impl DormerCreateInput {
     /// Lucarne demandée, contrôlée sans sa toiture : `position` est encore le point visé.
     pub(crate) fn draft(&self, id: ProjectId) -> Result<Dormer, CommandError> {
         let input = self;
-        check_size(DormerCreate::NAME, input.width_mm, input.height_mm)?;
+        let start = || crate::roof_opening::start_size(input.kind)[1];
+        let height = input.height_mm.unwrap_or_else(start);
+        check_size(DormerCreate::NAME, input.width_mm, height)?;
         check_slope(input.slope_deg, "/slope_deg")?;
         check_shape(
             DormerCreate::NAME,
@@ -2530,7 +2608,8 @@ impl DormerCreateInput {
             kind: input.kind,
             position: input.position,
             width: input.width_mm,
-            height: input.height_mm,
+            height,
+            height_follows_bay: input.height_mm.is_none(),
             slope_deg: input.slope_deg,
             placement,
             opening_id: None,
@@ -2637,9 +2716,15 @@ pub struct DormerUpdateInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(extend("exclusiveMinimum" = 0))]
     pub width_mm: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(extend("exclusiveMinimum" = 0))]
-    pub height_mm: Option<f64>,
+    /// Hauteur de la façade au-dessus du pan, en mm ; `null` ou vide : une lucarne pendante suit sa fenêtre.
+    /// Absente : gardée.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::template::present"
+    )]
+    #[schemars(with = "Option<f64>", extend("exclusiveMinimum" = 0))]
+    pub height_mm: Option<Option<f64>>,
     /// Pente du toit de la lucarne, en degrés ; `null` ou vide : pente d'office de son type. Absente :
     /// gardée, ou d'office si `kind` change.
     #[serde(
@@ -2762,7 +2847,10 @@ impl Mutation<Workspace> for DormerUpdate {
         d.pediment = (input.pediment.or(d.pediment)).filter(|_| d.kind == DormerKind::Pediment);
         d.position = input.position.unwrap_or(d.position);
         d.width = input.width_mm.unwrap_or(d.width);
-        d.height = input.height_mm.unwrap_or(d.height);
+        if let Some(h) = input.height_mm {
+            d.height = h.unwrap_or(d.height);
+            d.height_follows_bay = h.is_none();
+        }
         // La pente réglée valait pour l'ancien type : un autre repart de la sienne.
         let slope_reset =
             turned && !replaying && input.slope_deg.is_none() && d.slope_deg.is_some();

@@ -74,6 +74,11 @@ In **{{t:trade-roof}}**, choose **{{t:tool-dormer}}** or **{{t:tool-roof-window}
 place you want on a slope (`dormer.create`, `roof_window.place`). For a dormer, the click sets the foot
 of its front. It must fit within the slope: otherwise, click lower or make it smaller.
 
+A dormer that starts from the wall adjusts to its window: its small roof starts 20 cm above it, a little
+more in a thick wall, and
+follows it when you change it. To choose the height yourself, enter **{{t:inspector-field-height_mm}}**;
+clear the field to go back to the window. Dormers already in your projects keep their height.
+
 To change a dormer you have placed, click it with **{{t:tool-select}}**: **{{t:inspector-title}}** shows
 its shapes and dimensions. Another shape starts again from its usual slope; clear the
 **{{t:inspector-field-slope_deg}}** field to return to it.
@@ -84,8 +89,8 @@ The walls and roof of a dormer are drawn without thickness until you give one:
 PlanCraft suggests none. It is taken inwards: the dormer keeps its size seen from outside, and the window
 drawn by default shrinks if needed, without changing shape, to stay whole between the side walls and
 under the roof. Thicknesses that leave no room for the window are refused. A window whose size you chose
-is never changed. The 3D view, sections, quantities and 3D printing use the thickness; IFC export does
-not yet. Clear the field to remove it.
+is never changed. The 3D view, sections, quantities, 3D printing and IFC export use the
+thickness. Clear the field to remove it.
 
 ## "Check the roof" in the bottom bar
 

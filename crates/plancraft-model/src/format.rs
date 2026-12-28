@@ -6,7 +6,12 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 86;
+pub const SCHEMA_VERSION: u32 = 87;
+
+/// Version 86 → 87 : hauteur d'une lucarne qui suit sa fenêtre (`Dormer.height_follows_bay`) ; un fichier v86 n'a rien à réécrire, ses lucarnes gardent leur hauteur.
+pub fn v86_to_v87(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
 
 /// Version 85 → 86 (#761) : épaisseurs facultatives des parois d'une lucarne (`cheek_thickness`, `front_thickness`, `roof_thickness`) ; un fichier v85 n'a rien à réécrire.
 pub fn v85_to_v86(value: Value) -> Result<Value, FormatError> {
@@ -570,7 +575,7 @@ pub const MIGRATIONS: &[Migration] = &[
     v58_to_v59, v59_to_v60, v60_to_v61, v61_to_v62, v62_to_v63, v63_to_v64, v64_to_v65, v65_to_v66,
     v66_to_v67, v67_to_v68, v68_to_v69, v69_to_v70, v70_to_v71, v71_to_v72, v72_to_v73, v73_to_v74,
     v74_to_v75, v75_to_v76, v76_to_v77, v77_to_v78, v78_to_v79, v79_to_v80, v80_to_v81, v81_to_v82,
-    v82_to_v83, v83_to_v84, v84_to_v85, v85_to_v86,
+    v82_to_v83, v83_to_v84, v84_to_v85, v85_to_v86, v86_to_v87,
 ];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et

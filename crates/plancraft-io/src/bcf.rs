@@ -48,6 +48,8 @@ pub struct Snapshot {
 pub struct Archive {
     pub issues: Vec<Issue>,
     pub snapshots: BTreeMap<String, Snapshot>,
+    /// Captures citées par une remarque et laissées de côté.
+    pub skipped_snapshots: usize,
 }
 
 // --- écriture --------------------------------------------------------------------------------
@@ -570,12 +572,16 @@ pub fn read(bytes: &[u8]) -> Result<Archive, BcfError> {
                 }
             }
             if let Some(f) = vp.text_of("Snapshot") {
+                // Capture absente, d'un autre format, illisible ou trop grande : laissée de côté.
+                out.skipped_snapshots += 1;
                 if let Some(b) = files.get(&format!("{dir}/{f}")) {
-                    if let Some(mt) = media_type(b) {
-                        let id = sha256_hex(b);
+                    let clean = crate::metadata::strip(b, false).ok();
+                    if let Some((mt, b)) = media_type(b).zip(clean) {
+                        out.skipped_snapshots -= 1;
+                        let id = sha256_hex(&b);
                         out.snapshots.entry(id.clone()).or_insert(Snapshot {
                             media_type: mt.to_owned(),
-                            bytes: b.clone(),
+                            bytes: b,
                         });
                         v.snapshot_asset_id = Some(id);
                     }

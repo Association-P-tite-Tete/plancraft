@@ -77,6 +77,7 @@ pub fn run(app: &AppHandle, name: &str) {
             report(app, r);
         }
         "cheatsheet" => cheatsheet(app),
+        "about" => about(app),
         "save" => save(app, |_| {}),
         "save_as" => save_as(app, |_| {}),
         // Ctrl+W : l'onglet de la vue ; le projet seulement s'il ne reste que le plan.
@@ -189,6 +190,15 @@ pub fn open_path(app: &AppHandle, path: &str) {
     }
 }
 
+/// Ouvre un travail mis de côté, après la question si le projet affiché est modifié.
+pub fn open_kept(app: &AppHandle, project_id: String, archive_id: String) {
+    let app2 = app.clone();
+    confirm_close(app, move || {
+        let r = shell(&app2).desktop().open_kept(&project_id, &archive_id);
+        report(&app2, r);
+    });
+}
+
 /// Enregistre ; sans fichier, demande où. `done(true)` une fois enregistré.
 fn save(app: &AppHandle, done: impl FnOnce(bool) + Send + 'static) {
     let s = shell(app);
@@ -229,6 +239,28 @@ fn cheatsheet(app: &AppHandle) {
             }
         });
 }
+
+/// Fenêtre À propos : une seule, remise au premier plan si elle est déjà ouverte.
+fn about(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(ABOUT) {
+        let _ = w.set_focus();
+        return;
+    }
+    let built = tauri::WebviewWindowBuilder::new(
+        app,
+        ABOUT,
+        tauri::WebviewUrl::App("index.html#about".into()),
+    )
+    .title(shell(app).t("about-menu"))
+    .inner_size(380.0, 440.0)
+    .resizable(false);
+    if let Err(e) = crate::below_title_bar(built).build() {
+        eprintln!("fenêtre À propos : {e}");
+    }
+}
+
+/// Étiquette de la fenêtre À propos.
+pub const ABOUT: &str = "about";
 
 fn save_as(app: &AppHandle, done: impl FnOnce(bool) + Send + 'static) {
     let s = shell(app);
@@ -413,7 +445,7 @@ fn ask_recovery(app: &AppHandle, items: Vec<serde_json::Value>, i: usize) {
             let s = shell(&app2);
             match choice {
                 MessageDialogResult::Yes => {
-                    let r = s.desktop().restore_recovery(&id);
+                    let r = s.desktop().restore_recovery(&item);
                     let restored = r.is_ok();
                     report(&app2, r);
                     if restored {
@@ -421,7 +453,7 @@ fn ask_recovery(app: &AppHandle, items: Vec<serde_json::Value>, i: usize) {
                     }
                 }
                 MessageDialogResult::Custom(c) if c == r2 => {
-                    let r = s.desktop().restore_recovery(&id);
+                    let r = s.desktop().restore_recovery(&item);
                     let restored = r.is_ok();
                     report(&app2, r);
                     if restored {
@@ -429,13 +461,13 @@ fn ask_recovery(app: &AppHandle, items: Vec<serde_json::Value>, i: usize) {
                     }
                 }
                 MessageDialogResult::No => {
-                    return compare_then_ask(&app2, Box::new(next), id, name)
+                    return compare_then_ask(&app2, Box::new(next), item, name)
                 }
                 MessageDialogResult::Custom(c) if c == c2 => {
-                    return compare_then_ask(&app2, Box::new(next), id, name)
+                    return compare_then_ask(&app2, Box::new(next), item, name)
                 }
                 MessageDialogResult::Custom(c) if c == d2 => {
-                    return confirm_discard(&app2, Box::new(next), id, name);
+                    return confirm_discard(&app2, Box::new(next), item, name);
                 }
                 _ => {}
             }
@@ -448,7 +480,7 @@ fn ask_recovery(app: &AppHandle, items: Vec<serde_json::Value>, i: usize) {
 fn confirm_discard(
     app: &AppHandle,
     next: Box<dyn FnOnce(&AppHandle) + Send>,
-    id: String,
+    item: serde_json::Value,
     name: String,
 ) {
     let s = shell(app);
@@ -466,7 +498,7 @@ fn confirm_discard(
         .show_with_result(move |choice| {
             let discard = matches!(&choice, MessageDialogResult::Custom(c) if *c == d2);
             if discard || choice == MessageDialogResult::Ok {
-                let r = shell(&app2).desktop().discard_recovery(&id);
+                let r = shell(&app2).desktop().discard_recovery(&item);
                 report(&app2, r);
             }
             next(&app2);
@@ -477,11 +509,11 @@ fn confirm_discard(
 fn compare_then_ask(
     app: &AppHandle,
     next: Box<dyn FnOnce(&AppHandle) + Send>,
-    id: String,
+    item: serde_json::Value,
     name: String,
 ) {
     let s = shell(app);
-    let summary = match s.desktop().compare_recovery(&id) {
+    let summary = match s.desktop().compare_recovery(&item) {
         Ok(Some(c)) => {
             let count = |v: &serde_json::Value| v.as_array().map_or(0, Vec::len).to_string();
             s.fill(
@@ -508,7 +540,7 @@ fn compare_then_ask(
             let s = shell(&app2);
             match choice {
                 MessageDialogResult::Ok => {
-                    let r = s.desktop().restore_recovery(&id);
+                    let r = s.desktop().restore_recovery(&item);
                     let restored = r.is_ok();
                     report(&app2, r);
                     if restored {
@@ -516,7 +548,7 @@ fn compare_then_ask(
                     }
                 }
                 MessageDialogResult::Custom(c) if c == r2 => {
-                    let r = s.desktop().restore_recovery(&id);
+                    let r = s.desktop().restore_recovery(&item);
                     let restored = r.is_ok();
                     report(&app2, r);
                     if restored {
@@ -524,7 +556,7 @@ fn compare_then_ask(
                     }
                 }
                 MessageDialogResult::Custom(c) if c == d2 => {
-                    return confirm_discard(&app2, Box::new(next), id, name);
+                    return confirm_discard(&app2, Box::new(next), item, name);
                 }
                 _ => {}
             }

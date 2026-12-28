@@ -23,6 +23,10 @@ pub trait Env: Send + Sync {
     fn now_millis(&self) -> i64;
     /// 10 octets aléatoires pour un identifiant UUID v7.
     fn random_bytes(&self) -> [u8; 10];
+    /// Système et processeur de l'ordinateur ; `None` pour un hôte qui n'en dit rien (navigateur).
+    fn system(&self) -> Option<String> {
+        None
+    }
     /// Lit un fichier de l'hôte.
     fn read_file(&self, path: &str) -> Result<Vec<u8>, IoError> {
         Err(IoError::unsupported(path))
@@ -63,6 +67,13 @@ pub trait Env: Send + Sync {
         let _ = path;
         None
     }
+    /// Réserve `key` tant que la valeur rendue vit. Libérée par le système quand le programme
+    /// s'arrête, même brutalement. Un hôte dont le stockage ne sert qu'à un programme rend toujours
+    /// une réservation.
+    fn data_lock(&self, key: &str) -> Reservation {
+        let _ = key;
+        Reservation::Held(Arc::new(()))
+    }
     /// Lit une entrée du stockage de l'application.
     fn data_read(&self, key: &str) -> Result<Vec<u8>, IoError> {
         Err(IoError::unsupported(key))
@@ -70,6 +81,12 @@ pub trait Env: Send + Sync {
     /// Entrées directement sous `prefix` (dossier), avec leur taille, triées par clé.
     fn data_list(&self, prefix: &str) -> Result<Vec<(String, u64)>, IoError> {
         Err(IoError::unsupported(prefix))
+    }
+    /// Noms des dossiers directement sous `prefix`. Aucun sur un hôte qui n'en garde pas d'une
+    /// session à l'autre.
+    fn data_folders(&self, prefix: &str) -> Result<Vec<String>, IoError> {
+        let _ = prefix;
+        Ok(Vec::new())
     }
     /// Déplace une entrée vers une clé libre. Un hôte à fichiers le fait sans la lire : une entrée
     /// dont la lecture est refusée se déplace quand même.
@@ -143,6 +160,19 @@ pub fn is_valid_data_key(key: &str) -> bool {
         && key
             .split('/')
             .all(|s| !s.is_empty() && s != "." && s != "..")
+}
+
+/// Réservation d'une clé du stockage de l'application ([`Env::data_lock`]).
+pub type DataLock = Arc<dyn std::any::Any + Send + Sync>;
+
+/// Réponse de l'hôte à une demande de réservation ([`Env::data_lock`]).
+pub enum Reservation {
+    Held(DataLock),
+    /// Un autre programme la tient.
+    Taken,
+    /// Stockage sans réservation (certains disques réseau) : rien ne dit si un autre programme s'en
+    /// sert.
+    Unsupported,
 }
 
 /// Erreur d'accès à un fichier de l'hôte.
@@ -286,6 +316,11 @@ impl Drop for SystemEnv {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Env for SystemEnv {
+    fn system(&self) -> Option<String> {
+        use std::env::consts::{ARCH, OS};
+        Some(format!("{OS} {ARCH}"))
+    }
+
     fn now_millis(&self) -> i64 {
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -332,6 +367,7 @@ impl Env for SystemEnv {
         let shown = path.display().to_string();
         if let Some(dir) = path.parent() {
             crate::fs::create_dir_synced(dir).map_err(|e| crate::fs::io_error(&shown, &e))?;
+            crate::fs::remove_stale_temps(dir);
         }
         crate::fs::write_atomic(&path, bytes).map_err(|e| crate::fs::io_error(&shown, &e))
     }
@@ -361,6 +397,30 @@ impl Env for SystemEnv {
         let projects = dir.join("projects").canonicalize().ok()?;
         let inside = full.strip_prefix(projects).ok()?;
         Some(format!("projects/{}", key(inside)))
+    }
+
+    fn data_lock(&self, key: &str) -> Reservation {
+        // Sans dossier de données, rien n'est écrit.
+        let Ok(path) = self.data_path(key) else {
+            return Reservation::Held(Arc::new(()));
+        };
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        // Le fichier reste après usage : l'effacer laisserait deux programmes réserver chacun le leur.
+        let file = std::fs::File::options()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(path);
+        let Ok(file) = file else {
+            return Reservation::Unsupported;
+        };
+        match file.try_lock() {
+            Ok(()) => Reservation::Held(Arc::new(file)),
+            Err(std::fs::TryLockError::WouldBlock) => Reservation::Taken,
+            Err(std::fs::TryLockError::Error(_)) => Reservation::Unsupported,
+        }
     }
 
     fn data_rename(&self, from: &str, to: &str) -> Result<(), IoError> {
@@ -402,6 +462,24 @@ impl Env for SystemEnv {
         }
         out.sort();
         Ok(out)
+    }
+
+    fn data_folders(&self, prefix: &str) -> Result<Vec<String>, IoError> {
+        // Sans dossier de données, l'hôte ne garde rien.
+        let Ok(dir) = self.data_path(prefix) else {
+            return Ok(Vec::new());
+        };
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(e) => e,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => return Err(crate::fs::io_error(&dir.display().to_string(), &e)),
+        };
+        let folders = entries.flatten().filter(|e| e.path().is_dir());
+        let mut names: Vec<String> = folders
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        Ok(names)
     }
 
     fn data_delete(&self, key: &str) -> Result<(), IoError> {
@@ -498,8 +576,9 @@ pub struct SaveState {
     /// Instant de la première modification non encore écrite en récupération, en ms :
     /// l'intervalle de sauvegarde court à partir de là.
     pub dirty_since_ms: i64,
-    /// La récupération du stockage vient de ce document (écrite par lui, ou reprise).
-    pub owns_recovery: bool,
+    /// Place de la récupération de ce document (écrite par lui, ou reprise), réservée tant qu'il
+    /// est ouvert ; aucune avant sa première sauvegarde automatique.
+    pub recovery: Option<crate::autosave::Held>,
 }
 
 impl SaveState {
@@ -723,6 +802,11 @@ impl Workspace {
     pub fn new_id(&self) -> Uuid {
         let ms = self.env.now_millis().max(0) as u64;
         uuid::Builder::from_unix_timestamp_millis(ms, &self.env.random_bytes()).into_uuid()
+    }
+
+    /// Système de l'hôte, s'il le dit ([`Env::system`]).
+    pub fn system(&self) -> Option<String> {
+        self.env.system()
     }
 
     /// Instant courant en UTC.
@@ -1036,6 +1120,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(ProjectDescribeSchema)?;
     crate::file::register(reg)?;
     crate::autosave::register(reg)?;
+    crate::kept::register(reg)?;
     crate::recovery::register(reg)?;
 
     crate::level::register(reg)?;
@@ -1090,6 +1175,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::visibility::register(reg)?;
     crate::tree::register(reg)?;
     crate::theme::register(reg)?;
+    crate::about::register(reg)?;
     crate::language::register(reg)?;
     crate::prefs::register(reg)?;
     crate::keymap::register(reg)?;

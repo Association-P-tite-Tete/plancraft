@@ -78,6 +78,9 @@ impl Env for Confined {
         self.only(&[Reach::Session], key)?;
         self.host.data_write(key, bytes)
     }
+    fn data_lock(&self, key: &str) -> crate::project::Reservation {
+        self.host.data_lock(key)
+    }
     fn data_read(&self, key: &str) -> Result<Vec<u8>, IoError> {
         self.only(&[Reach::Session, Reach::Draft], key)?;
         self.host.data_read(key)
@@ -85,6 +88,10 @@ impl Env for Confined {
     fn data_list(&self, prefix: &str) -> Result<Vec<(String, u64)>, IoError> {
         self.only(&[Reach::Session, Reach::Draft], prefix)?;
         self.host.data_list(prefix)
+    }
+    fn data_folders(&self, prefix: &str) -> Result<Vec<String>, IoError> {
+        self.only(&[Reach::Session, Reach::Draft], prefix)?;
+        self.host.data_folders(prefix)
     }
     fn data_delete(&self, key: &str) -> Result<(), IoError> {
         self.only(&[Reach::Session], key)?;

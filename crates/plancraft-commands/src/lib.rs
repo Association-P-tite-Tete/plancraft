@@ -34,6 +34,7 @@
 //! assert_eq!(out.output["text"], "salut");
 //! ```
 
+pub mod about;
 pub mod active_tool;
 pub mod annotation;
 pub mod anonymize;
@@ -92,6 +93,7 @@ pub mod ifc_validate;
 pub mod imported;
 pub mod io;
 pub mod issue;
+pub mod kept;
 #[cfg(not(target_arch = "wasm32"))]
 mod keychain;
 pub mod keymap;
@@ -199,7 +201,7 @@ pub use progress::Progress;
 #[cfg(not(target_arch = "wasm32"))]
 pub use project::SystemEnv;
 pub use project::{
-    registry, Document, Env, HttpRequest, HttpResponse, IoError, SaveState, Workspace,
+    registry, Document, Env, HttpRequest, HttpResponse, IoError, Reservation, SaveState, Workspace,
 };
 pub use registry::{schema, AfterMutation, Guard, MetaFn, MetaFromFn, Outcome, Recorder, Registry};
 
@@ -209,6 +211,7 @@ pub use registry::{schema, AfterMutation, Guard, MetaFn, MetaFromFn, Outcome, Re
 pub fn interface_only(name: &str) -> bool {
     [
         recovery::INTERFACE_ONLY,
+        kept::INTERFACE_ONLY,
         prefs::INTERFACE_ONLY,
         keymap::INTERFACE_ONLY,
         assistant::INTERFACE_ONLY,

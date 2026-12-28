@@ -370,6 +370,19 @@ fn parse_jsonl(bytes: &[u8]) -> Result<Vec<Op>, String> {
         .collect()
 }
 
+/// Identifiants des opérations appliquées d'un `history.jsonl` ; une ligne illisible est ignorée.
+pub(crate) fn applied_ids(jsonl: &[u8]) -> std::collections::BTreeSet<String> {
+    #[derive(Deserialize)]
+    struct Id {
+        op_id: String,
+        #[serde(default)]
+        undone: bool,
+    }
+    let ids = jsonl.split(|b| *b == b'\n');
+    let ids = ids.filter_map(|line| serde_json::from_slice::<Id>(line).ok());
+    ids.filter(|op| !op.undone).map(|op| op.op_id).collect()
+}
+
 /// Entrée enregistrée sous la forme d'une version passée de la commande, remise à la forme
 /// courante (S26.4/REQ-09). À compléter quand une commande renomme ou retire un champ d'entrée :
 /// le rejeu et le rétablissement des anciens projets en dépendent.

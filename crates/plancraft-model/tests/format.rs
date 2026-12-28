@@ -2198,6 +2198,7 @@ fn s15_1_toitures_par_pans_v49() {
             position: [4000.0, 1000.0],
             width: 1200.0,
             height: 1000.0,
+            height_follows_bay: false,
             slope_deg: None,
             placement: Default::default(),
             opening_id: None,
@@ -3171,4 +3172,15 @@ fn epaisseurs_de_lucarne_v86() {
     assert_eq!(serde_json::to_value(&d).unwrap(), new);
     let v85 = json!({"levels": []});
     assert_eq!(plancraft_model::v85_to_v86(v85.clone()).unwrap(), v85);
+}
+
+/// Hauteur d'une lucarne qui suit sa fenêtre (format v87) ; une lucarne v86 garde la sienne.
+#[test]
+fn hauteur_de_lucarne_v87() {
+    let old = json!({"id": plancraft_model::ProjectId::from_u128(203), "plane": 0, "kind": "gable", "position": [0.0, 0.0], "width": 1200.0, "height": 700.0});
+    let d: plancraft_model::Dormer = serde_json::from_value(old.clone()).unwrap();
+    assert!(!d.height_follows_bay);
+    assert_eq!(serde_json::to_value(&d).unwrap(), old);
+    let v86 = json!({"levels": []});
+    assert_eq!(plancraft_model::v86_to_v87(v86.clone()).unwrap(), v86);
 }

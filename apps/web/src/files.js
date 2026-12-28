@@ -21,8 +21,9 @@ function projectName(name) {
  * @param storage stockage du navigateur (storage.js)
  * @param onstored appelé quand la liste des projets gardés change
  * @param leave rend `false` si l'utilisateur garde le projet affiché, modifié et non enregistré
+ * @param ongone appelé avec le nom du projet affiché quand un autre onglet vient de le supprimer
  */
-export function pageFiles(app, backend, storage, onstored = () => {}, leave = () => true) {
+export function pageFiles(app, backend, storage, onstored = () => {}, leave = () => true, ongone = () => {}) {
   /** Fichier du disque où enregistrer (sélecteur de fichier) et le document qu'il contient : un
    *  autre projet, créé ou ouvert ensuite, ne doit jamais l'écraser. */
   let target = null;
@@ -364,9 +365,7 @@ export function pageFiles(app, backend, storage, onstored = () => {}, leave = ()
   /** Efface une copie de secours ; `false` si un autre onglet l'a reprise depuis. */
   async function discard(file) {
     const erase = async () => {
-      await storage.remove(file, storage.RESCUE).catch((e) => {
-        if (e?.name !== "NotFoundError") throw e;
-      });
+      await storage.remove(file, storage.RESCUE);
       return true;
     };
     if (!navigator.locks) return erase();
@@ -377,5 +376,29 @@ export function pageFiles(app, backend, storage, onstored = () => {}, leave = ()
     await load(name, await storage.get(name));
   }
 
-  return { run, openStored, load, drop, keep, rescues, resume, discard };
+  /** Supprime un projet gardé dans le navigateur. Affiché ici sans fichier sur le disque, il reste
+   *  ouvert et redevient à enregistrer. */
+  async function removeStored(name) {
+    await storage.remove(name);
+    lost(name);
+    tabs?.postMessage({ removed: name });
+    await onstored();
+  }
+
+  /** La copie `name` n'est plus dans le navigateur : si c'est le projet affiché, il est à enregistrer. */
+  function lost(name) {
+    const { doc, path } = status();
+    if (path !== `/${name}` || target?.doc === doc) return false;
+    backend().raw("web_touch");
+    return true;
+  }
+
+  // Les autres onglets de l'application : un projet supprimé dans l'un peut être affiché dans l'autre.
+  const tabs = globalThis.BroadcastChannel ? new BroadcastChannel("plancraft-stored") : null;
+  tabs?.addEventListener("message", async ({ data }) => {
+    if (lost(data.removed)) ongone(data.removed);
+    await onstored();
+  });
+
+  return { run, openStored, removeStored, load, drop, keep, rescues, resume, discard };
 }

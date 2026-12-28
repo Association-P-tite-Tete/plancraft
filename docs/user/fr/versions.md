@@ -27,7 +27,8 @@ Mac est signé et vérifié par Apple.
 
 ## Où sont vos projets
 
-- **Navigateur** : dans ce navigateur, sur cet appareil. Le bouton **{{t:web-stored}}** les liste.
+- **Navigateur** : dans ce navigateur, sur cet appareil. Le bouton **{{t:web-stored}}** les liste
+  et permet de les supprimer un par un.
   Vos projets ne sont pas envoyés sur un serveur. Effacer les données du navigateur les efface
   aussi : gardez une copie avec **{{t:menu-file-save_as}}**.
 - **Bureau** : dans le fichier `.plancraft` que vous enregistrez, où vous voulez.

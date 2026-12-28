@@ -4,6 +4,7 @@
   "errors": [
     "command_not_found",
     "invalid_input",
+    "recovery_in_use",
     "recovery_not_found",
     "recovery_unreadable"
   ],
@@ -11,9 +12,23 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
+      "preview": {
+        "default": false,
+        "description": "Lire seulement, pour comparer : la récupération reste à reprendre ou à abandonner, et le\ndocument n'est pas marqué modifié.",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
       "project_id": {
         "format": "uuid",
         "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "slot": {
+        "default": 1,
+        "description": "Récupération visée (`recovery.list`) ; absente : la première.",
+        "format": "uint32",
+        "minimum": 1,
+        "type": "integer",
         "x-plancraft-mode": "simple"
       }
     },

@@ -4,6 +4,7 @@
   // et marque le point visé, puis le plan se cadre dessus.
   import { onDestroy } from "svelte";
   import { api, exporter } from "../../../../desktop/ui/src/lib/api.js";
+  import WrittenFile from "../../export/WrittenFile.svelte";
   import { PLAN_VIEW } from "../../rooms/rooms.js";
 
   let { state: app, t, run } = $props();
@@ -110,8 +111,9 @@
       {#if share.cancellable}<button type="button" data-issue-share-cancel onclick={cancel}>{t("export-dialog-cancel")}</button>{/if}
     </p>
   {:else if share?.state === "done"}
-    <p class="share" role="status" data-issue-share-state="done">{t("export-dialog-done", { path: share.path ?? "" })}</p>
+    <div class="share" data-issue-share-state="done"><WrittenFile path={share.path ?? ""} {t} /></div>
   {/if}
+  {#each app?.status?.issue_notes ?? [] as note (note)}<p class="note" role="status" data-issue-note>{note}</p>{/each}
   {#if !issues.length}<p class="empty">{t("issue-panel-empty")}</p>{/if}
   <ul class="list">
     {#each issues as i (i.issue_id)}
@@ -143,5 +145,6 @@
   .meta { color: var(--muted); font-size: 0.923rem; }
   .error { color: var(--warn); margin: 2px 0; }
   .share { display: flex; gap: 6px; align-items: center; margin: 2px 0; }
+  .note { margin: 2px 0; }
   .empty { color: var(--muted); margin: 2px 0; }
 </style>

@@ -1,8 +1,9 @@
 <script>
   // Panneau Désordres (S24.19) : désordres du projet avec gravité, pièce, nombre et vignettes
   // des photos (REQ-09), cadrage au clic (REQ-10), photos déposées (REQ-08, REQ-12) et rapport de visite
-  // (REQ-11). Tout passe par le registre (`defect.*`, `asset.add`, `visit.report`).
+  // (REQ-11). Tout passe par le registre (`defect.*`, `visit.report`).
   import { onDestroy } from "svelte";
+  import WrittenFile from "../../export/WrittenFile.svelte";
   import { api, exporter } from "../../../../desktop/ui/src/lib/api.js";
   import { PLAN_VIEW } from "../../rooms/rooms.js";
   import { PHOTO_TYPES, VISIT_REPORT, SHOWN_PHOTOS, sorted, photoType, photoPath, base64, thumbnails } from "./defects.js";
@@ -17,9 +18,14 @@
   let order = $state(null);
   let over = $state(null);
   let error = $state(null);
+  /** Photos ajoutées dont la position demandée n'a pas pu être gardée. */
+  let noGps = $state(0);
   // À part : la lecture suivante l'efface dès qu'elle réussit.
   let listError = $state(null);
   let report = $state(null);
+  /** La position des photos est retirée à l'ajout, sauf si l'utilisateur la garde. */
+  let keepGps = $state(false);
+  const gps = () => (keepGps ? { keep_gps: true } : {});
   let timer = null;
   let gone = false;
 
@@ -37,8 +43,10 @@
     selected = [];
     over = null;
     error = null;
+    noGps = 0;
     listError = null;
     report = null;
+    keepGps = false;
     images = {};
   });
 
@@ -127,16 +135,11 @@
         bytes = new Uint8Array();
       }
       if (doc !== target) return;
-      const media_type = photoType(bytes);
-      if (!media_type) return refuse();
-      photos.push({ media_type, base64: base64(bytes), name: file.name });
+      if (!photoType(bytes)) return refuse();
+      photos.push(base64(bytes));
     }
     if (!photos.length) return;
-    await run(attach(target, async () => {
-      const asset_ids = [];
-      for (const photo of photos) asset_ids.push((await api.call("asset.add", { doc: target, ...photo })).asset_id);
-      await api.call("defect.update", { doc: target, defect_id: d.defect_id, asset_ids });
-    }));
+    await run(attach(target, () => api.call("defect.update", { doc: target, defect_id: d.defect_id, add_photos_base64: photos, ...gps() })));
   }
 
   /** Fichiers déposés dans le bureau : la commande les lit et vérifie leur contenu. */
@@ -144,13 +147,15 @@
     const target = doc;
     error = null;
     if (!paths.every(photoPath)) return refuse();
-    await run(attach(target, () => api.call("defect.update", { doc: target, defect_id: d.defect_id, add_photos: paths })));
+    await run(attach(target, () => api.call("defect.update", { doc: target, defect_id: d.defect_id, add_photos: paths, ...gps() })));
   }
 
   /** Ajout dans le projet `target` ; son échec ne s'affiche que s'il est encore ouvert. */
   async function attach(target, add) {
+    noGps = 0;
     try {
-      await add();
+      const { photos_without_gps: missing = 0 } = (await add()) ?? {};
+      if (doc === target) noGps = missing;
     } catch (e) {
       if (doc !== target) return;
       error = e?.code === "unsupported_image" ? t("defect-photo-invalid") : (e?.message ?? String(e));
@@ -213,18 +218,20 @@
     <button type="button" data-defect-report disabled={!defects.length || running} onclick={visit}>{t("defect-panel-report")}</button>
   </div>
   {#if error ?? listError}<p class="error" role="alert" data-defect-error>{error ?? listError}</p>{/if}
+  {#if noGps}<p class="report" role="status" data-defect-no-gps>{t("defect-panel-no-gps", { count: noGps })}</p>{/if}
   {#if running}
     <p class="report" role="status" data-defect-report-state="running">
       <progress max="100" value={report.percent ?? 0} aria-label={t("defect-panel-report")}></progress>
       {#if report.cancellable}<button type="button" data-defect-report-cancel onclick={cancel}>{t("export-dialog-cancel")}</button>{/if}
     </p>
   {:else if report?.state === "done"}
-    <p class="report" role="status" data-defect-report-state="done">{t("export-dialog-done", { path: report.path ?? "" })}</p>
+    <div class="report" data-defect-report-state="done"><WrittenFile path={report.path ?? ""} {t} /></div>
   {/if}
   {#if !defects.length}
     <p class="empty">{t("defect-panel-empty")}</p>
   {:else}
     <p class="empty">{t("defect-panel-drop-hint")}</p>
+    <label class="gps"><input type="checkbox" data-defect-keep-gps bind:checked={keepGps} /> {t("defect-panel-keep-gps")}</label>
   {/if}
   <ul class="list">
     {#each shown as d (d.defect_id)}
@@ -300,6 +307,7 @@
   .photo { position: relative; }
   .photo input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
   .photo:focus-within { outline: 2px solid var(--accent); }
+  .gps { display: flex; gap: 6px; align-items: center; min-height: 24px; }
   .error { color: var(--warn); margin: 2px 0; }
   .report { display: flex; gap: 6px; align-items: center; margin: 2px 0; }
   .empty { color: var(--muted); margin: 2px 0; }

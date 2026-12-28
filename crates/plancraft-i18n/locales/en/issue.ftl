@@ -11,3 +11,11 @@ issue-panel-import = Open remarks you received
 issue-panel-empty = No remarks. Share the plan, then open the file you get back here.
 issue-panel-see = Show the remark: { $title }
 issue-panel-missing = The object it points to is no longer in the project.
+issue-panel-skipped-snapshots = { $count ->
+    [one] One snapshot could not be read or is too large. Its remark is kept.
+   *[other] { $count } snapshots could not be read or are too large. Their remarks are kept.
+}
+issue-panel-missing-objects = { $count ->
+    [one] One object targeted by a remark is not in this project. The remark is kept.
+   *[other] { $count } objects targeted by the remarks are not in this project. The remarks are kept.
+}

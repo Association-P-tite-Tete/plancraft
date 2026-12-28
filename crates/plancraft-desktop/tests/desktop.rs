@@ -1304,14 +1304,19 @@ fn s01_7_sauvegarde_automatique_puis_processus_tue() {
     while recovery_files(&dir).is_empty() && start.elapsed().as_secs() < 15 {
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
+    // Encore ouvert là-bas : rien n'est proposé ici.
+    let mut alive = app(&dir);
+    let held = &alive.execute("recovery.list", json!({})).unwrap()["items"][0];
+    assert_eq!(held["in_use"], true);
+    assert!(alive.recoveries().unwrap().is_empty());
+    drop(alive);
     child.kill().unwrap();
     child.wait().unwrap();
     let mut d = app(&dir);
     assert!(d.begin_session(), "arrêt non propre détecté");
     let items = d.recoveries().unwrap();
     assert_eq!(items.len(), 1, "aucune récupération écrite");
-    let id = items[0]["project_id"].as_str().unwrap().to_owned();
-    d.restore_recovery(&id).unwrap();
+    d.restore_recovery(&items[0]).unwrap();
     assert!(d.modified());
     assert_eq!(walls(&mut d).len(), 1);
 }
@@ -1390,17 +1395,24 @@ fn s01_7_restaurer_deux_projets_de_suite() {
     let items = d.recoveries().unwrap();
     assert_eq!(items.len(), 2);
     for i in &items {
-        d.restore_recovery(i["project_id"].as_str().unwrap())
-            .unwrap();
+        d.restore_recovery(i).unwrap();
         assert_eq!(recovery_files(&dir).len(), 2);
     }
     add_wall(&mut d);
-    d.restore_recovery(items[1]["project_id"].as_str().unwrap())
-        .unwrap();
+    d.restore_recovery(&items[1]).unwrap();
     assert_eq!(recovery_files(&dir).len(), 2);
-    let doc = d.doc().unwrap().to_owned();
-    let list = d.execute("archive.list", json!({ "doc": doc })).unwrap();
-    assert_eq!(list["archives"].as_array().unwrap().len(), 1);
+    // Le mur ajouté avant de reprendre le même projet une seconde fois n'est pas perdu : fermer
+    // celui-ci laisse la récupération de l'autre.
+    d.close().unwrap();
+    drop(d);
+    let mut d = app(&dir);
+    let left = d.recoveries().unwrap();
+    assert_eq!(left.len(), 2);
+    let same = left
+        .iter()
+        .find(|i| i["project_id"] == items[1]["project_id"]);
+    d.restore_recovery(same.unwrap()).unwrap();
+    assert_eq!(walls(&mut d).len(), 2);
     // Fermé normalement, comme en quittant : ce projet n'est plus proposé, l'autre si.
     d.close().unwrap();
     drop(d);
@@ -1432,7 +1444,7 @@ fn s25_10_reprise_sans_fichier_connu() {
     let sheet = dir.0.join("donnees").join(format!("recoveries/{id}.json"));
     std::fs::remove_file(&sheet).unwrap();
     std::fs::create_dir(&sheet).unwrap();
-    d.restore_recovery(&id).unwrap();
+    d.restore_recovery(&items[0]).unwrap();
     assert_eq!(walls(&mut d).len(), 1);
     let text = d.status().autosave_warning.expect("avertissement");
     assert!(text.contains("Enregistrer"), "{text}");
@@ -1521,9 +1533,11 @@ fn s25_10_reprise_apres_arret_brutal() {
     assert!(d.begin_session(), "arrêt non propre détecté");
     let items = d.recoveries().unwrap();
     assert_eq!(items.len(), 1);
-    let id = items[0]["project_id"].as_str().unwrap().to_owned();
     // Comparer : un mur seulement dans la récupération, rien d'ouvert ni de retiré.
-    let cmp = d.compare_recovery(&id).unwrap().expect("fichier d'origine");
+    let cmp = d
+        .compare_recovery(&items[0])
+        .unwrap()
+        .expect("fichier d'origine");
     assert_eq!(
         cmp["unmatched"]["ours"].as_array().unwrap().len(),
         1,
@@ -1532,13 +1546,49 @@ fn s25_10_reprise_apres_arret_brutal() {
     assert!(d.doc().is_none());
     assert_eq!(d.recoveries().unwrap().len(), 1);
     // Restaurer : projet modifié, lié au fichier, fichier inchangé.
-    d.restore_recovery(&id).unwrap();
+    d.restore_recovery(&items[0]).unwrap();
     assert!(d.modified());
     assert_eq!(d.path().as_deref(), Some(p));
     assert_eq!(walls(&mut d).len(), 1);
     assert_eq!(std::fs::read(&path).unwrap(), saved);
     d.end_session();
     assert!(!dir.0.join("donnees/session.lock").exists());
+}
+
+/// Comparer ne prend pas la récupération, même sur un stockage sans réservation : « Restaurer » et
+/// « Abandonner » la trouvent encore ensuite.
+#[test]
+fn comparer_laisse_la_recuperation_a_sa_place() {
+    for restore in [true, false] {
+        let dir = Dir::new(&format!("comparer-{restore}"));
+        std::fs::create_dir_all(dir.0.join("donnees")).unwrap();
+        std::fs::write(dir.0.join("donnees/locks"), "").unwrap();
+        let path = dir.0.join("maison.plancraft");
+        {
+            let mut d = app(&dir);
+            d.begin_session();
+            d.execute("autosave.configure", json!({ "interval_s": 1 }))
+                .unwrap();
+            d.new_project("Maison").unwrap();
+            d.save(Some(path.to_str().unwrap())).unwrap();
+            let doc = d.doc().unwrap().to_owned();
+            d.execute("level.create", json!({"doc": doc, "name": "Étage", "kind": "storey", "storey_height": 2500, "floor_thickness": 200}))
+                .unwrap();
+            // Sans réservation, elle porte un numéro à elle.
+            wait_for("récupération écrite", || {
+                !d.recoveries().unwrap().is_empty()
+            });
+        }
+        let mut d = app(&dir);
+        let items = d.recoveries().unwrap();
+        assert!(d.compare_recovery(&items[0]).unwrap().is_some());
+        assert_eq!(d.recoveries().unwrap(), items);
+        if restore {
+            d.restore_recovery(&items[0]).unwrap();
+        } else {
+            d.discard_recovery(&items[0]).unwrap();
+        }
+    }
 }
 
 /// S25.9 : double-clic et dépôt passent par `file.open_any` (REQ-02, REQ-04, REQ-07, REQ-08).

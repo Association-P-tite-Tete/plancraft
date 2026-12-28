@@ -44,7 +44,10 @@ Crack, damp, damaged wood: note them on the plan during the visit.
 2. Select the marker to choose its type and its severity from 1 to 3, and to write a comment in
    **{{t:panel-inspector-name}}**.
 3. Open the **{{t:panel-defects-name}}** panel with the + button of the right column. It lists the
-   markers; drop a photo on a row to add it.
+   markers; drop a photo on a row to add it. Its GPS
+   position and file name do not go into the project; tick **{{t:defect-panel-keep-gps}}** first to
+   keep the position (JPEG photos only). Undoing that addition is not enough to remove the position
+   from the saved file: it stays there as long as the addition can be redone.
 4. **{{t:defect-panel-report}}** produces a PDF with the marked plan and the list.
 
 Copying a wall does not copy its markers.

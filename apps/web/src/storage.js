@@ -63,10 +63,12 @@ export async function changedAt(name, from = DIR) {
   return (await (await dir.getFileHandle(name)).getFile()).lastModified;
 }
 
-/** Efface `name`. */
+/** Efface `name` ; déjà effacé, par un autre onglet par exemple : rien à faire. */
 export async function remove(name, from = DIR) {
   const dir = await folder(from);
-  await dir?.removeEntry(name);
+  await dir?.removeEntry(name).catch((e) => {
+    if (e?.name !== "NotFoundError") throw e;
+  });
 }
 
 /** Nom de fichier sûr pour un projet. */

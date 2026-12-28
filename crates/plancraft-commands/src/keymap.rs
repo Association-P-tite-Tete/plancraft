@@ -62,11 +62,13 @@ pub const LANGUAGES: &[MenuItem] = &[
     ("language:en", "prefs-language-name-en", None),
 ];
 /// Menu Aide : guide embarqué (S25.4 ; F1 est lue par la vue et les panneaux, qui donnent le
-/// contexte), aide-mémoire des raccourcis (S25.3), rapports d'incident (S25.10).
+/// contexte), aide-mémoire des raccourcis (S25.3), rapports d'incident (S25.10), À propos. Sous macOS,
+/// À propos est dans le menu de l'application.
 pub const HELP: &[MenuItem] = &[
     ("help", "menu-help-guide", None),
     ("cheatsheet", "keymap-cheatsheet", None),
     ("crash_reports", "crash-menu", None),
+    ("about", "about-menu", None),
 ];
 
 /// Entrées de menu par rubrique (clé du titre), dans l'ordre des menus.

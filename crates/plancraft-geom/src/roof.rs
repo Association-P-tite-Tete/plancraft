@@ -3428,6 +3428,57 @@ struct Bay {
     below: bool,
     /// Monte assez dans la lucarne pour en être la baie.
     crowned: bool,
+    /// Altitude du haut de l'ouverture, coffre extérieur compris.
+    full: f64,
+}
+
+/// Façade d'une lucarne au-dessus de sa fenêtre, en mm : linteau et sablière. Choix du projet, d'après
+/// les croquis cotés de la fiche conseil C11 (2020) de l'UDAP de Savoie et Haute-Savoie, indicative : la
+/// fenêtre y monte jusque sous la pièce de bois du haut.
+const ABOVE_BAY: f64 = 200.0;
+/// Jeu, en mm, entre la fenêtre et le dessous d'un petit toit épais.
+const UNDER_ROOF: f64 = 50.0;
+/// Jeu, en mm, derrière la face intérieure du mur où la baie reste dégagée.
+const INSIDE: f64 = 10.0;
+
+/// Hauteur de la lucarne pendante `d` juste au-dessus des baies du mur qui montent dans elle ; `None` si
+/// aucune n'y monte, ou si sa forme a ses propres proportions.
+pub fn bay_height(
+    p: &Project,
+    level: &Level,
+    d: &plancraft_model::Dormer,
+    pan: &Pan,
+    e: &OutlineEdge,
+) -> Option<f64> {
+    let shaped = matches!(d.kind, DormerKind::Oculus | DormerKind::Vent);
+    if shaped || d.placement != DormerPlacement::Hanging {
+        return None;
+    }
+    let mut bays = crowned_bays(p, level, d, pan, e);
+    bays.retain(|b| b.crowned);
+    let top = bays.iter().map(|b| b.full).max_by(f64::total_cmp)?;
+    let beta = (d.slope_deg).unwrap_or_else(|| dormer_slope(d.kind, pan.slope_deg));
+    let rise = beta.to_radians().tan();
+    let roof = d.roof_thickness.unwrap_or(0.0) / beta.to_radians().cos();
+    let above = top + ABOVE_BAY.max(roof + UNDER_ROOF);
+    // Dans un mur épais, le pan rattrape la lucarne avant la face intérieure : elle monte assez pour que
+    // la baie reste dégagée sur toute sa largeur.
+    let (dir, inward) = e.frame();
+    let through = bays
+        .iter()
+        .flat_map(|b| b.s.map(|s| (s, b.depths[1] + INSIDE)));
+    let through = through.map(|(s, deep)| {
+        let q = [0, 1].map(|k| d.position[k] + dir[k] * s + inward[k] * deep);
+        let gain = match d.kind {
+            DormerKind::Shed | DormerKind::Trapezoid => deep * rise,
+            DormerKind::Reverse => -deep * rise,
+            DormerKind::Arched => 0.0,
+            _ => (d.width / 2.0 - s.abs()).max(0.0) * rise,
+        };
+        pan.top(q) - gain
+    });
+    let z = through.fold(above, f64::max);
+    Some(((z - pan.top(d.position)) * 10.0).round() / 10.0)
 }
 
 /// Baies du mur de façade qui montent au-dessus du pan, au droit de la lucarne. Porte, fenêtre ou
@@ -3499,6 +3550,7 @@ fn crowned_bays(
                 wall: *wall,
                 below: level.elevation + o.sill < base,
                 crowned: top >= foot + DORMER_BAY_RISE,
+                full: top.max(level.elevation + o.top()),
             });
         }
     }

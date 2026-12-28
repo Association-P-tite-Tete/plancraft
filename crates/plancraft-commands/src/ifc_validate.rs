@@ -71,10 +71,8 @@ impl Query<Workspace> for IfcValidate {
                 .map_err(|e| e.into_command_error())?,
             (Some(doc), None) => {
                 let d = ws.doc(doc)?;
-                let options = plancraft_io::ifc::Options {
-                    timestamp: ws.now().0.trim_end_matches('Z').to_owned(),
-                    ..Default::default()
-                };
+                let every = plancraft_io::ifc::Category::ALL.into_iter().collect();
+                let options = crate::io::ifc_options(ws, &d.project, every);
                 plancraft_io::ifc::write(&d.project, &options, &mut |_, _| {})
                     .text
                     .into_bytes()

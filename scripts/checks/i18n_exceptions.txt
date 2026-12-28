@@ -21,6 +21,10 @@ crates/plancraft-bench/src/immeuble.rs
 # Identifiants de licence SPDX : codes, jamais traduits.
 crates/plancraft-io/src/registry.rs | MIT OR Apache-2.0
 crates/plancraft-commands/src/library.rs | MIT OR Apache-2.0
+crates/plancraft-commands/src/about.rs | MIT OR Apache-2.0
+
+# Nom propre de l'association qui édite le logiciel : jamais traduit.
+crates/plancraft-commands/src/about.rs | P'tite Tête
 
 # Étiquettes de débogage des ressources graphiques (wgpu) : visibles seulement dans les outils
 # de profilage du GPU.

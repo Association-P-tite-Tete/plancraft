@@ -82,5 +82,186 @@
         </partOf>
       </requirements>
     </specification>
+    <!-- S12.19 : toitures, garde-corps, revêtements, mobilier et équipements. -->
+    <specification name="Toitures contenues dans un étage" ifcVersion="IFC4">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCROOF</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <partOf relation="IFCRELCONTAINEDINSPATIALSTRUCTURE" cardinality="required">
+          <entity><name><simpleValue>IFCBUILDINGSTOREY</simpleValue></name></entity>
+        </partOf>
+      </requirements>
+    </specification>
+    <specification name="Garde-corps avec hauteur" ifcVersion="IFC4">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCRAILING</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Representation</simpleValue></name></attribute>
+        <attribute cardinality="required"><name><simpleValue>PredefinedType</simpleValue></name></attribute>
+        <property cardinality="required">
+          <propertySet><simpleValue>Pset_RailingCommon</simpleValue></propertySet>
+          <baseName><simpleValue>Height</simpleValue></baseName>
+        </property>
+      </requirements>
+    </specification>
+    <specification name="Revêtements typés" ifcVersion="IFC4">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCCOVERING</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Representation</simpleValue></name></attribute>
+        <attribute cardinality="required"><name><simpleValue>PredefinedType</simpleValue></name></attribute>
+      </requirements>
+    </specification>
+    <specification name="Mobilier avec forme" ifcVersion="IFC4">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCFURNITURE</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Representation</simpleValue></name></attribute>
+      </requirements>
+    </specification>
+    <specification name="Sanitaires typés" ifcVersion="IFC4">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCSANITARYTERMINAL</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Representation</simpleValue></name></attribute>
+        <attribute cardinality="required"><name><simpleValue>PredefinedType</simpleValue></name></attribute>
+      </requirements>
+    </specification>
+    <specification name="Prises typées" ifcVersion="IFC4">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCOUTLET</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Representation</simpleValue></name></attribute>
+        <attribute cardinality="required"><name><simpleValue>PredefinedType</simpleValue></name></attribute>
+      </requirements>
+    </specification>
+    <specification name="Appareillage typé" ifcVersion="IFC4">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCSWITCHINGDEVICE</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Representation</simpleValue></name></attribute>
+        <attribute cardinality="required"><name><simpleValue>PredefinedType</simpleValue></name></attribute>
+      </requirements>
+    </specification>
+    <specification name="Luminaires typés" ifcVersion="IFC4">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCLIGHTFIXTURE</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Representation</simpleValue></name></attribute>
+        <attribute cardinality="required"><name><simpleValue>PredefinedType</simpleValue></name></attribute>
+      </requirements>
+    </specification>
+    <specification name="Canalisations avec diamètre" ifcVersion="IFC4">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCPIPESEGMENT</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Representation</simpleValue></name></attribute>
+        <property cardinality="required">
+          <propertySet><simpleValue>Pset_PipeSegmentTypeCommon</simpleValue></propertySet>
+          <baseName><simpleValue>NominalDiameter</simpleValue></baseName>
+        </property>
+      </requirements>
+    </specification>
+    <specification name="Électroménager typé" ifcVersion="IFC4">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCELECTRICAPPLIANCE</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Representation</simpleValue></name></attribute>
+        <attribute cardinality="required"><name><simpleValue>PredefinedType</simpleValue></name></attribute>
+      </requirements>
+    </specification>
+    <specification name="Émetteurs de chaleur typés" ifcVersion="IFC4">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCSPACEHEATER</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Representation</simpleValue></name></attribute>
+        <attribute cardinality="required"><name><simpleValue>PredefinedType</simpleValue></name></attribute>
+      </requirements>
+    </specification>
+    <specification name="Chaudières typées" ifcVersion="IFC4">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCBOILER</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Representation</simpleValue></name></attribute>
+        <attribute cardinality="required"><name><simpleValue>PredefinedType</simpleValue></name></attribute>
+      </requirements>
+    </specification>
+    <specification name="Pompes à chaleur typées" ifcVersion="IFC4">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCUNITARYEQUIPMENT</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Representation</simpleValue></name></attribute>
+        <attribute cardinality="required"><name><simpleValue>PredefinedType</simpleValue></name></attribute>
+      </requirements>
+    </specification>
+    <specification name="Ballons typés" ifcVersion="IFC4">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCTANK</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Representation</simpleValue></name></attribute>
+        <attribute cardinality="required"><name><simpleValue>PredefinedType</simpleValue></name></attribute>
+      </requirements>
+    </specification>
+    <specification name="Caissons de ventilation typés" ifcVersion="IFC4">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCFAN</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Representation</simpleValue></name></attribute>
+        <attribute cardinality="required"><name><simpleValue>PredefinedType</simpleValue></name></attribute>
+      </requirements>
+    </specification>
+    <specification name="Bouches et entrées d'air typées" ifcVersion="IFC4">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCAIRTERMINAL</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Representation</simpleValue></name></attribute>
+        <attribute cardinality="required"><name><simpleValue>PredefinedType</simpleValue></name></attribute>
+      </requirements>
+    </specification>
+    <!-- S12.20 : lucarnes et fenêtres de toit. -->
+    <specification name="Lucarnes rangées dans leur toiture" ifcVersion="IFC4">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCELEMENTASSEMBLY</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>ObjectType</simpleValue></name></attribute>
+        <partOf relation="IFCRELAGGREGATES" cardinality="required">
+          <entity><name><simpleValue>IFCROOF</simpleValue></name></entity>
+        </partOf>
+      </requirements>
+    </specification>
+    <specification name="Fenêtres de toit dans leur percement" ifcVersion="IFC4">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity>
+          <name><simpleValue>IFCWINDOW</simpleValue></name>
+          <predefinedType><simpleValue>SKYLIGHT</simpleValue></predefinedType>
+        </entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>ObjectType</simpleValue></name></attribute>
+        <attribute cardinality="required"><name><simpleValue>OverallWidth</simpleValue></name></attribute>
+        <attribute cardinality="required"><name><simpleValue>OverallHeight</simpleValue></name></attribute>
+        <attribute cardinality="required"><name><simpleValue>Representation</simpleValue></name></attribute>
+        <partOf relation="IFCRELVOIDSELEMENT IFCRELFILLSELEMENT" cardinality="required">
+          <entity><name><simpleValue>IFCSLAB</simpleValue></name></entity>
+        </partOf>
+      </requirements>
+    </specification>
   </specifications>
 </ids>

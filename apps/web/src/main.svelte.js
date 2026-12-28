@@ -59,6 +59,7 @@ async function start() {
     rescue: null,
     projects: [],
     onopenstored: null,
+    onremovestored: null,
     ondropfiles: null,
     leave: null,
     dialog: null,
@@ -81,7 +82,10 @@ async function start() {
   window.addEventListener("beforeunload", (e) => {
     if (props.backend?.raw("ui_state").status.modified) e.preventDefault();
   });
-  const files = pageFiles(app, () => props.backend, storage, stored, props.leave);
+  const files = pageFiles(app, () => props.backend, storage, stored, props.leave, (name) => {
+    props.backend.changed();
+    shell?.storedGone(name);
+  });
   const raw = (name, args) => props.backend.raw(name, args);
   const openWorker = () => new Worker(new URL("./export.worker.js", import.meta.url), { type: "module" });
   const printer = pagePrinter(app, raw, { module, openWorker });
@@ -91,7 +95,7 @@ async function start() {
     file: files.run,
     openRecent: (path) => files.openStored(path.replace(/^\//, "")),
     // Sans projet (écran d'accueil), rien à exporter ni à imprimer, comme au bureau.
-    dialog: (name) => (props.dialog = props.backend.raw("ui_state").status.project ? name : null),
+    dialog: (name) => (props.dialog = name === "about" || props.backend.raw("ui_state").status.project ? name : null),
     exportFile: printer.exportFile,
     cancelExport: printer.cancelExport,
     print: printer.print,
@@ -117,6 +121,7 @@ async function start() {
       }),
   };
   props.onopenstored = (name) => files.openStored(name).then(() => props.backend.changed());
+  props.onremovestored = (name) => files.removeStored(name).then(() => props.backend.changed());
   // S25.9/REQ-07, REQ-10 : fichiers déposés, un `file.open_any` chacun.
   props.ondropfiles = (list) =>
     files.drop(list).then((results) => {

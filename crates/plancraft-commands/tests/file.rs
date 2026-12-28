@@ -30,7 +30,7 @@ impl Env for TestEnv {
     }
 }
 
-const PNG: &[u8] = b"\x89PNG\r\n\x1a\nphoto de test";
+const PNG: &[u8] = b"\x89PNG\x0d\x0a\x1a\x0a\x00\x00\x00\x0dIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x00\x00\x00\x00:~\x9bU\x00\x00\x00\x0aIDATx\x9cc`\x00\x00\x00\x02\x00\x01H\xaf\xa4q\x00\x00\x00\x00IEND\xaeB`\x82";
 
 struct T {
     reg: Registry<Workspace>,
@@ -171,10 +171,7 @@ fn req07_archive_corrompue() {
     let (_, path, _) = t.saved_with_photo();
     let mut bytes = std::fs::read(&path).unwrap();
     // Modifie un octet du contenu de la photo (stockée sans compression)
-    let i = bytes
-        .windows(13)
-        .position(|w| w == b"photo de test")
-        .unwrap();
+    let i = bytes.windows(4).position(|w| w == b"IDAT").unwrap();
     bytes[i] ^= 0x20;
     let bad = t.path("abime.plancraft");
     std::fs::write(&bad, bytes).unwrap();
@@ -265,12 +262,12 @@ fn req10_ressource_retiree_non_enregistree_et_annulation() {
         1
     );
     // Annulation d'un ajout : la référence disparaît
-    let b64 = base64::engine::general_purpose::STANDARD.encode(b"autre image");
+    let b64 = base64::engine::general_purpose::STANDARD.encode(b"<svg/>");
     let add = t
         .reg
         .execute(
             "asset.add",
-            json!({"doc": doc, "base64": b64, "media_type": "image/jpeg"}),
+            json!({"doc": doc, "base64": b64, "media_type": "image/svg+xml"}),
             &mut t.ws,
         )
         .unwrap();

@@ -45,8 +45,8 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Domaine | Commandes |
 | --- | --- |
 | Annotation (`annotation.*`) | [`annotation.delete`](#annotationdelete), [`annotation.leader`](#annotationleader), [`annotation.list`](#annotationlist), [`annotation.restore`](#annotationrestore), [`annotation.text`](#annotationtext), [`annotation.update`](#annotationupdate) |
-| Application (`app.*`) | [`app.language.get`](#applanguageget), [`app.language.set`](#applanguageset) |
-| Archives (`archive.*`) | [`archive.list`](#archivelist), [`archive.restore`](#archiverestore) |
+| Application (`app.*`) | [`app.about`](#appabout), [`app.language.get`](#applanguageget), [`app.language.set`](#applanguageset) |
+| Archives (`archive.*`) | [`archive.delete`](#archivedelete), [`archive.kept`](#archivekept), [`archive.list`](#archivelist), [`archive.restore`](#archiverestore) |
 | Ressources (`asset.*`) | [`asset.add`](#assetadd), [`asset.remove`](#assetremove), [`asset.thumbnail`](#assetthumbnail) |
 | Assistant intégré (`assistant.*`) | [`assistant.ask`](#assistantask), [`assistant.configure`](#assistantconfigure), [`assistant.providers`](#assistantproviders), [`assistant.test`](#assistanttest) |
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
@@ -356,8 +356,56 @@ projet.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `app.about` | read | Donne la version de PlanCraft, son éditeur, sa licence et l'adresse de son site. |
 | `app.language.get` | read | Donne la langue active de l'interface et les langues livrées. |
 | `app.language.set` | session | Change la langue de l'interface, appliquée tout de suite et gardée dans les préférences de l'utilisateur (jamais dans le projet). |
+
+### `app.about`
+
+**read** : Donne la version de PlanCraft, son éditeur, sa licence et l'adresse de son site.
+
+- En bref : entrée `{}` ; sortie `{name, version, system?, summary, publisher, license, site}` ; lecture
+- `summary` est la ligne à joindre à un signalement (« PlanCraft 0.0.4 (macos aarch64) ») ; `system` manque dans un navigateur
+- Affiché par « À propos de PlanCraft » : menu PlanCraft sur Mac, menu Aide ailleurs, barre des fichiers de la page web
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `license` | texte | oui | Licence, au format SPDX. |
+| `name` | texte | oui | Nom du logiciel. |
+| `publisher` | texte | oui | Association qui édite le logiciel. |
+| `site` | texte | oui | Adresse du site. |
+| `summary` | texte | oui | Ligne à copier dans un signalement : nom, version et système. |
+| `system` | texte ou `null` | non | Système et processeur ; absent dans un navigateur. |
+| `version` | texte | oui | Numéro de version. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command app.about '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "license": "MIT OR Apache-2.0",
+  "name": "PlanCraft",
+  "publisher": "P'tite Tête",
+  "site": "https://plancraft.ptitetete.org",
+  "summary": "PlanCraft 0.0.3",
+  "version": "0.0.3"
+}
+```
+
+Schéma : [`commands/app.about.schema.json`](commands/app.about.schema.json)
 
 ### `app.language.get`
 
@@ -444,8 +492,79 @@ Voir aussi le domaine `autosave` : même stockage.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `archive.delete` | session | Supprime définitivement une archive d'un projet. |
+| `archive.kept` | read | Liste le travail mis de côté de tous les projets : récupérations abandonnées ou jamais reprises. |
 | `archive.list` | read | Liste les versions précédentes du projet (archives datées) avec date et taille. |
 | `archive.restore` | session | Ouvre une archive datée ou la sauvegarde de récupération comme nouveau document. |
+
+### `archive.delete`
+
+**session** : Supprime définitivement une archive d'un projet.
+
+- En bref : entrée `{project_id, archive_id}` ; sortie `{}` ; supprime le fichier, sans annulation ; une archive déjà supprimée n'est pas une erreur ; `archive_not_found` si l'identifiant n'en est pas un ; interface et CLI seulement, l'écran demande une confirmation
+- Story : S25.10
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `archive_id` | texte | oui | Archive de `archive.kept` ou `archive.list`. |
+| `project_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `archive_not_found`, `command_not_found`, `invalid_input`, `io_error`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command archive.delete '{"archive_id":"001796630400000-kept","project_id":"018f0000-0000-7000-8000-000000000001"}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/archive.delete.schema.json`](commands/archive.delete.schema.json)
+
+### `archive.kept`
+
+**read** : Liste le travail mis de côté de tous les projets : récupérations abandonnées ou jamais reprises.
+
+- En bref : entrée `{}` ; sortie `{items: [{project_id, archive_id, name, at, bytes, unreadable?}]}`, du plus récent au plus ancien : récupérations abandonnées ou jamais reprises de tous les projets, sans ouvrir de projet ; `archive.restore` les rouvre ; vide dans le navigateur, qui garde ses copies autrement ; lecture seule
+- Story : S25.10
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `items` | tableau de KeptArchive | oui | Du plus récent au plus ancien. |
+
+Erreurs : `command_not_found`, `invalid_input`, `io_error`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command archive.kept '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "items": []
+}
+```
+
+Schéma : [`commands/archive.kept.schema.json`](commands/archive.kept.schema.json)
 
 ### `archive.list`
 
@@ -474,15 +593,16 @@ Schéma : [`commands/archive.list.schema.json`](commands/archive.list.schema.jso
 
 **session** : Ouvre une archive datée ou la sauvegarde de récupération comme nouveau document.
 
-- En bref : entrée `{doc, archive_id}` (`recovery` pour la récupération) ; sortie `{doc, warnings}` : nouveau document ; une archive datée s'ouvre sans fichier, la récupération reprend le fichier du projet ; `io_error` si le stockage refuse la lecture
+- En bref : entrée `{doc, archive_id}`, ou `{project_id, archive_id}` pour un projet qui n'est pas ouvert ; `recovery`, `recovery-2`… pour une récupération, avec `doc` seulement (`invalid_input` sinon) ; sortie `{doc, warnings}` : nouveau document ; une archive datée s'ouvre sans fichier, la récupération reprend le fichier du projet ; `recovery_in_use` si un autre programme la tient ; `io_error` si le stockage refuse la lecture
 - Story : S01.7
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `archive_id` | texte | oui | Archive (`archive.list`) ou `recovery` pour la sauvegarde de récupération. |
-| `doc` | texte | oui | Document dont on ouvre une archive. |
+| `archive_id` | texte | oui | Archive (`archive.list`), ou identifiant donné par l'avertissement `recovery_available` (`recovery`, `recovery-2`…) pour une sauvegarde de récupération, avec `doc` seulement. |
+| `doc` | texte ou `null` | non | Document dont on ouvre une archive ; sinon `project_id`. |
+| `project_id` | texte ou `null` | non | Projet dont on ouvre une archive sans qu'il soit ouvert (`archive.kept`). |
 
 Sortie :
 
@@ -491,7 +611,7 @@ Sortie :
 | `doc` | texte | oui | Nouveau document ouvert depuis l'archive. |
 | `warnings` | tableau de Warning | oui |  |
 
-Erreurs : `archive_not_found`, `command_not_found`, `doc_not_found`, `file_corrupted`, `invalid_input`, `invalid_project`, `io_error`, `schema_too_new`.
+Erreurs : `archive_not_found`, `command_not_found`, `doc_not_found`, `file_corrupted`, `invalid_input`, `invalid_project`, `io_error`, `recovery_in_use`, `schema_too_new`.
 
 Schéma : [`commands/archive.restore.schema.json`](commands/archive.restore.schema.json)
 
@@ -511,8 +631,11 @@ l'archive tant que le projet la référence.
 
 **write** : Ajoute une ressource (image, PDF, modèle) au projet, stockée une seule fois.
 
-- En bref : entrée `{doc, media_type, name?}` et une source : `path`, `base64` ou `blob` (empreinte d'une ressource déjà chargée) ; types : `image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`, `application/pdf`, `model/gltf-binary` ; sortie `{asset_id}` ; inverse : `asset.remove`
-- Erreurs : `doc_not_found`, `asset_too_large` (200 Mio par défaut), `unsupported_media_type`, `asset_not_found`, `file_not_found`, `io_error`
+- En bref : entrée `{doc, media_type, name?, keep_gps?}` et une source : `path`, `base64` ou `blob` (empreinte d'une ressource déjà chargée) ; types : `image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`, `application/pdf`, `model/gltf-binary` ; sortie `{asset_id}` ; inverse : `asset.remove`
+- Une image PNG, JPEG ou WebP entre sans ce que l'appareil ou le logiciel y a noté (position, date, modèle, auteur, commentaire, miniature, données après la fin), ses pixels à l'identique ; restent l'orientation, les couleurs et la résolution. `asset_id` est l'empreinte de ce contenu : l'original n'est ni dans le projet, ni dans son historique. `keep_gps: true` garde la position d'un JPEG. `underlay.import`, `material.create`, `diagnostic.add` et `bcf.import` font de même, sans `keep_gps`
+- Taille admise d'une image : 512 Mio une fois décodée dans son propre format, soit 178 millions de pixels en couleur, 134 avec transparence, 536 en niveaux de gris, deux fois moins en 16 bits par couleur. Au-delà, chaque commande qui lit une image répond `image_too_many_pixels` : réduire ses dimensions ou la convertir en niveaux de gris
+- Limites : `name` est gardé tel quel, ne pas y mettre l'adresse ou le client ; un PDF, un SVG et les images contenues dans un modèle 3D ne changent pas, ni les ressources d'un projet déjà enregistré (`blob`)
+- Erreurs : `doc_not_found`, `asset_too_large` (200 Mio par défaut), `unsupported_media_type`, `unsupported_image` (déclarée PNG, JPEG ou WebP mais illisible ou coupée), `image_too_many_pixels` (`width`, `height`, `max_megapixels`, `grey` si elle est déjà en niveaux de gris) ; `path` vide et `named: false` pour une image sans nom, `asset_not_found`, `file_not_found`, `io_error`
 - Story : S01.2
 
 Entrée :
@@ -522,17 +645,18 @@ Entrée :
 | `base64` | texte ou `null` | non | Contenu encodé en base64 (RFC 4648). |
 | `blob` | texte ou `null` | non | Ressource déjà chargée dans le document (son empreinte) : sert à l'annulation de `asset.remove`. |
 | `doc` | texte | oui | Document visé. |
+| `keep_gps` | booléen | non | Garder la position GPS d'une photo JPEG ; retirée par défaut. La date, l'appareil et les commentaires d'une image partent toujours. |
 | `media_type` | texte | oui | Type de média : `image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`, `application/pdf` ou `model/gltf-binary`. |
-| `name` | texte ou `null` | non | Nom d'origine, pour l'affichage. |
+| `name` | texte ou `null` | non | Nom affiché, gardé tel quel dans le projet et son historique : ne pas y mettre l'adresse ou le client. |
 | `path` | texte ou `null` | non | Fichier de l'hôte à importer. |
 
 Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `asset_id` | texte | oui | Identifiant de la ressource : empreinte SHA-256 du contenu. |
+| `asset_id` | texte | oui | Identifiant de la ressource : empreinte SHA-256 du contenu gardé dans le projet. |
 
-Erreurs : `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `unsupported_media_type`.
+Erreurs : `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `image_too_many_pixels`, `invalid_input`, `io_error`, `unsupported_image`, `unsupported_media_type`.
 
 Schéma : [`commands/asset.add.schema.json`](commands/asset.add.schema.json)
 
@@ -565,7 +689,7 @@ Schéma : [`commands/asset.remove.schema.json`](commands/asset.remove.schema.jso
 
 - En bref : lecture (S24.19) ; entrée `{doc, asset_id, size_px?: 64|128|256}` (128 par défaut) ; sortie `{asset_id, png_base64, width, height}` : image réduite, grand côté à `size_px` au plus, proportions gardées, redressée d'après l'orientation notée par l'appareil photo ; une image plus petite garde sa taille
 - Sert les vignettes du panneau Désordres, au bureau et dans le navigateur
-- Erreurs : `asset_not_found`, `unsupported_image` (PDF, modèle 3D ou image illisible), `invalid_input` (`size_px`)
+- Erreurs : `asset_not_found`, `unsupported_image` (PDF, modèle 3D ou image illisible), `image_too_many_pixels` (voir `asset.add`), `invalid_input` (`size_px`)
 - Story : S24.19
 
 Entrée :
@@ -585,7 +709,7 @@ Sortie :
 | `png_base64` | texte | oui | Image PNG en base64, aux proportions de l'original et redressée (orientation EXIF). |
 | `width` | entier (min 0) | oui | Largeur de la vignette, en pixels. |
 
-Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `unsupported_image`.
+Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `image_too_many_pixels`, `invalid_input`, `unsupported_image`.
 
 Exemple :
 
@@ -887,8 +1011,13 @@ Schéma : [`commands/assistant.test.schema.json`](commands/assistant.test.schema
 Rangées dans le stockage de l'application fourni par l'hôte (`Env::data_*` ; dossier de données
 de l'application sur le bureau, `PLANCRAFT_DATA_DIR` pour le changer), par projet :
 `projects/<project_id>/recovery.plancraft` et `projects/<project_id>/archives/<ms>.plancraft`.
+Un projet ouvert plusieurs fois, dans un programme ou dans plusieurs (application et serveur MCP), a
+une récupération par document : `recovery-2.plancraft`, `recovery-3.plancraft`… Chacune est réservée
+par un verrou du système, `locks/<project_id>.<n>.lock`, tant que son document est ouvert : personne
+d'autre n'y écrit, ne la retire ni ne la propose. Le verrou tombe avec le programme, même tué net ; le
+fichier, vide, reste.
 Une récupération mise de côté sans être reprise devient `archives/<ms>-kept.plancraft` : elle ne
-compte pas dans la limite et n'est jamais effacée. PlanCraft efface ou remplace ces fichiers lui-même :
+compte pas dans la limite et reste jusqu'à ce que l'utilisateur la supprime (`archive.delete`). PlanCraft efface ou remplace ces fichiers lui-même :
 ouvert à la main, un tel fichier donne un projet sans chemin (`save_path_unknown`), et `project.save`
 refuse d'y écrire (`path_reserved`).
 Le fichier du projet n'est jamais écrit par la sauvegarde automatique.
@@ -987,9 +1116,9 @@ Schéma : [`commands/bcf.export.schema.json`](commands/bcf.export.schema.json)
 
 **write** : Importe un fichier BCF 3.0 : crée les remarques et les relie aux objets de même GlobalId IFC.
 
-- En bref : entrée `{doc, path? | issues?}` ; sortie `{topics, linked, warnings: [{code: object_not_found, issue_id, ifc_guid}]}` ; inverse : `issue.restore`, suivi du retrait des captures que l'import a ajoutées
+- En bref : entrée `{doc, path? | issues?}` ; sortie `{topics, linked, skipped_snapshots, warnings: [{code: object_not_found, issue_id, ifc_guid}]}` ; inverse : `issue.restore`, suivi du retrait des captures que l'import a ajoutées
 - `issues` (rejeu, à la place de `path`) : remarques telles qu'elles ont été lues. L'historique les note au lieu du chemin, et le fichier n'est pas relu. Une capture citée doit être une ressource du projet (`asset_not_found`), PNG ou JPEG (`unsupported_image`)
-- Titre vide ou date qui n'est pas au format ISO 8601 : `invalid_bcf`. Une capture qui manque dans le fichier, ou qui n'est ni PNG ni JPEG, est ignorée et la remarque reste
+- Titre vide ou date qui n'est pas au format ISO 8601 : `invalid_bcf`. Une capture qui manque dans le fichier, qui n'est ni PNG ni JPEG, illisible ou trop grande (voir `asset.add`) est laissée de côté et la remarque reste ; `skipped_snapshots` en donne le nombre
 - Annuler retire les remarques et les captures du projet, pas de son historique : tant qu'il est enregistré avec le projet, le fichier garde les remarques, leurs auteurs et leurs captures
 - Sujets, commentaires, points de vue (caméra perspective ou orthogonale, sélection) et captures (PNG, JPEG : ressources du projet). Un sujet de même GUID qu'une remarque existante la remplace. GlobalId sans objet dans le projet : remarque gardée, avertissement (REQ-05)
 - Ignorés : lignes, plans de coupe, images posées, couleurs, documents joints, extraits de modèle
@@ -1010,6 +1139,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `linked` | entier (min 0) | oui | Liens résolus vers des objets du projet. |
+| `skipped_snapshots` | entier (min 0) | oui | Captures laissées de côté : absentes du fichier, ni PNG ni JPEG, illisibles ou trop grandes. Leur remarque est gardée. |
 | `topics` | entier (min 0) | oui | Remarques créées ou remplacées (même GUID de sujet). |
 | `warnings` | tableau de ImportWarning | oui |  |
 
@@ -1964,12 +2094,15 @@ les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
 
 **write** : Pose sur le plan un repère de désordre numéroté (type, gravité, commentaire, photos, direction de prise de vue).
 
-- En bref : entrée `{doc, level_id, position: [x, y], kind, severity: 1|2|3, wall_id?, comment?, photos?: [chemin], asset_ids?: [ressource], asset_names?: {ressource: nom}, view_dir_deg?, defect_id?}` ; sortie `{defect_id, number, photos, wall_id?}`
+- En bref : entrée `{doc, level_id, position: [x, y], kind, severity: 1|2|3, wall_id?, comment?, photos?: [chemin], photos_base64?: [contenu], keep_gps?, asset_ids?: [ressource], asset_names?: {ressource: nom}, view_dir_deg?, defect_id?}` ; sortie `{defect_id, number, photos, photos_without_gps?, wall_id?}`
 - `kind` : `crack`, `damp`, `alignment`, `mould`, `wood`, `equipment`, `other` ; numéro = plus grand du projet + 1
-- Photos PNG, JPEG, WebP ou TIFF ; le rejeu désigne les photos par leur ressource (`asset_ids`), avec leur nom de fichier (`asset_names`), sans relire les fichiers
-- Chaque photo est décodée à l'ajout, par fichier ou par ressource : une image que le décodeur ne lit pas (PNG coupé, par exemple) est refusée au lieu de manquer au rapport de visite ; un JPEG coupé après son en-tête reste lisible, sa fin en gris. Rétablir et rejouer ne refont pas ce contrôle (S24.19)
+- Photos PNG, JPEG, WebP ou TIFF, par fichier (`photos`) ou par contenu en base64 (`photos_base64`, le navigateur) ; le rejeu désigne les photos par leur ressource (`asset_ids`), avec leur nom (`asset_names`), sans relire les fichiers
+- Une photo jointe entre dans le projet sans ce que l'appareil y a noté (position, date, modèle), redressée, réduite à 3508 px et sous un nom neutre (« Désordre 2, photo 1.jpg ») : transmettre le projet ne donne pas l'adresse. `keep_gps: true` garde la seule position, pour `visit.report`. `keep_gps` ne lit la position que dans un JPEG ; `photos_without_gps` compte les photos ajoutées qui n'en ont pas
+- Une ressource donnée par `asset_ids` est prise telle quelle : `asset.add` en a déjà retiré la position, sauf avec son propre `keep_gps`. Sans nom, elle en prend un neutre ; un nom donné à `asset.add` reste
+- Une ressource est désignée par son contenu : la même image jointe à deux désordres garde le nom donné par le premier
+- Chaque photo est décodée à l'ajout, par fichier, contenu ou ressource : une image illisible ou coupée est refusée au lieu de manquer au rapport de visite ; une ressource JPEG coupée après son en-tête reste lisible, sa fin en gris. Rétablir et rejouer ne refont pas ce contrôle (S24.19)
 - `view_dir_deg` : degrés, sens trigonométrique depuis l'axe +X, ramenés dans `[0, 360)` ; flèche dessinée depuis le repère
-- Erreurs : `unsupported_image` (`/photos/i`, `/asset_ids/i`), `level_not_found`, `asset_not_found`, `asset_too_large`, `file_not_found`, `invalid_input` (gravité hors 1 à 3)
+- Erreurs : `unsupported_image` ou `image_too_many_pixels` (`/photos/i`, `/photos_base64/i`, `/asset_ids/i`), `level_not_found`, `asset_not_found`, `asset_too_large`, `file_not_found`, `invalid_input` (gravité hors 1 à 3)
 - `wall_id` (S24.19) : mur auquel le désordre est rattaché ; absent, le mur dont l'épaisseur est à moins de 200 mm du point ; `null`, aucun. La position donnée n'est pas déplacée. Erreurs : `wall_not_found` ; `invalid_input` (`/wall_id`) si le point est au-delà des bouts du mur
 - Un désordre rattaché suit son mur : déplacé, tourné ou retourné (la direction de prise de vue tourne aussi, même quand le mur pivote parce que `wall.offset` décale son voisin), changé de niveau, épaissi (il reste à la même distance de la face) ; étiré, il garde sa distance au départ du mur, comme les ouvertures, et reste au bout d'un mur devenu plus court ; coupé, il va au morceau qui le porte ; réuni, au mur gardé ; mur supprimé, il reste noté à sa place, libre. L'annulation rend l'état d'avant
 - Copier un mur ne copie pas ses désordres : ils restent sur le mur d'origine
@@ -1982,14 +2115,16 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `asset_ids` | tableau de texte | non | Photos déjà dans le projet (`asset.add`), jointes avant celles de `photos`. |
+| `asset_ids` | tableau de texte | non | Photos déjà dans le projet (`asset.add`), jointes avant celles de `photos`. `asset.add` en a retiré la position, sauf avec son `keep_gps`. Sans nom, elles en prennent un neutre. |
 | `asset_names` | objet | non | Nom de fichier des photos de `asset_ids`, par ressource (rejeu). |
 | `comment` | texte ou `null` | non |  |
 | `defect_id` | texte ou `null` | non | Identifiant imposé (rejeu). |
 | `doc` | texte | oui | Document visé. |
+| `keep_gps` | booléen | non | Garder dans le projet la position GPS des photos données par `photos` ou `photos_base64` ; retirée par défaut. Lue dans les JPEG seulement. |
 | `kind` | `crack`, `damp`, `alignment`, `mould`, `wood`, `equipment`, `other` | oui |  |
 | `level_id` | texte | oui |  |
-| `photos` | tableau de texte | non | Photos à joindre : fichiers de l'hôte (PNG, JPEG, WebP, TIFF). |
+| `photos` | tableau de texte | non | Photos à joindre : fichiers de l'hôte (PNG, JPEG, WebP, TIFF). Elles entrent dans le projet sans la position, la date ni l'appareil, avec un nom neutre. |
+| `photos_base64` | tableau de texte | non | Photos à joindre, contenu en base64, pour un hôte sans fichiers comme le navigateur ; jointes après celles de `photos`. |
 | `position` | tableau de nombre | oui | Position en plan `[x, y]`, en mm. |
 | `severity` | entier (min 0, max 255) | oui | Gravité : 1 (mineure), 2 (moyenne), 3 (grave). |
 | `view_dir_deg` | nombre ou `null` | non | Direction de prise de vue en plan, en degrés, sens trigonométrique depuis l'axe +X. |
@@ -2002,9 +2137,10 @@ Sortie :
 | `defect_id` | texte | oui |  |
 | `number` | entier (min 0) | oui | Numéro du repère. |
 | `photos` | tableau de texte | oui | Photos jointes (ressources du projet). |
+| `photos_without_gps` | entier ou `null` (min 0) | non | Avec `keep_gps`, photos ajoutées dont le projet n'a pas la position : fichier sans position, ou d'un autre type que JPEG. |
 | `wall_id` | texte ou `null` | non | Mur auquel le désordre est rattaché ; absent : désordre libre. |
 
-Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `level_not_found`, `unsupported_image`, `wall_not_found`.
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `image_too_many_pixels`, `invalid_input`, `io_error`, `level_not_found`, `unsupported_image`, `wall_not_found`.
 
 Exemple :
 
@@ -2125,22 +2261,24 @@ Schéma : [`commands/defect.restore.schema.json`](commands/defect.restore.schema
 
 **write** : Modifie un désordre : position, type, gravité, commentaire, photos ou direction de prise de vue.
 
-- En bref : entrée `{doc, defect_id, position?, wall_id?, kind?, severity?, comment?, add_photos?, asset_ids?, asset_names?, remove_photos?, view_dir_deg?}` ; sortie `{defect_id, photos, wall_id?}`
+- En bref : entrée `{doc, defect_id, position?, wall_id?, kind?, severity?, comment?, add_photos?, add_photos_base64?, keep_gps?, asset_ids?, asset_names?, remove_photos?, view_dir_deg?}` ; sortie `{defect_id, photos, photos_without_gps?, wall_id?}`
 - `wall_id` comme dans `defect.add` ; absent, une nouvelle `position` choisit le mur le plus proche, sinon rien ne change ; `null` détache
 - `comment` vide efface le commentaire, `view_dir_deg: null` efface la direction ; le numéro ne change pas
-- Erreurs : `defect_not_found`, `unsupported_image`, `invalid_input`
+- Erreurs : `defect_not_found`, `unsupported_image`, `image_too_many_pixels`, `invalid_input`
 - Story : S21.3
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `add_photos` | tableau de texte | non | Photos à ajouter : fichiers de l'hôte. |
-| `asset_ids` | tableau de texte | non | Photos à ajouter, déjà dans le projet. |
+| `add_photos` | tableau de texte | non | Photos à ajouter : fichiers de l'hôte ; nettoyées comme dans `defect.add`. |
+| `add_photos_base64` | tableau de texte | non | Photos à ajouter, contenu en base64 ; après celles de `add_photos`. |
+| `asset_ids` | tableau de texte | non | Photos à ajouter, déjà dans le projet, comme dans `defect.add`. |
 | `asset_names` | objet | non | Nom de fichier des photos de `asset_ids`, par ressource (rejeu). |
 | `comment` | texte ou `null` | non | Commentaire ; vide : effacé. |
 | `defect_id` | texte | oui |  |
 | `doc` | texte | oui | Document visé. |
+| `keep_gps` | booléen | non | Garder dans le projet la position GPS des photos données par `add_photos` ou `add_photos_base64` ; retirée par défaut. Lue dans les JPEG seulement. |
 | `kind` | `crack`, `damp`, `alignment`, `mould`, `wood`, `equipment`, `other` ou `null` | non |  |
 | `position` | tableau de nombre ou `null` | non |  |
 | `remove_photos` | tableau de texte | non | Photos à retirer du repère (ressources). |
@@ -2154,9 +2292,10 @@ Sortie :
 | --- | --- | --- | --- |
 | `defect_id` | texte | oui |  |
 | `photos` | tableau de texte | oui | Photos du repère après modification (ressources). |
+| `photos_without_gps` | entier ou `null` (min 0) | non | Avec `keep_gps`, photos ajoutées dont le projet n'a pas la position : fichier sans position, ou d'un autre type que JPEG. |
 | `wall_id` | texte ou `null` | non | Mur auquel le désordre est rattaché ; absent : désordre libre. |
 
-Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `defect_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `unsupported_image`, `wall_not_found`.
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `defect_not_found`, `doc_not_found`, `file_not_found`, `image_too_many_pixels`, `invalid_input`, `io_error`, `unsupported_image`, `wall_not_found`.
 
 Schéma : [`commands/defect.update.schema.json`](commands/defect.update.schema.json)
 
@@ -2325,7 +2464,7 @@ Schéma : [`commands/description.restore.schema.json`](commands/description.rest
 - Fin de validité calculée à la lecture avec la règle `<pays>.diagnostics.<type>` du référentiel (S18.14), jamais enregistrée : version en vigueur à la date du diagnostic, sinon celle du jour (anciens DPE). Fin **exclue** (le diagnostic n'est plus valable ce jour-là), en mois calendaires
 - Plomb `below_threshold` : sans limite de durée ; amiante en vente fait avant la date du référentiel : à refaire ; amiante et mesurage : sans terme ; termites et assainissement en location : non exigés ; âge de l'installation (électricité, gaz) non contrôlé
 - Rapport joint (PDF, PNG, JPEG, WebP) rangé dans les ressources du paquet sous son empreinte SHA-256 ; le rejeu le désigne par `asset_id` sans relire le fichier
-- Erreurs : `unknown_diagnostic_type`, `lot_not_found`, `unsupported_media_type`, `asset_too_large`, `file_not_found`, `invalid_input` (date illisible)
+- Erreurs : `unknown_diagnostic_type`, `lot_not_found`, `unsupported_media_type`, `unsupported_image`, `image_too_many_pixels` (voir `asset.add`), `asset_too_large`, `file_not_found`, `invalid_input` (date illisible)
 - Story : S21.1
 
 Entrée :
@@ -2351,7 +2490,7 @@ Sortie :
 | `file` | texte ou `null` | non | Rapport joint (ressource du projet). |
 | `valid_until` | texte ou `null` | non | Fin de validité (exclue) à la date du jour ; absente : sans limite de durée, non exigé pour cet usage ou sans règle pour ce pays. |
 
-Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `lot_not_found`, `unknown_diagnostic_type`, `unsupported_media_type`.
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `image_too_many_pixels`, `invalid_input`, `io_error`, `lot_not_found`, `unknown_diagnostic_type`, `unsupported_image`, `unsupported_media_type`.
 
 Exemple :
 
@@ -2504,7 +2643,7 @@ Sortie :
 | `diagnostic_id` | texte | oui |  |
 | `file` | texte ou `null` | non | Rapport joint après modification (ressource du projet). |
 
-Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `diagnostic_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `lot_not_found`, `unknown_diagnostic_type`, `unsupported_media_type`.
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `diagnostic_not_found`, `doc_not_found`, `file_not_found`, `image_too_many_pixels`, `invalid_input`, `io_error`, `lot_not_found`, `unknown_diagnostic_type`, `unsupported_image`, `unsupported_media_type`.
 
 Schéma : [`commands/diagnostic.update.schema.json`](commands/diagnostic.update.schema.json)
 
@@ -2883,8 +3022,9 @@ mur reste plein derrière la lucarne : sa fenêtre est posée devant lui et n'é
 
 **write** : Crée une lucarne (jacobine, capucine, rampante, chien-assis, normande, trapèze, à fronton, bombée, œil-de-bœuf ou outeau) ou une terrasse rentrante, qui perce un pan de toiture.
 
-- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip"|"half_hip"|"trapezoid"|"pediment"|"arched"|"oculus"|"vent", position: [x, y], width_mm, height_mm, slope_deg?, placement?: "roof"|"wall"|"hanging"|"recessed", depth_mm?, floor_mm?, guard_height_mm?, front_overhang_mm?, pediment?: "triangular"|"segmental", rise_mm?, cheek_thickness_mm?, front_thickness_mm?, roof_thickness_mm?, bay?: {kind: "window"|"door", width_mm, height_mm, sill_mm?, opening_id?}, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°), `half_hip` normande (45°, demi-croupe qui déborde de `front_overhang_mm` devant la façade, 300 par défaut), `trapezoid` trapèze (un pan et deux joues à 60°, couvertes), `pediment` à fronton (30°, façade plus haute que le toit, fronton triangulaire ou cintré), `arched` bombée (toit en arc de cercle, flèche `rise_mm` d'un quart de la largeur par défaut, la moitié au plus), `oculus` œil-de-bœuf (baie ronde ou ovale de `width_mm` × `height_mm`, entourée de 100 mm de façade), `vent` outeau (triangle ouvert sans vitrage, sous deux versants) ; le toit de chaque forme compte dans les métrés de couverture ; `front_overhang_mm`, `pediment`, `rise_mm`, et `slope_deg` pour une forme sans pente à régler, sont refusés (`invalid_input`) pour une autre forme ; `placement: "wall"` ramène la façade sur la face extérieure du mur de façade, sans couper l'égout tant qu'aucune baie du mur ne monte dans la lucarne ; `placement: "recessed"` creuse une terrasse dans le pan, de `position` (milieu de son bord bas) vers le haut : `width_mm` × `depth_mm` (1500 par défaut), sol à `floor_mm` du plancher du niveau (0 par défaut), garde-corps de `guard_height_mm` au-dessus du sol (0 ou absent : aucun, hauteur non contrôlée), à l'intérieur des murs extérieurs plus hauts que ce sol (sinon `dormer_out_of_plane`), façade au fond percée de `bay` ; `kind` et `height_mm` sont alors sans effet, `rise_mm` est refusé et s'efface, et la pièce sous la terrasse garde sa surface au sol ; sortie `{dormer_id, opening_id?}` ; inverse : `roof.restore`
-- Épaisseurs (#761) : `cheek_thickness_mm` (joues, moins de la moitié de la largeur), `front_thickness_mm` (façade) et `roof_thickness_mm` (petit toit, moins que la hauteur), de 1 à 1000 mm, sans valeur d'office (`null`) : une paroi sans épaisseur saisie reste une surface. Prises vers l'intérieur, la forme extérieure ne change pas ; reprises par la 3D, les coupes, les métrés (`dormer_panel`) et l'impression 3D, pas par l'export IFC. La baie d'office reste entière et garde sa forme : réduite d'un seul rapport entre les joues et sous le petit toit, jamais plus bas que son appui. `dormer_panels_too_thick` si elle perdrait plus de la moitié de sa largeur et de sa hauteur (moins du quart de sa surface), ou si la façade est aussi épaisse que la lucarne est profonde ; c'est un avis de `roof.list` quand un autre changement y mène. Avis `dormer_window_reduced`, sans refus, dès qu'elle perd plus de la moitié de sa surface. Une baie saisie n'est jamais retaillée : `bay_out_of_dormer` si elle ne tient pas entre les parois. Les autres baies du mur suivent la même règle ; une baie déjà cachée en partie se modifie tant qu'elle ne l'est pas davantage. Le mur d'une lucarne pendante est coupé suivant la pente du petit toit. `invalid_input` pour une paroi que la lucarne n'a pas : joues d'un trapèze ou d'un outeau, façade d'un outeau, toit d'une terrasse creusée
+- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse"|"hip"|"half_hip"|"trapezoid"|"pediment"|"arched"|"oculus"|"vent", position: [x, y], width_mm, height_mm?, slope_deg?, placement?: "roof"|"wall"|"hanging"|"recessed", depth_mm?, floor_mm?, guard_height_mm?, front_overhang_mm?, pediment?: "triangular"|"segmental", rise_mm?, cheek_thickness_mm?, front_thickness_mm?, roof_thickness_mm?, bay?: {kind: "window"|"door", width_mm, height_mm, sill_mm?, opening_id?}, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse), `hip` capucine (deux versants et une croupe au-dessus de la façade, 45°), `half_hip` normande (45°, demi-croupe qui déborde de `front_overhang_mm` devant la façade, 300 par défaut), `trapezoid` trapèze (un pan et deux joues à 60°, couvertes), `pediment` à fronton (30°, façade plus haute que le toit, fronton triangulaire ou cintré), `arched` bombée (toit en arc de cercle, flèche `rise_mm` d'un quart de la largeur par défaut, la moitié au plus), `oculus` œil-de-bœuf (baie ronde ou ovale de `width_mm` × `height_mm`, entourée de 100 mm de façade), `vent` outeau (triangle ouvert sans vitrage, sous deux versants) ; le toit de chaque forme compte dans les métrés de couverture ; `front_overhang_mm`, `pediment`, `rise_mm`, et `slope_deg` pour une forme sans pente à régler, sont refusés (`invalid_input`) pour une autre forme ; `placement: "wall"` ramène la façade sur la face extérieure du mur de façade, sans couper l'égout tant qu'aucune baie du mur ne monte dans la lucarne ; `placement: "recessed"` creuse une terrasse dans le pan, de `position` (milieu de son bord bas) vers le haut : `width_mm` × `depth_mm` (1500 par défaut), sol à `floor_mm` du plancher du niveau (0 par défaut), garde-corps de `guard_height_mm` au-dessus du sol (0 ou absent : aucun, hauteur non contrôlée), à l'intérieur des murs extérieurs plus hauts que ce sol (sinon `dormer_out_of_plane`), façade au fond percée de `bay` ; `kind` et `height_mm` sont alors sans effet, `rise_mm` est refusé et s'efface, et la pièce sous la terrasse garde sa surface au sol ; sortie `{dormer_id, opening_id?}` ; inverse : `roof.restore`
+- Hauteur : sans `height_mm`, une lucarne pendante monte 200 mm au-dessus de la plus haute baie du mur qui entre dans elle (davantage sous un petit toit épais, ou dans un mur épais où le toit de la maison couperait les coins de la baie à la face intérieure) et la suit : baie, mur ou toit modifiés, tout s'annule d'un geste. Celle qui ne tiendrait plus dans son pan garde sa hauteur, et la baie trop haute est refusée. Sans baie, sur le toit, et pour `oculus` et `vent` : la hauteur de départ de la forme (`roof_opening.types`). Les 200 mm sont un choix du projet, d'après les croquis cotés de la fiche conseil C11 (2020), indicative, de l'UDAP de Savoie et Haute-Savoie : https://www.culture.gouv.fr/Media/Regions/Drac-Auvergne-Rhone-Alpes/Files/services-patrimoniaux/UDAP-73-74/Fiche-C11-Couvertures-proportion-lucarne-en-Savoie-et-Haute-Savoie
+- Épaisseurs (#761) : `cheek_thickness_mm` (joues, moins de la moitié de la largeur), `front_thickness_mm` (façade) et `roof_thickness_mm` (petit toit, moins que la hauteur), de 1 à 1000 mm, sans valeur d'office (`null`) : une paroi sans épaisseur saisie reste une surface. Prises vers l'intérieur, la forme extérieure ne change pas ; reprises par la 3D, les coupes, les métrés (`dormer_panel`), l'impression 3D et l'export IFC. La baie d'office reste entière et garde sa forme : réduite d'un seul rapport entre les joues et sous le petit toit, jamais plus bas que son appui. `dormer_panels_too_thick` si elle perdrait plus de la moitié de sa largeur et de sa hauteur (moins du quart de sa surface), ou si la façade est aussi épaisse que la lucarne est profonde ; c'est un avis de `roof.list` quand un autre changement y mène. Avis `dormer_window_reduced`, sans refus, dès qu'elle perd plus de la moitié de sa surface. Une baie saisie n'est jamais retaillée : `bay_out_of_dormer` si elle ne tient pas entre les parois. Les autres baies du mur suivent la même règle ; une baie déjà cachée en partie se modifie tant qu'elle ne l'est pas davantage. Le mur d'une lucarne pendante est coupé suivant la pente du petit toit. `invalid_input` pour une paroi que la lucarne n'a pas : joues d'un trapèze ou d'un outeau, façade d'un outeau, toit d'une terrasse creusée
 - Recouvrement : seules comptent les emprises percées dans le pan. Le débord d'une normande passe au-dessus du pan : une fenêtre de toit peut se poser dessous
 - Fronton `segmental` : arc jusqu'à 45° de pente ; au-delà, demi-cercle porté par deux montants, jamais plus large que la lucarne
 - Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `roof_opening_overlap` (place déjà prise par une autre lucarne ou fenêtre de toit), `facade_wall_not_found` (aucun mur de façade sous la lucarne pendante ou à l'aplomb du mur), `dormer_panels_too_thick` (parois qui ne laissent plus la place à la fenêtre), `bay_out_of_dormer` (baie plus large ou plus haute que la place libre dans la lucarne), `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
@@ -2903,7 +3043,7 @@ Entrée :
 | `front_overhang_mm` | nombre ou `null` (min 0.0, max 2000.0) | non | Débord du toit d'une normande devant sa façade, en mm (300 par défaut, 2000 au plus). |
 | `front_thickness_mm` | nombre ou `null` (min 1.0, max 1000.0) | non | Épaisseur de la façade, en mm, prise vers l'intérieur. Refusée pour un outeau. Absente : une surface sans épaisseur. |
 | `guard_height_mm` | nombre ou `null` (min 0.0) | non | Hauteur du garde-corps au-dessus du sol de la terrasse, en mm ; 0 ou absente : aucun. |
-| `height_mm` | nombre | oui | Hauteur de la façade au-dessus du pan, en mm. |
+| `height_mm` | nombre ou `null` | non | Hauteur de la façade au-dessus du pan, en mm. Absente : une lucarne pendante monte 200 mm au moins au-dessus de sa fenêtre et la suit ; les autres, et une pendante sans fenêtre, prennent la hauteur de départ de leur forme (`roof_opening.types`). |
 | `kind` | `gable`, `shed`, `reverse`, `hip`, `half_hip`, `trapezoid`, `pediment`, `arched`, `oculus`, `vent` | oui | `gable` (jacobine), `shed` (rampante), `reverse` (chien-assis), `hip` (capucine), `half_hip` (normande), `trapezoid` (trapèze), `pediment` (à fronton), `arched` (bombée), `oculus` (œil-de-bœuf : la baie a la largeur et la hauteur données) ou `vent` (outeau). |
 | `pediment` | `triangular`, `segmental` ou `null` | non | Fronton d'une lucarne `pediment` : `triangular` (défaut) ou `segmental` (cintré). |
 | `placement` | `roof`, `wall`, `hanging`, `recessed` ou `null` | non | `roof` (défaut) : façade posée sur le pan, à `position`. `wall` : façade ramenée à l'aplomb de la face extérieure du mur, en face de `position`. `hanging` : lucarne pendante, sa façade se met au nu extérieur du mur de façade, qui monte jusqu'à elle. `recessed` : terrasse creusée dans le pan depuis `position`, façade au fond ; `kind` et `height_mm` sont alors sans effet. |
@@ -2969,7 +3109,7 @@ Schéma : [`commands/dormer.delete.schema.json`](commands/dormer.delete.schema.j
 
 **write** : Modifie une lucarne : pan, type, position, largeur, hauteur, pente de son toit.
 
-- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?, placement?, front_overhang_mm?, pediment?, rise_mm?, depth_mm?, floor_mm?, guard_height_mm?, cheek_thickness_mm?, front_thickness_mm?, roof_thickness_mm?}` ; une épaisseur à `null` est retirée, et part avec la paroi que la nouvelle forme n'a plus ; un changement de `kind` efface les réglages propres à l'ancienne forme ; `placement` prend les mêmes valeurs qu'à la création ; `placement: "roof"` ou `"wall"` retire du mur la baie d'une lucarne pendante ; `slope_deg: null` rend la pente d'office du type, et changer `kind` sans donner `slope_deg` la rend aussi (`slope_reset: true` si une pente réglée est ainsi effacée) ; sortie `{dormer_id, slope_reset?}` ; inverse : `roof.restore`
+- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?, placement?, front_overhang_mm?, pediment?, rise_mm?, depth_mm?, floor_mm?, guard_height_mm?, cheek_thickness_mm?, front_thickness_mm?, roof_thickness_mm?}` ; une épaisseur à `null` est retirée, et part avec la paroi que la nouvelle forme n'a plus ; un changement de `kind` efface les réglages propres à l'ancienne forme ; `placement` prend les mêmes valeurs qu'à la création ; `placement: "roof"` ou `"wall"` retire du mur la baie d'une lucarne pendante ; `height_mm: null` : une lucarne pendante suit de nouveau sa baie, une valeur l'arrête, et `object.get` le dit par `height_follows_bay` ; `slope_deg: null` rend la pente d'office du type, et changer `kind` sans donner `slope_deg` la rend aussi (`slope_reset: true` si une pente réglée est ainsi effacée) ; sortie `{dormer_id, slope_reset?}` ; inverse : `roof.restore`
 - Erreurs : `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `dormer_panels_too_thick`, `roof_opening_overlap` (place déjà prise par une autre lucarne ou fenêtre de toit), `facade_wall_not_found`, `bay_out_of_dormer`, `opening_out_of_wall`, `opening_overlap`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
 - Story : S15.1
 
@@ -2985,7 +3125,7 @@ Entrée :
 | `front_overhang_mm` | nombre ou `null` (min 0.0, max 2000.0) | non | Débord du toit d'une normande devant sa façade, en mm (300 par défaut, 2000 au plus). |
 | `front_thickness_mm` | nombre ou `null` (min 1.0, max 1000.0) | non | Épaisseur de la façade, en mm, prise vers l'intérieur. Refusée pour un outeau. Absente : gardée ; `null` ou vide : retirée, la paroi redevient une surface. |
 | `guard_height_mm` | nombre ou `null` (min 0.0) | non | Hauteur du garde-corps au-dessus du sol de la terrasse, en mm ; 0 ou absente : aucun. |
-| `height_mm` | nombre ou `null` | non |  |
+| `height_mm` | nombre ou `null` | non | Hauteur de la façade au-dessus du pan, en mm ; `null` ou vide : une lucarne pendante suit sa fenêtre. Absente : gardée. |
 | `kind` | `gable`, `shed`, `reverse`, `hip`, `half_hip`, `trapezoid`, `pediment`, `arched`, `oculus`, `vent` ou `null` | non |  |
 | `pediment` | `triangular`, `segmental` ou `null` | non | Fronton d'une lucarne `pediment` : `triangular` (défaut) ou `segmental` (cintré). |
 | `placement` | `roof`, `wall`, `hanging`, `recessed` ou `null` | non | `hanging` : la rend pendante. `recessed` : la creuse en terrasse. `roof` : la pose sur le pan. Une lucarne qui n'est plus pendante perd la baie créée avec elle dans le mur. |
@@ -4759,7 +4899,7 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 | `export.anonymize_preview` | read | Liste les données personnelles du client qu'un export anonymisé retirera et les textes libres du plan qui les citent. |
 | `export.dxf` | read | Exporte une vue (en mm réels) ou une feuille (en mm papier) en DXF R2013 : calques nommés, textes, cotes et hachures ; DWG par l'outil externe. |
 | `export.gltf` | read | Exporte la maison en 3D au format glTF 2.0 binaire (.glb) : nœuds par niveau et par catégorie, en mètres, matériaux PBR et textures. |
-| `export.ifc` | read | Exporte le projet en IFC4 (murs, dalles, ouvertures, espaces). |
+| `export.ifc` | read | Exporte le projet en IFC4 : murs, dalles, ouvertures, espaces, toitures, garde-corps, mobilier et équipements. |
 | `export.obj` | read | Exporte la maison en 3D au format OBJ, avec son fichier de matériaux MTL et ses textures, en mètres. |
 | `export.pdf` | read | Exporte des feuilles en PDF vectoriel, une page par feuille, à l'échelle exacte (polices intégrées, PDF/A-2b en option). |
 | `export.print3d` | read | Exporte une maquette imprimable de la maison en STL binaire ou en 3MF, à l'échelle choisie : un objet fermé par niveau et par toiture, parois trop fines épaissies et signalées. |
@@ -4883,21 +5023,32 @@ Schéma : [`commands/export.gltf.schema.json`](commands/export.gltf.schema.json)
 
 ### `export.ifc`
 
-**read** : Exporte le projet en IFC4 (murs, dalles, ouvertures, espaces).
+**read** : Exporte le projet en IFC4 : murs, dalles, ouvertures, espaces, toitures, garde-corps, mobilier et équipements.
 
-- En bref : entrée `{doc, path, schema?: "IFC4", phase?, include?: [wall|slab|door|window|space|stair|lining]}` ; sortie `{path, entities, proxies: [object_id], bytes}` ; lecture seule, tâche longue par MCP (progression par niveau, annulable)
+- En bref : entrée `{doc, path, schema?: "IFC4", phase?, include?: [wall|slab|door|window|space|stair|lining|roof|railing|covering|furniture|sanitary|electrical|pipe|hvac]}` ; sortie `{path, entities, proxies: [object_id], counts: {catégorie: n}, bytes}` ; lecture seule, tâche longue par MCP (progression par niveau, annulable)
 - Contenu : projet, site, bâtiment, un `IfcBuildingStorey` par niveau ; murs (`IfcWall`, extrusion du contour, jeu de couches du type de mur), planchers (`IfcSlab` sous le plancher fini, trémies en `IfcOpeningElement`), portes et fenêtres (`IfcDoor`, `IfcWindow` dans une ouverture du mur), pièces (`IfcSpace` avec nom, usage et `Qto_SpaceBaseQuantities` en m²), escaliers (`IfcStair` sans forme). Unité de longueur : millimètre. En-tête : vue de référence IFC4 ADD2 TC1
 - GlobalId : dérivé de l'identifiant PlanCraft de chaque objet (les relations, d'une empreinte de l'objet) : identique d'un export à l'autre
-- Doublages : pas d'équivalent pris en charge, exportés en `IfcBuildingElementProxy` et listés dans `proxies`
+- Doublages : `IfcCovering` `CLADDING`, extrusion des morceaux raccordés (S12.19) ; écrits aussi sans la catégorie `wall`
+- Toitures (S12.19) : `IfcRoof` agrégeant un `IfcSlab` `ROOF` par pan (solide à faces planes), fenêtres de toit en ouvertures du pan
+- Murs jusqu'au toit (S12.20) : pignons et prolongements sous une lucarne pendante ajoutés au volume de l'`IfcWall` ; un mur qui suit la toiture est arasé à la sous-face des pans ; sa hauteur propre est dans `PlanCraft_Wall.Height`, relue par `import.ifc`
+- Lucarnes (S12.20) : un `IfcElementAssembly` par lucarne, agrégé à l'`IfcRoof`, forme en `ObjectType` (`recessed` pour une terrasse) ; façade et jouées en `IfcWall`, toit en `IfcSlab` `ROOF`, vitrage en `IfcWindow`, porte-fenêtre d'une terrasse comprise, sol d'une terrasse en `IfcSlab` `FLOOR` et son garde-corps en `IfcRailing` ; surfaces sans épaisseur, ou solides pour les parois dont l'épaisseur est saisie (#761) ; le pan est percé de l'emprise et de ses passages jusqu'à l'égout. Comptées dans `roof`
+- Fenêtres de toit (S12.20) : `IfcWindow` `SKYLIGHT` par fenêtre d'un groupe, une seule par verrière, dessinée fermée dans son percement ; type d'ouverture en `ObjectType` et dans un `IfcWindowType` (`IfcWindowPanelProperties`). Comptées dans `window` ; sans cette catégorie, seul le percement est écrit
+- Garde-corps (S12.19) : autonomes et côtés protégés des trémies, `IfcRailing` `GUARDRAIL`, rampe d'escalier `HANDRAIL` qui suit la volée, clôture `USERDEFINED` ; un panneau plein par segment, sans poteaux ni barreaux ; `Pset_RailingCommon.Height`
+- Mobilier et équipements (S12.19) : objets de bibliothèque et meubles de cuisine en `IfcFurniture` (boîte englobante extrudée) ; sanitaires en `IfcSanitaryTerminal` (type prédéfini d'après `data/plumbing/fixtures.json`) ; électroménager en `IfcElectricAppliance`, évier de cuisine en `IfcSanitaryTerminal` `SINK` (catégories `furniture` et `sanitary`) ; prises `IfcOutlet`, interrupteurs `IfcSwitchingDevice`, points lumineux `IfcLightFixture`, autres appareils typés `USERDEFINED` ; tronçons de canalisation `IfcPipeSegment` (diamètre nominal, longueur). Chaque équipement est contenu dans l'`IfcSpace` de sa pièce, sinon dans l'étage
+- Faux plafonds (S12.19) : `IfcCovering` `CEILING`, extrusion du contour couvert de la sous-face à son épaisseur, contenu dans la pièce couverte
+- Chauffage et ventilation (S12.19) : radiateurs et planchers chauffants `IfcSpaceHeater`, chaudières `IfcBoiler`, pompes à chaleur `IfcUnitaryEquipment` (IFC4 ADD2 TC1 n'a pas de classe `IfcHeatPump`), ballons `IfcTank`, caissons `IfcFan`, bouches et entrées d'air `IfcAirTerminal` ; type du projet en `ObjectType` ; puissance (W), débit (m³/s) et volume (m³) dans `PlanCraft_HvacEquipment` ; un plancher chauffant a une épaisseur de convention de 20 mm sous le sol fini
+- Noms des objets sans nom propre : dans la langue des documents du projet
+- `proxies` : objets du projet absents du fichier, parmi les catégories demandées : charpente avec `roof`, coffrages avec `covering`, plans de travail avec `furniture`
+- Pas encore exportés : plans de travail, coffrages (#747) ; charpente (S15.2) ; isolant des faux plafonds
 - Validation : la CI valide l'export du projet de référence contre `data/ids/export-ifc.ids` (IDS 1.0) et calcule chaque forme avec un outil libre (`scripts/ci/check_ifc.py`)
-- Story : S12.2
+- Story : S12.2, S12.19, S12.20
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui |  |
-| `include` | tableau de `wall`, `slab`, `door`, `window`, `space`, `stair`, `lining` ou `null` | non | Catégories exportées ; absent : toutes. |
+| `include` | tableau de `wall`, `slab`, `door`, `window`, `space`, `stair`, `lining`, `roof`, `railing`, `covering`, `furniture`, `sanitary`, `electrical`, `pipe`, `hvac` ou `null` | non | Catégories exportées ; absent : toutes. |
 | `path` | texte | oui | Fichier `.ifc` écrit. |
 | `phase` | `existing`, `demolition`, `project`, `overlay` ou `null` | non | Phase exportée (S16.2) ; absente : tout le projet. |
 | `schema` | texte ou `null` | non | Schéma IFC : seul `IFC4` est écrit. |
@@ -4907,9 +5058,10 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `bytes` | entier (min 0) | oui |  |
+| `counts` | objet | oui | Objets écrits par catégorie (S12.19). |
 | `entities` | entier (min 0) | oui | Nombre d'entités STEP écrites. |
 | `path` | texte | oui |  |
-| `proxies` | tableau de texte | oui | Objets sans équivalent IFC pris en charge, exportés en `IfcBuildingElementProxy`. |
+| `proxies` | tableau de texte | oui | Objets du projet absents du fichier, parmi les catégories demandées : charpente, coffrages et plans de travail. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `unsupported_schema`.
 
@@ -8903,7 +9055,7 @@ Schéma : [`commands/material.areas.schema.json`](commands/material.areas.schema
 - Rejeu : l'identifiant créé est enregistré dans l'historique (S26.4) ; un historique plus ancien le retrouve par le nom ou le texte de l'objet
 - Licence obligatoire avec une texture : identifiant SPDX CC0-1.0 ou CC-BY-* (sans NC ni ND) et auteur ; sinon `license_required`
 - Identifiant `prj-…` par défaut ; le rejeu reprend l'image depuis l'historique (`blob`)
-- Erreurs : `license_required`, `asset_not_found`, `texture_too_large`, `unsupported_image`, `file_not_found`, `io_error`, `invalid_input` (couleur `#rrggbb`, rugosité de 0 à 1, hachure inconnue, deux sources de texture)
+- Erreurs : `license_required`, `asset_not_found`, `texture_too_large`, `unsupported_image`, `image_too_many_pixels`, `file_not_found`, `io_error`, `invalid_input` (couleur `#rrggbb`, rugosité de 0 à 1, hachure inconnue, deux sources de texture)
 - Story : S06.7, S06.9
 
 Entrée :
@@ -8930,7 +9082,7 @@ Sortie :
 | `material_id` | texte | oui |  |
 | `texture_asset` | texte ou `null` | non | Ressource ajoutée pour la texture (`texture_path`). |
 
-Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `license_required`, `texture_too_large`, `unsupported_image`.
+Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `file_not_found`, `image_too_many_pixels`, `invalid_input`, `io_error`, `license_required`, `texture_too_large`, `unsupported_image`.
 
 Schéma : [`commands/material.create.schema.json`](commands/material.create.schema.json)
 
@@ -11150,7 +11302,7 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 
 **session** : Ferme le document et libère son identifiant.
 
-- En bref : entrée `{doc}` ; sortie `{}` ; l'identifiant est ensuite refusé ; la récupération écrite ou reprise par ce document est retirée, pas celle d'une session précédente ni d'un autre document
+- En bref : entrée `{doc}` ; sortie `{}` ; l'identifiant est ensuite refusé ; la récupération écrite par ce document est retirée, pas celle d'une session précédente ni d'un autre document ; reprise par ce document et jamais enregistrée depuis, elle est mise de côté (`archive.kept`)
 - Story : S01.2
 
 Entrée :
@@ -11298,7 +11450,7 @@ Schéma : [`commands/project.new.schema.json`](commands/project.new.schema.json)
 
 **session** : Ouvre un fichier .plancraft et renvoie l'identifiant du document.
 
-- En bref : entrée `{path}` (fichier `.plancraft`) ; sortie `{doc, warnings: [{code, message_key, params}]}` ; un avertissement `asset_missing` par ressource absente ; `recovery_available` (`archive_id: "recovery"`, `at`) si une sauvegarde de récupération est plus récente que le fichier
+- En bref : entrée `{path}` (fichier `.plancraft`) ; sortie `{doc, warnings: [{code, message_key, params}]}` ; un avertissement `asset_missing` par ressource absente ; `recovery_available` (`archive_id` à donner à `archive.restore`, `at`) si une sauvegarde de récupération est plus récente que le fichier ou contient des opérations qu'il n'a pas, sauf celle d'un projet ouvert dans un autre programme
 - Story : S01.2
 
 Entrée :
@@ -12071,7 +12223,7 @@ Récupérations écrites par la sauvegarde automatique, proposées au démarrage
 
 **session** : Abandonne une récupération : elle est rangée dans les archives datées du projet.
 
-- En bref : entrée `{project_id}` ; sortie `{archived_as}` ; la récupération devient une archive datée du projet, hors de la limite du nombre d'archives, jamais effacée ; `archive.restore` la rouvre ; `recovery_not_found` ; une récupération que le stockage refuse de lire y est déplacée telle quelle ; `io_error` si le déplacement échoue aussi, elle reste en place
+- En bref : entrée `{project_id, slot?}` (1 par défaut) ; sortie `{archived_as}` ; la récupération devient une archive datée du projet, hors de la limite du nombre d'archives, jamais effacée ; `archive.restore` la rouvre ; `recovery_not_found` ; `recovery_in_use` si un autre programme la tient ; une récupération que le stockage refuse de lire y est déplacée telle quelle ; `io_error` si le déplacement échoue aussi, elle reste en place
 - Story : S25.10
 
 Entrée :
@@ -12079,6 +12231,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `project_id` | texte | oui |  |
+| `slot` | entier (min 1) | non | Récupération visée (`recovery.list`) ; absente : la première. |
 
 Sortie :
 
@@ -12086,7 +12239,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `archived_as` | texte | oui | Archive datée où la récupération a été rangée (`archive.restore` la rouvre). |
 
-Erreurs : `command_not_found`, `invalid_input`, `io_error`, `recovery_not_found`.
+Erreurs : `command_not_found`, `invalid_input`, `io_error`, `recovery_in_use`, `recovery_not_found`.
 
 Schéma : [`commands/recovery.discard.schema.json`](commands/recovery.discard.schema.json)
 
@@ -12094,7 +12247,7 @@ Schéma : [`commands/recovery.discard.schema.json`](commands/recovery.discard.sc
 
 **read** : Liste les récupérations de projets et dit si la session précédente s'est mal terminée.
 
-- En bref : entrée `{}` ; sortie `{items: [{project_id, name, path?, saved_at?, newer_than_file, unreadable?}], unclean_exit}` ; une fiche `recoveries/<project_id>.json` (chemin d'origine) accompagne chaque récupération, écrite avant elle ; sans récupération, elle est ignorée ; une récupération que le stockage refuse de lire est rendue `unreadable`, `io_error` si le dossier des fiches est refusé ; `unclean_exit` : marque de session trouvée au démarrage ; lecture seule
+- En bref : entrée `{}` ; sortie `{items: [{project_id, slot, name, path?, saved_at?, newer_than_file, missing_from_file?, in_use?, unreadable?}], unclean_exit}` ; `slot` : numéro de la récupération, un projet ouvert plusieurs fois en a plusieurs ; `missing_from_file` : pas plus récente que le fichier, mais avec des opérations qu'il n'a pas ; `in_use` : tenue par un autre programme, ni à reprendre ni à abandonner ; une fiche `recoveries/<project_id>.json` (`<project_id>.<n>.json` pour les suivantes ; chemin d'origine) accompagne chaque récupération, écrite avant elle ; sans récupération, elle est ignorée ; une récupération sans fiche est listée, sans `path` ; une récupération que le stockage refuse de lire est rendue `unreadable`, `io_error` si le dossier des fiches est refusé ; stockage sans réservation (certains disques réseau) : les récupérations des sessions passées ne sont jamais retirées toutes seules, elles s'accumulent et sont reproposées à chaque démarrage jusqu'à être reprises ou abandonnées, même celles d'un programme encore ouvert ; `unclean_exit` : marque de session trouvée au démarrage ; lecture seule
 - Story : S25.10
 
 Entrée :
@@ -12116,14 +12269,16 @@ Schéma : [`commands/recovery.list.schema.json`](commands/recovery.list.schema.j
 
 **session** : Ouvre une récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier.
 
-- En bref : entrée `{project_id}` ; sortie `{doc, warnings}` ; ouvre la récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier ; fiche refusée par le stockage : ouvert sans fichier, avertissement `save_path_unknown` ; `recovery_unreadable` (`folder` : dossier du stockage qui la contient, gardée) ; `recovery_not_found` ; annulation : `project.close`
+- En bref : entrée `{project_id, slot?, preview?}` (1 par défaut) ; sortie `{doc, warnings}` ; `preview` : lire seulement, pour comparer, la récupération reste à reprendre ; ouvre la récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier ; fiche absente ou refusée par le stockage : ouvert sans fichier, avertissement `save_path_unknown` ; `recovery_unreadable` (`folder` : dossier du stockage qui la contient, gardée) ; `recovery_not_found` ; `recovery_in_use` si un autre programme la tient ; annulation : `project.close`
 - Story : S25.10
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `preview` | booléen | non | Lire seulement, pour comparer : la récupération reste à reprendre ou à abandonner, et le document n'est pas marqué modifié. |
 | `project_id` | texte | oui |  |
+| `slot` | entier (min 1) | non | Récupération visée (`recovery.list`) ; absente : la première. |
 
 Sortie :
 
@@ -12132,7 +12287,7 @@ Sortie :
 | `doc` | texte | oui | Document ouvert depuis la récupération, modifié et lié au fichier d'origine. |
 | `warnings` | tableau de Warning | oui |  |
 
-Erreurs : `command_not_found`, `invalid_input`, `recovery_not_found`, `recovery_unreadable`.
+Erreurs : `command_not_found`, `invalid_input`, `recovery_in_use`, `recovery_not_found`, `recovery_unreadable`.
 
 Schéma : [`commands/recovery.open.schema.json`](commands/recovery.open.schema.json)
 
@@ -16215,7 +16370,7 @@ Schéma : [`commands/survey.list.schema.json`](commands/survey.list.schema.json)
 - `openings` : `door` ou `window`, repérées depuis l'angle de départ du mur, contrôlées tout de suite ; `closure_gap_mm` : distance entre le bout du mur et le point de départ
 - La photo devient une ressource du projet ; elle suit le mur créé (`Wall.photos`). Seule son image est gardée, redressée, sur 3508 pixels au plus : ni position GPS, ni date, ni nom de fichier (elle s'appelle `mur-2.jpg`)
 - Tour revenu à son départ : un mur de plus est refusé (`survey_closed`)
-- Erreurs : `doc_not_found`, `survey_not_found`, `survey_closed`, `opening_out_of_wall`, `opening_overlap`, `unsupported_image`, `asset_too_large`, `file_not_found`, `io_error`, `invalid_input`
+- Erreurs : `doc_not_found`, `survey_not_found`, `survey_closed`, `opening_out_of_wall`, `opening_overlap`, `unsupported_image`, `image_too_many_pixels`, `asset_too_large`, `file_not_found`, `io_error`, `invalid_input`
 - Story : S14.19
 
 Entrée :
@@ -16237,7 +16392,7 @@ Sortie :
 | `closure_gap_mm` | nombre | oui | Distance en mm entre le bout de ce mur et le point de départ. |
 | `wall_index` | entier (min 0) | oui | Rang du mur, à partir de 0. |
 
-Erreurs : `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `opening_out_of_wall`, `opening_overlap`, `survey_closed`, `survey_not_found`, `unsupported_image`.
+Erreurs : `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `image_too_many_pixels`, `invalid_input`, `io_error`, `opening_out_of_wall`, `opening_overlap`, `survey_closed`, `survey_not_found`, `unsupported_image`.
 
 Exemple :
 
@@ -17759,7 +17914,7 @@ Sortie :
 | `source` | `vector`, `raster` | oui |  |
 | `wall_candidates` | tableau de WallCandidateOut | oui | Paires de traits parallèles proches : murs probables, du plus sûr au moins sûr. |
 
-Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_underlay_file`, `underlay_not_calibrated`, `underlay_not_found`.
+Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `image_too_many_pixels`, `invalid_input`, `invalid_underlay_file`, `underlay_not_calibrated`, `underlay_not_found`.
 
 Schéma : [`commands/underlay.detect_lines.schema.json`](commands/underlay.detect_lines.schema.json)
 
@@ -17772,7 +17927,8 @@ Schéma : [`commands/underlay.detect_lines.schema.json`](commands/underlay.detec
 - `lines: true` (page de PDF seulement) : les tracés de la page deviennent des segments accrochables (`lines` du calque, en pixels)
 - `underlay_id`, `mm_per_px`, `rotation_deg`, `offset`, `locked`, `visible` : identifiant et placement imposés (annulation de `underlay.delete`, rejeu)
 - Commande longue : servie en tâche aux clients MCP qui le demandent
-- Erreurs : `unsupported_media_type` (GIF, BMP…), `page_not_found`, `invalid_underlay_file`, `level_not_found`, `asset_too_large`
+- Une image déjà dans le projet, prise debout et trop grande pour être redressée, est refusée (`image_too_many_pixels`) plutôt que posée couchée
+- Erreurs : `unsupported_media_type` (GIF, BMP…), `page_not_found`, `invalid_underlay_file`, `image_too_many_pixels` (voir `asset.add`), `level_not_found`, `asset_too_large`
 - Story : S12.1
 
 Entrée :
@@ -17804,7 +17960,7 @@ Sortie :
 | `underlay_id` | texte | oui |  |
 | `width_px` | entier (min 0) | oui | Largeur de l'image en pixels (page de PDF : à 150 points par pouce). |
 
-Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `invalid_underlay_file`, `io_error`, `level_not_found`, `page_not_found`, `unsupported_media_type`.
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `image_too_many_pixels`, `invalid_input`, `invalid_underlay_file`, `io_error`, `level_not_found`, `page_not_found`, `unsupported_media_type`.
 
 Schéma : [`commands/underlay.import.schema.json`](commands/underlay.import.schema.json)
 
@@ -19258,9 +19414,9 @@ Schéma : [`commands/viewport.update.schema.json`](commands/viewport.update.sche
 
 **read** : Écrit le rapport de visite en PDF : plans repérés, puis une fiche par désordre avec ses photos (position GPS retirée sauf demande).
 
-- En bref : entrée `{doc, path, keep_gps?}` ; sortie `{path, pages}` ; tâche longue par MCP
+- En bref : entrée `{doc, path, keep_gps?}` ; sortie `{path, pages, photos_without_gps?}` ; tâche longue par MCP
 - PDF : une page A4 paysage par niveau repéré (plan à la plus grande échelle qui le fait tenir), puis une fiche A4 portrait par désordre (type, gravité, direction, commentaire, photos deux par ligne, pages de suite si besoin)
-- Les photos ne sont reprises que par leurs pixels : métadonnées EXIF et position GPS absentes du PDF ; `keep_gps: true` écrit la position lue dans chaque photo sur la fiche
+- Les photos ne sont reprises que par leurs pixels : métadonnées EXIF et position GPS absentes du PDF ; `keep_gps: true` écrit sur la fiche la position des photos ajoutées avec `keep_gps` (`defect.add`, `defect.update`) ; pour les autres, la fiche dit que la position n'a pas été gardée et `photos_without_gps` les compte
 - Erreur : `write_failed`
 - Story : S21.3
 
@@ -19269,7 +19425,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
-| `keep_gps` | booléen ou `null` | non | Écrire sur les fiches la position GPS lue dans les photos ; retirée par défaut. |
+| `keep_gps` | booléen ou `null` | non | Écrire sur les fiches la position GPS des photos qui l'ont gardée à leur ajout (`keep_gps` de `defect.add` et `defect.update`) ; absente par défaut. |
 | `path` | texte | oui | Fichier `.pdf` écrit. |
 
 Sortie :
@@ -19278,6 +19434,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `pages` | entier (min 0) | oui | Pages : une par niveau repéré, puis au moins une par désordre. |
 | `path` | texte | oui |  |
+| `photos_without_gps` | entier ou `null` (min 0) | non | Avec `keep_gps`, photos dont le projet n'a pas la position ; leur fiche le dit aussi. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `write_failed`.
 

@@ -112,7 +112,7 @@ test("S24.19 : état des lieux, démolition, désordre avec photo et rapport de 
   expect((await execute(page, "defect.list")).defects[0].photos).toEqual([]);
   await dropFile(page, row, "fissure.png", "image/png", png());
   await expect(page.locator(`${row} [data-defect-photos]`)).toContainText("1");
-  expect((await execute(page, "defect.list")).defects[0].photos[0].name).toBe("fissure.png");
+  expect((await execute(page, "defect.list")).defects[0].photos[0].name).toBe("Désordre 1, photo 1.png");
   // Vignette de la photo, lue dans le projet.
   const thumb = page.locator(`${row} img[data-defect-thumb]`);
   await expect(thumb).toBeVisible();

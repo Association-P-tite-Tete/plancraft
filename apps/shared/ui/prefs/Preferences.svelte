@@ -3,11 +3,14 @@
   // bornes et valeurs permises de chaque préférence) ; aucune liste de champs ici (INV-2).
   // Chaque champ s'applique tout de suite (`prefs.set`) ; « Rétablir » remet le groupe à ses
   // valeurs par défaut (`prefs.reset`). Libellés par clés `prefs-*` (INV-6).
-  // Second onglet : raccourcis clavier (S25.3), quand l'hôte donne `keymap`.
+  // Autres onglets : raccourcis clavier (S25.3), quand l'hôte donne `keymap`, et travail mis de côté
+  // (S25.10), quand il donne `kept`.
+  import Kept from "./Kept.svelte";
   import Keymap from "./Keymap.svelte";
 
-  let { form, t, onSet, onReset, keymap = null } = $props();
-  const TABS = ["settings", "shortcuts"];
+  let { form, t, onSet, onReset, keymap = null, kept = null, lang = undefined } = $props();
+  const TITLES = { settings: "keymap-settings", shortcuts: "keymap-title", kept: "prefs-kept-title" };
+  const TABS = $derived(["settings", ...(keymap ? ["shortcuts"] : []), ...(kept ? ["kept"] : [])]);
   let tab = $state("settings");
   let tabs = $state();
 
@@ -38,16 +41,18 @@
 </script>
 
 {#if form}
-  {#if keymap}
+  {#if TABS.length > 1}
     <div class="tabs" role="tablist" tabindex="-1" aria-label={t("prefs-title")} bind:this={tabs} onkeydown={tabKey}>
       {#each TABS as id (id)}
-        <button type="button" role="tab" id={`prefs-tab-${id}`} aria-controls="prefs-panel" tabindex={tab === id ? 0 : -1} aria-selected={tab === id} data-prefs-tab={id} onclick={() => (tab = id)}>{t(id === "settings" ? "keymap-settings" : "keymap-title")}</button>
+        <button type="button" role="tab" id={`prefs-tab-${id}`} aria-controls="prefs-panel" tabindex={tab === id ? 0 : -1} aria-selected={tab === id} data-prefs-tab={id} onclick={() => (tab = id)}>{t(TITLES[id])}</button>
       {/each}
     </div>
   {/if}
-  <div class="panel" id="prefs-panel" role={keymap ? "tabpanel" : undefined} aria-labelledby={keymap ? `prefs-tab-${tab}` : undefined}>
+  <div class="panel" id="prefs-panel" role={TABS.length > 1 ? "tabpanel" : undefined} aria-labelledby={TABS.length > 1 ? `prefs-tab-${tab}` : undefined}>
   {#if tab === "shortcuts"}
     <Keymap {t} {keymap} />
+  {:else if tab === "kept"}
+    <Kept {t} {kept} {lang} />
   {:else}
   <form class="prefs" data-prefs onsubmit={(e) => e.preventDefault()}>
     <h1>{t("prefs-title")}</h1>

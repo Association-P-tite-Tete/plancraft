@@ -93,6 +93,25 @@ fn temp_path(target: &Path) -> PathBuf {
     ))
 }
 
+/// Âge à partir duquel un fichier temporaire vient d'une écriture coupée net.
+const STALE_TEMP: std::time::Duration = std::time::Duration::from_secs(3600);
+
+/// Efface de `dir` les fichiers temporaires de [`write_atomic`] laissés par une écriture coupée net.
+/// Un fichier récent peut être en cours d'écriture par un autre programme : il reste.
+pub(crate) fn remove_stale_temps(dir: &Path) {
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let ours = name.starts_with('.') && name.contains(".plancraft.") && name.ends_with(".tmp");
+        let old = || {
+            let at = entry.metadata().ok()?.modified().ok()?;
+            Some(at.elapsed().ok()? > STALE_TEMP)
+        };
+        if ours && old() == Some(true) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
 /// Erreur d'entrée-sortie convertie pour les commandes.
 pub fn io_error(path: &str, e: &io::Error) -> IoError {
     IoError {

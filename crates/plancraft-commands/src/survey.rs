@@ -20,7 +20,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::defect::{add_photos, photo_names, photo_type};
+use crate::defect::{add_photos, clean_photo, photo_file, photo_names};
 use crate::file::{asset_used, Nothing};
 use crate::opening::{DoorPlace, PlaceInput, WindowInput, WindowPlace, DEFAULT_SILL};
 use crate::project::Workspace;
@@ -347,23 +347,8 @@ fn read_photo(
         }
     };
     let label = input.photo.as_deref().unwrap_or(name);
-    let checked = |b: &[u8]| photo_type(b, ws.max_asset_bytes, label).map_err(|e| e.at(at));
-    // Trop lourde ou illisible : refusée avant d'être décodée pour rien.
-    let clean = match bytes.len() as u64 <= ws.max_asset_bytes {
-        true => plancraft_io::underlay::clean_photo(&bytes),
-        false => None,
-    };
-    let clean = match clean {
-        Some(clean) => clean,
-        None => {
-            checked(&bytes)?;
-            return Err(CommandError::new("unsupported_image")
-                .param("path", label.to_owned())
-                .at(at));
-        }
-    };
-    let kind = checked(&clean)?;
-    Ok(Some((clean, kind)))
+    let photo = clean_photo(&bytes, ws.max_asset_bytes, label, false);
+    photo.map(Some).map_err(|e| e.at(at))
 }
 
 /// `survey.measure` : ajoute un mur au relevé, avec ses ouvertures et sa photo (REQ-02, REQ-04,
@@ -381,6 +366,7 @@ impl CommandInfo for SurveyMeasure {
         "opening_out_of_wall",
         "opening_overlap",
         "unsupported_image",
+        "image_too_many_pixels",
         "asset_too_large",
         "file_not_found",
         "io_error",
@@ -418,9 +404,6 @@ impl Session<Workspace> for SurveyMeasure {
         let d = ws.doc_mut(&input.doc)?;
         let mut photos = Vec::new();
         if let Some((bytes, media_type)) = photo {
-            let extension = media_type
-                .trim_start_matches("image/")
-                .replace("jpeg", "jpg");
             let id = sha256_hex(&bytes);
             let size = bytes.len() as u64;
             d.assets
@@ -430,7 +413,7 @@ impl Session<Workspace> for SurveyMeasure {
             asset.or_insert(Asset {
                 media_type: media_type.to_owned(),
                 size,
-                name: Some(format!("{photo_name}.{extension}")),
+                name: Some(photo_file(&photo_name, media_type)),
             });
             photos.push(id);
         }
@@ -927,7 +910,7 @@ impl Mutation<Workspace> for SurveyFinish {
             room_counter: level.room_counter,
         };
         let photos: Vec<String> = s.walls.iter().flat_map(|w| w.photos.clone()).collect();
-        add_photos(ws, &doc, &[], &photos, &input.asset_names)?;
+        add_photos(ws, &doc, Vec::new(), &photos, &input.asset_names)?;
         let names = photo_names(ws, &doc, &photos)?;
 
         // L'intérieur est à droite du tracé dans le sens horaire : le corps du mur est de l'autre

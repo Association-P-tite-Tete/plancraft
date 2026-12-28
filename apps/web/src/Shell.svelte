@@ -5,6 +5,8 @@
   import { onMount, tick } from "svelte";
   import ContextMenu from "../../shared/ui/context/ContextMenu.svelte";
   import App from "../../desktop/ui/src/App.svelte";
+  import { modal } from "../../shared/ui/a11y/modal.js";
+  import About from "../../shared/ui/about/About.svelte";
   import ExportDialog from "../../shared/ui/export/ExportDialog.svelte";
   import { exporter } from "../../desktop/ui/src/lib/api.js";
   import { translator } from "../../desktop/ui/src/lib/i18n.js";
@@ -19,7 +21,7 @@
   import Survey from "../../shared/ui/survey/Survey.svelte";
   import { SINGLE, layoutOf, surveyTools } from "../../shared/ui/layout/phone/phone.js";
 
-  let { backend, strings, lang, gpu, files, keep = undefined, rescue = null, projects = [], onopenstored, ondropfiles, leave, dialog = null, status = null, proposal = null } = $props();
+  let { backend, strings, lang, gpu, files, keep = undefined, rescue = null, projects = [], onopenstored, onremovestored, ondropfiles, leave, dialog = null, status = null, proposal = null } = $props();
   /** Champ de texte en place (S24.10) : posé au point cliqué de la vue. */
   let inline = $derived(status?.inline_text);
   let t = $derived(translator(strings));
@@ -118,6 +120,16 @@
       error = e?.message ?? String(e);
     }
     lookForRescues();
+  }
+  const shown = (file) => file.replace(/\.plancraft$/i, "");
+  async function removeStored(name) {
+    if (!confirm(t("web-stored-delete-confirm", { name: shown(name) }))) return;
+    error = null;
+    await onremovestored(name).catch((e) => (error = e?.message ?? String(e)));
+  }
+  /** Projet affiché, supprimé du navigateur dans un autre onglet. */
+  export function storedGone(name) {
+    error = t("web-stored-gone", { name: shown(name) });
   }
   // Proposition de l'assistant (S14.13) : un volet ouvert la cacherait.
   $effect(() => {
@@ -284,6 +296,10 @@
     if (action) {
       e.preventDefault();
       menuAction(action);
+      return;
+    }
+    if (e.key === "Escape" && dialog === "about") {
+      backend.call("ui_close_dialog");
       return;
     }
     if (e.key === "Escape" && prefsOpen) {
@@ -529,12 +545,14 @@
     <button type="button" data-file="print" onclick={() => act("ui_action", { name: "print" })}>{t("menu-file-print")}</button>
     <span class="spacer"></span>
     <span class="local" title={t("web-local-hint")}>{t("web-local")}</span>
+    <button type="button" data-file="about" title={t("about-menu")} onclick={() => menuAction("about")}>{t("about-short")}</button>
   </header>
   {#if showStored}
     <ul class="stored" data-stored>
       {#each projects as name (name)}
         <li>
           <button type="button" data-stored-project={name} onclick={() => { showStored = false; openSheet(null); onopenstored(name); }}>{name}</button>
+          <button type="button" data-stored-delete={name} aria-label={t("web-stored-delete-name", { name: shown(name) })} onclick={() => removeStored(name)}>{t("web-stored-delete")}</button>
         </li>
       {:else}
         <li class="muted">{t("web-stored-empty")}</li>
@@ -658,13 +676,18 @@
     </div>
   {/if}
   {#if prefsOpen}
-    <div class="modal" role="dialog" aria-modal="true" aria-label={t("prefs-title")} data-prefs-modal>
-      <App panel="prefs" keys={{ note: t("keymap-browser-note"), hidden: DESKTOP_ONLY }} />
+    <div class="modal" role="dialog" aria-modal="true" aria-label={t("prefs-title")} data-prefs-modal tabindex="-1" use:modal>
+      <App panel="prefs" keys={{ browser: true, note: t("keymap-browser-note"), hidden: DESKTOP_ONLY }} />
       <button type="button" class="close" onclick={() => (prefsOpen = false)}>{t("web-close")}</button>
     </div>
   {/if}
-  {#if dialog}
-    <div class="dialog-modal" role="dialog" aria-modal="true">
+  {#if dialog === "about"}
+    <div class="modal about" role="dialog" aria-modal="true" aria-label={t("about-menu")} data-about-modal tabindex="-1" use:modal>
+      <About {t} />
+      <button type="button" class="close" onclick={() => backend.call("ui_close_dialog")}>{t("web-close")}</button>
+    </div>
+  {:else if dialog}
+    <div class="dialog-modal" role="dialog" aria-modal="true" tabindex="-1" use:modal>
       {#key dialog}<ExportDialog {exporter} {t} mode={dialog} />{/key}
     </div>
   {/if}
@@ -683,6 +706,8 @@
   .files { grid-area: files; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
   .local { font-size: 0.923rem; color: var(--muted); }
   .stored { position: absolute; top: 40px; left: 8px; z-index: 2; margin: 0; padding: 6px; list-style: none; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-medium); min-width: 240px; }
+  .stored li { display: flex; gap: var(--space-s); align-items: center; }
+  .stored [data-stored-project] { flex: 1; min-width: 0; overflow-wrap: anywhere; text-align: left; }
   .muted { color: var(--muted); padding: 4px 6px; }
   .toolbar { grid-area: toolbar; }
   .viewtabs { grid-area: viewtabs; min-width: 0; }
@@ -708,6 +733,8 @@
   .status { grid-area: status; }
   .error { position: absolute; bottom: 4px; left: 8px; z-index: 1; }
   .modal { position: fixed; top: 8vh; left: 50%; transform: translateX(-50%); z-index: 3; width: min(560px, 94vw); max-height: 84vh; overflow: auto; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-medium); }
+  :is(.modal, .dialog-modal):focus { outline: none; }
+  .modal.about { width: min(400px, 94vw); }
   .modal .close { position: absolute; top: 8px; right: 8px; }
   .dropzone { position: absolute; inset: 8px; z-index: 3; display: grid; place-items: center; border: 2px dashed var(--accent, var(--line)); border-radius: var(--radius-medium); background: color-mix(in srgb, var(--paper) 80%, transparent); font-size: 1.538rem; font-weight: 600; pointer-events: none; }
   .drop-errors { position: absolute; top: 8px; right: 8px; z-index: 3; margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; max-width: 60%; }
@@ -784,6 +811,8 @@
   .web[data-form="phone"].typing:not([data-sheet="none"]) { grid-template-columns: minmax(0, 1fr); grid-template-rows: 0 auto minmax(0, 1fr); grid-template-areas: "view" "head" "sheet"; }
   .web[data-form="phone"].typing :is(.top, .tools, .side) { height: auto; min-height: 0; }
   .dialog-modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 30%, transparent); }
+  /* Largeur fixe : un long nom de fichier passe à la ligne au lieu d'élargir la fenêtre. */
+  .dialog-modal > :global(*) { width: min(640px, 94vw); }
   .web[data-form="phone"] .dialog-modal { grid-template-columns: minmax(0, 1fr); padding: var(--safe-top) var(--safe-right) calc(var(--safe-bottom) + var(--keyboard)) var(--safe-left); }
   .web[data-form="phone"] .dialog-modal :global(> *) { box-sizing: border-box; width: 100%; min-width: 0; max-height: calc(var(--page) - var(--safe-top) - var(--safe-bottom)); }
 </style>

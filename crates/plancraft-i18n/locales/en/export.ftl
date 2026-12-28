@@ -1,6 +1,7 @@
 # English catalogue, domain "export". Fluent format: key = text, variables { $name }.
 
-export-ifc-summary = Exports the project to IFC4 (walls, slabs, openings, spaces).
+export-ifc-summary = Exports the project to IFC4: walls, slabs, openings, spaces, roofs, railings, furniture and equipment.
+export-ifc-opening = Opening
 # PDF export (S11.3)
 export-pdf-summary = Exports sheets as a vector PDF, one page per sheet, at exact scale (embedded fonts, optional PDF/A-2b).
 export-pdf-subject = Sheets of project "{ $project }"
@@ -58,7 +59,15 @@ export-dialog-print = Print…
 export-dialog-cancel = Cancel
 export-dialog-close = Close
 export-dialog-running = An export is already running.
-export-dialog-done = File written: { $path }
+export-dialog-written = “{ $file }” saved in “{ $folder }”.
+export-dialog-written-file = “{ $file }” saved.
+export-dialog-downloaded = “{ $file }” downloaded.
+export-dialog-reveal = Show in folder
+export-dialog-reveal-mac = Show in Finder
+export-dialog-copy-path = Copy the path
+export-dialog-copied = Path copied
+export-dialog-folder-desktop = Desktop
+export-dialog-folder-downloads = Downloads
 export-dialog-cancelled = Export cancelled, no file was written.
 export-dialog-unknown-format = Unknown export format: { $format }.
 export-dialog-default = Default

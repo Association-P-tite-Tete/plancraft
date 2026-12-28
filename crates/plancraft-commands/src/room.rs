@@ -411,6 +411,11 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
             steps.push(step);
             target_doc = Some(doc);
         }
+        // Lucarnes pendantes dont la hauteur suit la fenêtre.
+        for (doc, step) in crate::roof::follow_heights(before, after) {
+            steps.push(step);
+            target_doc = Some(doc);
+        }
         // Appareils électriques accrochés aux murs qui ont bougé (S08.1/REQ-09).
         for (doc, step) in crate::elec::follow_walls(before, after) {
             steps.push(step);

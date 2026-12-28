@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Exporte le projet en IFC4 (murs, dalles, ouvertures, espaces).",
+  "description": "Exporte le projet en IFC4 : murs, dalles, ouvertures, espaces, toitures, garde-corps, mobilier et équipements.",
   "errors": [
     "command_not_found",
     "doc_not_found",
@@ -19,7 +19,15 @@
           "window",
           "space",
           "stair",
-          "lining"
+          "lining",
+          "roof",
+          "railing",
+          "covering",
+          "furniture",
+          "sanitary",
+          "electrical",
+          "pipe",
+          "hvac"
         ],
         "type": "string"
       },
@@ -95,6 +103,88 @@
         "minimum": 0,
         "type": "integer"
       },
+      "counts": {
+        "additionalProperties": false,
+        "description": "Objets écrits par catégorie (S12.19).",
+        "properties": {
+          "covering": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "door": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "electrical": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "furniture": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "hvac": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "lining": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pipe": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "railing": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "roof": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sanitary": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "slab": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "space": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "stair": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "wall": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "window": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "entities": {
         "description": "Nombre d'entités STEP écrites.",
         "format": "uint",
@@ -105,7 +195,7 @@
         "type": "string"
       },
       "proxies": {
-        "description": "Objets sans équivalent IFC pris en charge, exportés en `IfcBuildingElementProxy`.",
+        "description": "Objets du projet absents du fichier, parmi les catégories demandées : charpente,\ncoffrages et plans de travail.",
         "items": {
           "format": "uuid",
           "type": "string"
@@ -117,6 +207,7 @@
       "path",
       "entities",
       "proxies",
+      "counts",
       "bytes"
     ],
     "title": "ExportIfcOutput",

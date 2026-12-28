@@ -191,6 +191,7 @@
         "x-plancraft-mode": "simple"
       },
       "height_mm": {
+        "description": "Hauteur de la façade au-dessus du pan, en mm ; `null` ou vide : une lucarne pendante suit sa fenêtre.\nAbsente : gardée.",
         "exclusiveMinimum": 0,
         "format": "double",
         "type": [

@@ -234,6 +234,42 @@ fn req08_req09_lucarne_choisie() {
     }
 }
 
+/// Hauteur d'une lucarne pendante : l'inspecteur dit qu'elle suit la fenêtre ; une valeur saisie la
+/// fixe, le champ vidé la remet au-dessus de la fenêtre.
+#[test]
+fn hauteur_automatique_dite() {
+    let _g = gpu();
+    let dir = Dir::new("hauteur");
+    let Some((mut d, doc)) = app(&dir) else {
+        return;
+    };
+    let roof =
+        d.execute("roof.list", json!({ "doc": doc })).unwrap()["roofs"][0]["roof"]["id"].clone();
+    let made = d.execute(
+        "dormer.create",
+        json!({ "doc": doc, "roof_id": roof, "plane_id": 0, "kind": "gable", "position": [5000, 300], "width_mm": 1400, "placement": "hanging", "bay": { "kind": "window", "width_mm": 900, "height_mm": 3000, "sill_mm": 300 } }),
+    );
+    let id = made.unwrap()["dormer_id"].clone();
+    let select = json!({ "doc": doc, "object_ids": [id], "mode": "replace" });
+    d.execute("selection.set", select).unwrap();
+    let height = |d: &mut Desktop| {
+        let form = d.inspector().unwrap().unwrap();
+        assert!(form.fields.iter().all(|f| f.name != "height_follows_bay"));
+        let f = form.fields.iter().find(|f| f.name == "height_mm").unwrap();
+        (f.value.as_f64().unwrap(), f.note)
+    };
+    let auto = height(&mut d);
+    assert_eq!(auto.1, Some("inspector-note-dormer-height-auto"));
+    d.set_property("height_mm", json!(auto.0 + 150.0)).unwrap();
+    let set = Some("inspector-note-dormer-height-set");
+    assert_eq!(height(&mut d), (auto.0 + 150.0, set));
+    d.set_property("height_mm", Value::Null).unwrap();
+    assert_eq!(height(&mut d), auto);
+    // Sur le toit, rien à suivre.
+    d.set_property("placement", json!("roof")).unwrap();
+    assert_eq!(height(&mut d).1, None);
+}
+
 /// #726 : un auvent accolé à la maison est proposé pour le toit choisi, et seulement lui.
 #[test]
 fn murs_accoles_proposes() {

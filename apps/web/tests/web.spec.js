@@ -341,6 +341,62 @@ test("S14.2 : deux « Nouveau projet » gardent chacun leur copie", async ({ pag
   }
 });
 
+test("projet gardé dans le navigateur : supprimé après confirmation, resté ouvert à enregistrer", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "WebKit sous Playwright n'écrit pas dans son stockage privé");
+  await start(page);
+  for (const x of [1000, 2000]) {
+    await page.locator("[data-file=new]").click();
+    await addWall(page, x);
+    await saveNow(page);
+  }
+  const list = () => page.evaluate(() => window.plancraft.storage.list());
+  const modified = () => page.evaluate(() => window.plancraft.backend.raw("ui_state").status.modified);
+  const [other, shown] = ["Nouveau projet.plancraft", "Nouveau projet (2).plancraft"];
+  await page.locator("[data-file=stored]").click();
+  // Refusé : rien ne part. Accepté : seulement celui-là.
+  page.once("dialog", (d) => d.dismiss());
+  await page.locator(`[data-stored-delete="${other}"]`).click();
+  expect(await list()).toHaveLength(2);
+  const asked = page.waitForEvent("dialog");
+  const click = page.locator(`[data-stored-delete="${other}"]`).click();
+  const dialog = await asked;
+  expect(dialog.message()).toContain("Nouveau projet");
+  await dialog.accept();
+  await click;
+  await expect(page.locator("[data-stored-project]")).toHaveCount(1);
+  expect(await list()).toEqual([shown]);
+  expect(await modified()).toBe(false);
+  // Celui qui est affiché : il reste ouvert, à enregistrer, et « Enregistrer » le remet.
+  page.once("dialog", (d) => d.accept());
+  await page.locator(`[data-stored-delete="${shown}"]`).click();
+  await expect.poll(list).toEqual([]);
+  expect(await walls(page)).toBe(1);
+  expect(await modified()).toBe(true);
+  await saveNow(page);
+  expect(await list()).toEqual([shown]);
+});
+
+test("projet supprimé dans un autre onglet : l'onglet où il est ouvert le dit et le garde", async ({ page, context, browserName }) => {
+  test.skip(browserName === "webkit", "WebKit sous Playwright n'écrit pas dans son stockage privé");
+  await start(page);
+  await page.locator("[data-file=new]").click();
+  await addWall(page, 1000);
+  await saveNow(page);
+  const name = "Nouveau projet.plancraft";
+  const other = await context.newPage();
+  await start(other);
+  await other.locator("[data-file=stored]").click();
+  other.once("dialog", (d) => d.accept());
+  await other.locator(`[data-stored-delete="${name}"]`).click();
+  await expect(page.locator(".error")).toContainText("Nouveau projet");
+  expect(await walls(page)).toBe(1);
+  expect(await page.evaluate(() => window.plancraft.backend.raw("ui_state").status.modified)).toBe(true);
+  // L'onglet qui a supprimé n'affiche pas ce projet : rien à lui dire.
+  await expect(other.locator(".error")).toHaveCount(0);
+  await saveNow(page);
+  expect(await page.evaluate(() => window.plancraft.storage.list())).toEqual([name]);
+});
+
 test("S14.2 : ouvrir, déposer ou recharger demande avant de quitter un projet modifié", async ({ page }) => {
   await start(page);
   await page.locator("[data-file=new]").click();
