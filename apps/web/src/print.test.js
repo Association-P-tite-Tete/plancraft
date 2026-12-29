@@ -11,13 +11,15 @@ const DIALOG = {
 function fakeCore(state = "done") {
   const calls = [];
   const files = new Map();
+  let status = { state: "idle" };
   const raw = (name, args) => {
     calls.push([name, args]);
     if (name === "ui_export_dialog") return DIALOG;
     if (name === "ui_export_start") {
       if (state === "done") files.set(args.request.path, new Uint8Array([103, 108, 84, 70]));
-      return { state, path: args.request.path };
+      return (status = { state, path: args.request.path });
     }
+    if (name === "ui_export_status") return status;
     if (name === "web_print") {
       files.set(args.path, new Uint8Array([37, 80, 68, 70]));
       return { pages: 2 };
@@ -40,7 +42,8 @@ describe("export dans le navigateur", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     const p = pagePrinter(core.app, core.raw);
     const status = p.exportFile({ format: "gltf", options: {} });
-    expect(status.state).toBe("done");
+    // Le chemin rendu est le fichier téléchargé, pas celui du cœur.
+    expect(status).toEqual({ state: "done", path: "Maison.glb" });
     expect(core.calls).toContainEqual(["ui_export_start", { request: { format: "gltf", options: {}, path: "/export/Maison.glb" } }]);
     expect(click).toHaveBeenCalledTimes(1);
     click.mockRestore();
