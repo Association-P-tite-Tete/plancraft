@@ -14,7 +14,6 @@ const strings = {
   "proposal-banner-length": "Longueur",
   "inspector-field-width": "Largeur",
   "assistant-help": "Aucun assistant n'est connecté.",
-  "assistant-privacy": "Votre demande est envoyée au fournisseur.",
 };
 
 const param = (name, text, over = {}) => ({
@@ -168,19 +167,24 @@ describe("demande à l'assistant (S14.13)", () => {
     expect((await ready(container, "[data-question]")).textContent).toBe("Quelle longueur ?");
   });
 
-  it("explique comment connecter un assistant et ce qui est envoyé, avant toute demande (REQ-08)", async () => {
+  it("rien de connecté : renvoie au panneau Assistant (REQ-08, S14.25)", async () => {
     const { container, calls } = mount(band({ open: true, assistant: null }));
     expect((await ready(container, "[data-assistant-help]")).textContent).toContain("Aucun assistant");
-    expect(container.querySelector("[data-privacy]").textContent).toContain("envoyée au fournisseur");
     expect(container.querySelector("[data-ask]")).toBeNull();
-    const key = container.querySelector("[data-key]");
-    expect(key.type).toBe("password");
-    await fireEvent.input(key, { target: { value: "cle-de-test" } });
-    await fireEvent.click(container.querySelector("[data-save]"));
-    await waitFor(() => expect(calls).toEqual([
-      ["ui_call", { command: "assistant.configure", args: { provider: "anthropic", model: "auto", api_key: "cle-de-test" } }],
-    ]));
-    await waitFor(() => expect(container.querySelector("[data-key]").value).toBe(""));
+    await fireEvent.click(container.querySelector("[data-connect-ai]"));
+    await waitFor(() => expect(calls.at(-1)[1].command).toBe("ui.layout.set"));
+    expect(calls.at(-1)[1].args.active.right).toBe("assistant");
+  });
+
+  it("Demander ouvre aussi le panneau Assistant tant que rien n'est connecté (S14.25)", async () => {
+    for (const [assistant, panel] of [[null, true], [READY, false]]) {
+      const { container, calls, unmount } = mount(band({ assistant }));
+      await fireEvent.click(await ready(container, "[data-ask-button]"));
+      await waitFor(() => expect(calls.some(([c]) => c === "ui_open_ask")).toBe(true));
+      await new Promise((r) => setTimeout(r, 20));
+      expect(calls.some(([, a]) => a?.command === "ui.layout.set")).toBe(panel);
+      unmount();
+    }
   });
 
   it("dans le navigateur, renvoie à l'application de bureau", async () => {

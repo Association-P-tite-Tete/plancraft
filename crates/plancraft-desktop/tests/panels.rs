@@ -113,6 +113,7 @@ fn req09_req10_disposition_gardee() {
             "takeoff",
             "checks",
             "help",
+            "assistant",
             "energy",
             "site"
         ]

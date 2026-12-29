@@ -29,7 +29,8 @@ h2 { font-family: var(--font-title); font-size: 1.154rem; font-weight: 600; colo
 [role="alert"], [role="status"] { overflow-wrap: anywhere; }
 /* Une erreur se reconnaît aussi sans la couleur (S14.14/REQ-04). */
 .error::before { content: "⚠ " / ""; }
-.assistant { color: var(--ok); font-weight: 600; }
+/* Témoin de la barre du haut ; un panneau porte son identifiant comme classe (`.body.assistant`). */
+.assistant[data-assistant] { color: var(--ok); font-weight: 600; }
 code, .mono { font-family: var(--font-mono); }
 /* Thème sombre : l'encre des icônes suit le jeton `ink` (composant Icône, S14.8/REQ-07). */
 

@@ -5,11 +5,12 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use plancraft_commands::assistant::{
-    AssistantProvider, Brief, Conversation, Reply, ToolCall, ToolResult,
+    AssistantProvider, Brief, Conversation, Reply, ToolCall, ToolResult, Usage,
 };
 use plancraft_commands::proposal::ProposalSource;
 use plancraft_commands::{CommandError, Env, Origin, SystemEnv};
 use plancraft_desktop::proposal::BandState;
+use plancraft_desktop::task::TaskState;
 use plancraft_desktop::Desktop;
 use plancraft_render::gpu::Adapter;
 use plancraft_render::interactive::{conflict_rgba, proposal_rgba};
@@ -157,7 +158,7 @@ impl Conversation for Talk {
 fn question(text: &str) -> Reply {
     Reply {
         text: text.to_owned(),
-        calls: vec![],
+        ..Reply::default()
     }
 }
 
@@ -169,6 +170,10 @@ fn creates(steps: Value) -> Reply {
             name: "create_proposal".into(),
             input: json!({"title": "Cloison", "steps": steps}),
         }],
+        usage: Some(Usage {
+            input_tokens: 1200,
+            output_tokens: 80,
+        }),
     }
 }
 
@@ -406,4 +411,62 @@ fn completer_l_electricite() {
     assert_eq!(devices(&mut t), 5);
     t.d.ui_call("history.undo", json!({})).unwrap();
     assert_eq!(devices(&mut t), 0);
+}
+
+/// S14.25/REQ-14 : la consommation annoncée arrive au panneau et reste jusqu'à la suivante.
+#[test]
+fn s14_25_consommation_de_la_derniere_demande() {
+    let mut t = T::new("consommation");
+    assert_eq!(t.state().usage, None);
+    let steps = json!([t.partition()]);
+    t.provider(vec![creates(steps)]);
+    t.d.ask("ajoute une cloison").unwrap();
+    let s = t.settled();
+    assert_eq!(
+        s.usage,
+        Some(json!({"input_tokens": 1200, "output_tokens": 80}))
+    );
+}
+
+/// S14.25/REQ-11 : l'essai tourne en tâche et rend la cause de l'échec au panneau.
+#[test]
+fn s14_25_cause_de_l_echec() {
+    let mut t = T::new("essai");
+    t.provider(vec![question("Bonjour")]);
+    let input = json!({"provider": "mistral", "api_key": "cle-de-test-01"});
+    t.d.task_start("assistant.test", input).unwrap();
+    let s = t.d.task_wait(30_000);
+    assert_eq!(s.error.unwrap().code, "assistant_failed");
+    assert_eq!(s.reason.as_deref(), Some("model"));
+}
+
+/// S14.25/REQ-11 : une panique du connecteur finit la demande ou la tâche en erreur ; la suite
+/// marche sans redémarrer.
+#[test]
+fn s14_25_req11_panique_sans_blocage() {
+    let _g = gpu();
+    let mut t = T::new("panique");
+    // Réponses épuisées : le fournisseur simulé panique.
+    t.provider(vec![]);
+    t.d.ask("cloison").unwrap();
+    let s = t.settled();
+    assert_eq!(s.error.expect("erreur montrée").code, "assistant_failed");
+
+    t.provider(vec![]);
+    t.d.task_start("assistant.test", json!({"provider": "mistral"}))
+        .unwrap();
+    let limit = Instant::now() + Duration::from_secs(30);
+    let status = loop {
+        let s = t.d.task_status();
+        if s.state != TaskState::Running {
+            break s;
+        }
+        assert!(Instant::now() < limit, "tâche sans fin");
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    assert_eq!(status.state, TaskState::Failed);
+
+    t.provider(vec![question("Quelle pièce ?")]);
+    t.d.ask("cloison").unwrap();
+    assert_eq!(t.settled().question.as_deref(), Some("Quelle pièce ?"));
 }

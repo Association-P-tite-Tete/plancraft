@@ -423,12 +423,12 @@ fn ui_help(
     r
 }
 
-/// Lien « Lire cette page en ligne » du panneau Aide (S25.4/REQ-08) : seules les pages du site
-/// du projet sont ouvertes, dans le navigateur du système.
+/// Lien d'un panneau, ouvert dans le navigateur du système : seules les pages du site du projet
+/// (panneau Aide, S25.4/REQ-08) et celles du catalogue des fournisseurs de l'assistant (S14.25).
 #[tauri::command]
 fn ui_open_url(url: String) {
     let site = format!("{}/", plancraft_commands::help::ONLINE);
-    if url.starts_with(&site) {
+    if url.starts_with(&site) || plancraft_commands::assistant::is_link(&url) {
         actions::open_external(&url);
     }
 }

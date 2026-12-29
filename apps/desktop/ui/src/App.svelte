@@ -187,7 +187,7 @@
         apply={then(api.applyProposal)}
         discard={then(api.discardProposal)}
         revise={then(api.reviseProposal)}
-        configure={then((input) => api.call("assistant.configure", input))}
+        connect={() => showPanel("assistant")}
       />
       {#if panel === "commandbar"}
       <!-- Autre document : recherche et saisie repartent à zéro. -->
@@ -234,7 +234,10 @@
         }}
         openAsk={(dictate) => {
           dictating = dictate;
-          return run(api.openAsk(true));
+          // Rien de connecté : le panneau où choisir son IA s'ouvre avec le champ (S14.25).
+          const { available, assistant } = state.proposal ?? {};
+          const opened = run(api.openAsk(true));
+          return available && !assistant?.configured ? opened.then(() => showPanel("assistant")) : opened;
         }}
       />
       {/key}

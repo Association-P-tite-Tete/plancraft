@@ -4,9 +4,11 @@
 //! refaite sur le projet ouvert avec l'entrée enregistrée par l'historique : rien n'est relu en
 //! ligne une seconde fois et l'annulation (Ctrl+Z) marche comme pour toute commande.
 
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use plancraft_commands::codes::INVALID_OUTPUT;
 use plancraft_commands::{i18n, CommandError, Origin, Progress, Registry, Workspace};
 use plancraft_model::write_archive;
 use serde::{Deserialize, Serialize};
@@ -27,6 +29,9 @@ pub struct TaskStatus {
     pub output: Value,
     /// Erreur traduite ; `cancelled` après une annulation.
     pub error: Option<UiError>,
+    /// Cause stable de l'échec (`params.reason`), quand la commande en donne une.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
     /// La tâche a modifié le projet ouvert : la vue et les panneaux sont à rafraîchir.
     pub applied: bool,
 }
@@ -150,7 +155,11 @@ impl Desktop {
         let writes = self.writes(command);
         let command = command.to_owned();
         let run = move || {
-            let r = run_on_copy(&registry, &command, input, writes, &mut ws);
+            // Une panique finit la tâche en erreur : sans cela, elle resterait en cours.
+            let r = catch_unwind(AssertUnwindSafe(|| {
+                run_on_copy(&registry, &command, input, writes, &mut ws)
+            }))
+            .unwrap_or_else(|_| Err(CommandError::new(INVALID_OUTPUT).param("command", command)));
             *job.done.lock().unwrap_or_else(|e| e.into_inner()) = Some(r);
         };
         #[cfg(not(target_arch = "wasm32"))]
@@ -170,7 +179,14 @@ impl Desktop {
             .unwrap_or_else(|e| e.into_inner())
             .take();
         if let Some(r) = done {
+            let reason = r
+                .as_ref()
+                .err()
+                .and_then(|e| e.params.get("reason")?.as_str().map(str::to_owned));
             let r = r.map_err(|e| self.error(&e));
+            if self.task.status().state == TaskState::Running {
+                self.task.status().reason = reason;
+            }
             return self.task_finish(r);
         }
         self.task.status().clone()

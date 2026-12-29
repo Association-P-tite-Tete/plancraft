@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Essaie un fournisseur de l'assistant : la clé, le modèle et un appel d'outil, sans rien envoyer du projet.",
+  "errors": [
+    "assistant_address_refused",
+    "assistant_failed",
+    "assistant_not_configured",
+    "cancelled",
+    "command_not_found",
+    "invalid_input",
+    "keychain_unavailable"
+  ],
+  "input": {
+    "$defs": {
+      "ProviderId": {
+        "description": "Fournisseur livré.",
+        "oneOf": [
+          {
+            "const": "anthropic",
+            "description": "Anthropic (modèles Claude), avec la clé de l'utilisateur.",
+            "type": "string"
+          },
+          {
+            "const": "openai",
+            "description": "OpenAI, avec la clé de l'utilisateur.",
+            "type": "string"
+          },
+          {
+            "const": "mistral",
+            "description": "Mistral, avec la clé de l'utilisateur.",
+            "type": "string"
+          },
+          {
+            "const": "google",
+            "description": "Google (modèles Gemini), avec la clé de l'utilisateur.",
+            "type": "string"
+          },
+          {
+            "const": "ollama",
+            "description": "Ollama, ouvert sur l'ordinateur ; sans clé.",
+            "type": "string"
+          },
+          {
+            "const": "lmstudio",
+            "description": "LM Studio, ouvert sur l'ordinateur ; sans clé.",
+            "type": "string"
+          },
+          {
+            "const": "custom",
+            "description": "Autre service compatible, à l'adresse `base_url`.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Entrée de `assistant.test`. Sans `Debug` : elle porte la clé.",
+    "properties": {
+      "api_key": {
+        "description": "Clé à essayer, sans l'enregistrer. Absente : celle rangée pour ce service.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "base_url": {
+        "description": "Adresse du service, pour `custom` seulement.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "model": {
+        "description": "Modèle à essayer ; `auto` (défaut) : celui que PlanCraft conseille.",
+        "minLength": 1,
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "provider": {
+        "$ref": "#/$defs/ProviderId",
+        "description": "Fournisseur à essayer.",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "provider"
+    ],
+    "title": "TestInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "model": {
+        "description": "Modèle qui a répondu.",
+        "type": "string"
+      },
+      "ok": {
+        "type": "boolean"
+      },
+      "tools": {
+        "description": "Le modèle a su appeler un outil de PlanCraft.",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "ok",
+      "model",
+      "tools"
+    ],
+    "title": "TestOutput",
+    "type": "object"
+  },
+  "title": "assistant.test"
+}

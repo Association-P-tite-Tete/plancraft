@@ -18,6 +18,8 @@
     "asset.thumbnail": "simple",
     "assistant.ask": "simple",
     "assistant.configure": "simple",
+    "assistant.providers": "simple",
+    "assistant.test": "simple",
     "autosave.configure": "simple",
     "autosave.tick": "simple",
     "bcf.export": "advanced",

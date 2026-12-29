@@ -1,7 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Règle l'assistant intégré : fournisseur, modèle et clé d'API, rangée dans le trousseau du système.",
+  "description": "Règle l'assistant intégré : fournisseur, adresse, modèle et clé, rangée dans le trousseau du système.",
   "errors": [
+    "assistant_address_refused",
     "command_not_found",
     "invalid_input",
     "keychain_unavailable",
@@ -14,7 +15,37 @@
         "oneOf": [
           {
             "const": "anthropic",
-            "description": "Anthropic (modèles Claude), avec la clé d'API de l'utilisateur.",
+            "description": "Anthropic (modèles Claude), avec la clé de l'utilisateur.",
+            "type": "string"
+          },
+          {
+            "const": "openai",
+            "description": "OpenAI, avec la clé de l'utilisateur.",
+            "type": "string"
+          },
+          {
+            "const": "mistral",
+            "description": "Mistral, avec la clé de l'utilisateur.",
+            "type": "string"
+          },
+          {
+            "const": "google",
+            "description": "Google (modèles Gemini), avec la clé de l'utilisateur.",
+            "type": "string"
+          },
+          {
+            "const": "ollama",
+            "description": "Ollama, ouvert sur l'ordinateur ; sans clé.",
+            "type": "string"
+          },
+          {
+            "const": "lmstudio",
+            "description": "LM Studio, ouvert sur l'ordinateur ; sans clé.",
+            "type": "string"
+          },
+          {
+            "const": "custom",
+            "description": "Autre service compatible, à l'adresse `base_url`.",
             "type": "string"
           }
         ]
@@ -25,7 +56,15 @@
     "description": "Entrée de `assistant.configure`. Sans `Debug` : elle porte la clé.",
     "properties": {
       "api_key": {
-        "description": "Clé d'API de l'utilisateur, rangée au trousseau du système. Absente : la clé déjà rangée\nest gardée ; vide : elle est retirée du trousseau.",
+        "description": "Clé de l'utilisateur, rangée au trousseau du système pour ce fournisseur et cette adresse\nseulement. Absente : la clé déjà rangée est gardée ; vide : elle est retirée du trousseau.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "base_url": {
+        "description": "Adresse du service, pour `custom` seulement : `https`, ou `http` sur l'ordinateur même.\nAbsente : l'adresse déjà réglée est gardée.",
         "type": [
           "string",
           "null"
@@ -33,7 +72,7 @@
         "x-plancraft-mode": "simple"
       },
       "model": {
-        "description": "Modèle du fournisseur ; `auto` (défaut) : le plus récent de sa gamme conseillée.",
+        "description": "Modèle du fournisseur ; `auto` (défaut) : celui que PlanCraft conseille.",
         "minLength": 1,
         "type": [
           "string",
@@ -58,8 +97,15 @@
   "output": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
+      "base_url": {
+        "description": "Adresse du service, pour `custom`.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
       "configured": {
-        "description": "Une clé est rangée au trousseau : `assistant.ask` peut servir.",
+        "description": "`assistant.ask` peut servir : une clé est rangée, ou le service s'en passe.",
         "type": "boolean"
       },
       "model": {

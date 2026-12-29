@@ -103,3 +103,8 @@ crates/plancraft-desktop/src/commandbar.rs | défaut
 crates/plancraft-desktop/src/commandbar.rs |  par défaut
 crates/plancraft-desktop/src/commandbar.rs | , en mm
 crates/plancraft-desktop/src/commandbar.rs |  en mm
+
+# Assistant (S14.25) : mots reconnus dans les messages d'erreur anglais des fournisseurs, et consigne
+# d'essai envoyée au modèle ; jamais affichés.
+crates/plancraft-commands/src/assistant/wire.rs
+crates/plancraft-commands/src/assistant.rs | names\": [\"wall.create\"]}`, and nothing else.

@@ -90,6 +90,7 @@ fn s02_6_req02_marquage_long_running() {
         long,
         [
             "assistant.ask",
+            "assistant.test",
             "export.ifc",
             "file.open_any",
             "ifc.validate",

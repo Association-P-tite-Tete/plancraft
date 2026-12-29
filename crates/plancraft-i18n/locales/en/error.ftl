@@ -286,11 +286,15 @@ error-storage-failed = The preferences cannot be saved to "{ $path }".
 error-nothing-to-freeze = Nothing to freeze: no code in use has a price in your library.
 
 # Built-in assistant (S14.13)
-error-assistant-not-configured = No assistant is set up: add a provider's API key, or connect an external agent over MCP.
+error-assistant-not-configured = No AI is connected: choose one in the Assistant panel, or connect an external agent over MCP.
+error-assistant-address-refused = Address refused: it must start with https://. http:// is accepted only for a service open on this computer (localhost).
 error-assistant-failed = { $reason ->
-    [auth] The assistant's provider rejects the key: check it in the assistant settings. { $detail }
-    [network] The assistant's provider does not answer: check the Internet connection. { $detail }
+    [auth] The assistant's provider rejects the key: check it in the Assistant panel. { $detail }
+    [network] The assistant's provider does not answer: check the Internet connection, or open the software if it is on this computer. { $detail }
     [rate_limited] The assistant's provider is overloaded or your quota is used up: try again later. { $detail }
+    [billing] The account with the assistant's provider has no credit left: add a payment method there. { $detail }
+    [model] The chosen model cannot be found or cannot use PlanCraft's tools: choose another one in the Assistant panel. { $detail }
+    [context] The model's working memory is too small to read a project: raise it (64,000 recommended) in the software's settings. { $detail }
     [refused] The assistant refused this request.
     [too_long] The assistant did not finish: ask for a simpler change.
    *[provider] The assistant returned no usable answer. { $detail }

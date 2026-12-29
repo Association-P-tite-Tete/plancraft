@@ -265,21 +265,39 @@ Assistant intégré à l'application (S14.13) : l'utilisateur écrit une demande
 
 ## assistant.ask
 
-- En bref : entrée `{doc, text, language?}` ; sortie `{proposal_id?}` ou `{question?}` (question de précision) ; ne modifie ni le projet ni l'historique ; commande longue (progression et annulation)
+- En bref : entrée `{doc, text, language?}` ; sortie `{proposal_id?}` ou `{question?}` (question de précision), et `usage?` (jetons lus et écrits annoncés par le fournisseur, coût estimé en centièmes de dollar américain si le prix du modèle est connu) ; ne modifie ni le projet ni l'historique ; commande longue (progression et annulation)
 - Ce que le modèle peut faire : décrire les commandes, exécuter les commandes de lecture qui prennent un document (et les catalogues livrés), créer une proposition. Refusés : écrire directement, lire ou écrire un fichier, le réseau, les commandes longues, `command.sequence`
 - Données envoyées au fournisseur : le texte, la langue, le niveau actif et les réponses des commandes de lecture que le modèle demande
 - L'échange tourne sur une copie de l'espace de travail : l'application et les agents continuent de servir ; 24 allers-retours au plus
-- Erreurs : `doc_not_found`, `assistant_not_configured`, `assistant_failed` (`reason` : `auth`, `network`, `rate_limited`, `refused`, `too_long`, `provider`), `cancelled`
-- Story : S14.13
+- Erreurs : `doc_not_found`, `assistant_not_configured`, `assistant_failed` (`reason` : `auth`, `network`, `rate_limited`, `refused`, `too_long`, `billing`, `model`, `context`, `provider`), `cancelled`
+- Story : S14.13, S14.25
 
 ## assistant.configure
 
-- En bref : entrée `{provider: "anthropic", api_key?, model?}` ; sortie `{provider, model, configured}` ; hors historique, réglage de l'utilisateur
-- Clé : rangée dans le trousseau du système (Windows, macOS, Secret Service sous Linux), jamais dans le projet, les préférences ni un journal ; absente, la clé rangée est gardée ; vide, elle est retirée
-- Modèle : `auto` (défaut) prend le plus récent de la gamme conseillée du fournisseur
+- En bref : entrée `{provider, base_url?, api_key?, model?}` ; sortie `{provider, base_url?, model, configured}` ; hors historique, réglage de l'utilisateur
+- Fournisseurs : `mistral`, `google`, `openai`, `anthropic` en ligne ; `ollama`, `lmstudio` ouverts sur l'ordinateur, sans clé ; `custom`, service compatible (`/chat/completions`) à l'adresse `base_url`
+- Clé : rangée dans le trousseau du système (Windows, macOS, Secret Service sous Linux), jamais dans le projet, les préférences ni un journal ; une par fournisseur, et par hôte et port pour `custom` ; absente, la clé rangée est gardée ; vide, elle est retirée. Une adresse qui change d'hôte ou de port demande une nouvelle clé
+- Adresse : `https`, ou `http` pour `localhost`, `127.0.0.1` et `[::1]` ; aucune redirection n'est suivie
+- Modèle : `auto` (défaut) prend celui que PlanCraft conseille parmi ceux que le service annonce
 - Exposition : interface et CLI seulement ; absente du serveur MCP, une clé ne passe pas par un agent
-- Erreurs : `invalid_input`, `keychain_unavailable`, `storage_failed`
-- Story : S14.13
+- Erreurs : `invalid_input`, `assistant_address_refused`, `keychain_unavailable`, `storage_failed`
+- Story : S14.13, S14.25
+
+## assistant.providers
+
+- En bref : entrée `{}` ; sortie `{providers: [{id, name, kind, key_url?, pricing_url?, billing_url?, download_url?, cost_estimate?, estimated_on?, base_url?, available, configured, models?}]}` ; lecture seule
+- Logiciels de l'ordinateur : interrogés sur la boucle locale seulement ; `available: false` s'ils ne répondent pas ; `models` donne les modèles installés, sans ceux qu'Ollama exécuterait sur un serveur distant
+- `cost_estimate` : centièmes de dollar américain par demande, calculés et non mesurés, à la date `estimated_on` (`data/assistant/providers.json`)
+- Exposition : interface et CLI seulement
+- Story : S14.25
+
+## assistant.test
+
+- En bref : entrée `{provider, base_url?, api_key?, model?}` ; sortie `{ok, model, tools}` ; n'enregistre rien ; commande longue, un modèle local peut mettre des minutes à se charger
+- Un seul échange, avec les consignes et les outils d'une vraie demande et un texte fixe : aucune donnée du projet n'est envoyée ; l'usage est facturé par le fournisseur
+- Erreurs : `invalid_input`, `assistant_address_refused`, `assistant_not_configured`, `keychain_unavailable`, `assistant_failed` (`reason` : `auth`, `billing`, `network`, `rate_limited`, `model`, `context` si la mémoire de travail annoncée est sous 16 000 jetons), `cancelled`
+- Exposition : interface et CLI seulement
+- Story : S14.25
 
 # Domaine autosave : Sauvegarde automatique
 

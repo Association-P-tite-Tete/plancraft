@@ -18,6 +18,8 @@
     "asset.thumbnail",
     "assistant.ask",
     "assistant.configure",
+    "assistant.providers",
+    "assistant.test",
     "autosave.configure",
     "autosave.tick",
     "bcf.export",

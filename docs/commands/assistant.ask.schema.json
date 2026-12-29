@@ -45,6 +45,38 @@
   },
   "kind": "session",
   "output": {
+    "$defs": {
+      "AskUsage": {
+        "description": "Consommation d'une demande, tous échanges compris.",
+        "properties": {
+          "cost_cents": {
+            "description": "Coût estimé en centièmes de dollar américain, sans remise, si le prix du modèle est connu.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "input_tokens": {
+            "description": "Jetons lus par le modèle.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "output_tokens": {
+            "description": "Jetons écrits par le modèle.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "input_tokens",
+          "output_tokens"
+        ],
+        "type": "object"
+      }
+    },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "description": "Une proposition à valider, ou une question de l'assistant.",
     "properties": {
@@ -61,6 +93,17 @@
           "string",
           "null"
         ]
+      },
+      "usage": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/AskUsage"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Consommation de la demande, si le fournisseur l'annonce."
       }
     },
     "title": "AskOutput",

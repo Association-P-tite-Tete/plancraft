@@ -31,7 +31,10 @@ async function followTask(s, onstatus = () => {}) {
     await new Promise((r) => setTimeout(r, TASK_POLL_MS));
     s = await backend.call("ui_task_status");
   }
-  if (s.state !== "done") throw s.error ?? { code: s.state, message: "" };
+  if (s.state !== "done") {
+    // `reason` : cause stable d'un échec, quand la commande en donne une (S14.25).
+    throw { ...(s.error ?? { code: s.state, message: "" }), reason: s.reason ?? undefined };
+  }
   return s.output;
 }
 

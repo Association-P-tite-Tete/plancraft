@@ -139,6 +139,7 @@ fn tool(name: &str, input: Value) -> Reply {
             name: name.to_owned(),
             input,
         }],
+        usage: None,
     }
 }
 
@@ -254,7 +255,7 @@ fn req07_une_question_de_precision() {
     let mut t = T::new();
     t.script(vec![Reply {
         text: " Entre quelles pièces ? ".into(),
-        calls: vec![],
+        ..Reply::default()
     }]);
     let out = t.ask("ajoute une cloison").unwrap();
     assert_eq!(out, json!({"question": "Entre quelles pièces ?"}));
@@ -456,6 +457,10 @@ fn connecteur_erreurs() {
         (401, error("invalid key"), "auth"),
         (429, error("slow down"), "rate_limited"),
         (500, json!(null), "provider"),
+        (400, error("Your credit balance is too low"), "billing"),
+        (404, error("model: m"), "model"),
+        (400, error("prompt is too long: 9 tokens"), "context"),
+        (302, json!(null), "network"),
         (
             200,
             json!({"stop_reason": "refusal", "content": []}),
