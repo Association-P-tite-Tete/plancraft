@@ -82,6 +82,20 @@ test("S14.22 REQ-02 à REQ-04, REQ-09 : DXF, SVG et PNG téléchargés sans rés
   expect(requests).toEqual([]);
 });
 
+/** Garde le résultat de l'export tant que `window.holdExport` est vrai : les essais au clavier ne
+ *  courent pas contre la fin du calcul. La progression, elle, arrive. */
+async function holdExports(page) {
+  await page.addInitScript(() => {
+    window.holdExport = true;
+    const Real = window.Worker;
+    window.Worker = class extends Real {
+      set onmessage(f) {
+        super.onmessage = (e) => (window.holdExport && !("percent" in (e.data ?? {})) ? undefined : f(e));
+      }
+    };
+  });
+}
+
 /** Export en cours : le clavier part sur « Annuler », Tab reste dans la fenêtre et y revient, Échap
  *  ne ferme rien. */
 async function tabStays(page, dialog) {
@@ -104,6 +118,7 @@ async function tabStays(page, dialog) {
 }
 
 test("S14.22 REQ-11 : un export long montre sa progression et s'annule sans rien laisser", async ({ page }) => {
+  await holdExports(page);
   await start(page);
   // Projet de référence (deux niveaux et une cave) mis sur des feuilles A0.
   const reference = readFileSync(new URL("../../../tests/corpus/reference/maison-r1-cave.plancraft", import.meta.url));
@@ -138,6 +153,7 @@ test("S14.22 REQ-11 : un export long montre sa progression et s'annule sans rien
   await expect(dialog.locator("h1")).toBeFocused();
 
   // Relancé jusqu'au bout : la page reste vivante pendant le calcul et le fichier est complet.
+  await page.evaluate(() => (window.holdExport = false));
   const seen = page.evaluate(async () => {
     const { app, backend } = window.plancraft;
     // L'avancement se lit à l'arrivée de chaque message du worker, pas une fois par image : sur une
@@ -173,6 +189,7 @@ test("S14.22 REQ-11 : un export long montre sa progression et s'annule sans rien
   expect(downloads).toBe(1);
 
   // « Partager pour revue » : mêmes feuilles, coupées pendant le travail.
+  await page.evaluate(() => (window.holdExport = true));
   await dialog.locator("[data-action=close]").click();
   await page.locator("[data-file=export]").click();
   const review = page.locator("[data-export-dialog=export]");
