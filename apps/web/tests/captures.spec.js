@@ -14,7 +14,7 @@ const PAGES = readFileSync(new URL("../../../docs/user/sommaire.yaml", import.me
   .map((l) => /^\s*-\s*([a-z0-9_-]+)\s*$/.exec(l)?.[1])
   .filter(Boolean);
 // Captures en plus de celle de la page (`<page>-<sujet>`), pour un panneau ou un onglet à part.
-const EXTRAS = ["pieces-tantiemes", "pieces-materiaux", "conformite-decence"];
+const EXTRAS = ["pieces-tantiemes", "pieces-materiaux", "conformite-decence", "export-imprimer"];
 const LANGS = { fr: "fr-FR", en: "en-US" };
 // Libellé de l'outil Mur dans chaque langue, et celui de l'autre langue qui ne doit pas paraître.
 const WALL = { fr: ["Mur", "Wall"], en: ["Wall", "Mur"] };
@@ -399,7 +399,11 @@ const SCENES = {
   async export(page) {
     await page.keyboard.press("Control+e");
     await expect(page.locator("[data-export-dialog]")).toBeVisible();
-    await page.locator('[data-format="pdf"]').click();
+    await page.locator('[data-family="model"]').click();
+  },
+  async "export-imprimer"(page) {
+    await page.locator("[data-action=to-print]").click();
+    await expect(page.locator("[data-sheet-image]")).toHaveCount(1);
   },
   async revue(page, c) {
     await page.locator("[data-export-dialog] [data-action=close]").click();

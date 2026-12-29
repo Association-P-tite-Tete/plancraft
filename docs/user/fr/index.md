@@ -25,7 +25,7 @@ Le guide suit les tâches d'un projet, de la création à l'export. Chaque page 
 15. [Meubles et objets](bibliotheque.md)
 16. [Coupes, façades et 3D](vues.md)
 17. [Mettre en page](feuilles.md)
-18. [Exporter](export.md)
+18. [Imprimer et exporter](export.md)
 19. [Partager pour revue](revue.md)
 20. [Partir d'un plan existant](importer.md)
 21. [Métrés et estimation](metres.md)

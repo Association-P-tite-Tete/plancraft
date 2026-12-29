@@ -81,7 +81,7 @@ export function webBackend(app, page) {
       if (isGuideUrl(args?.url)) globalThis.open?.(args.url, "_blank", "noopener");
       return null;
     }
-    // Dialogue Exporter et imprimer (S24.16) : ouvert, fermé, fichier et impression par la page.
+    // Fenêtres Imprimer et Exporter (S24.16) : ouvert, fermé, fichier et impression par la page.
     if (name === "ui_action" && DIALOGS.has(args?.name)) {
       page.dialog?.(args.name);
       return null;
@@ -96,6 +96,7 @@ export function webBackend(app, page) {
       return null;
     }
     if (name === "ui_export") return page.exportFile(args.request);
+    if (name === "ui_export_status" && page.exportStatus) return page.exportStatus();
     if (name === "ui_export_cancel" && page.cancelExport) {
       page.cancelExport();
       return null;

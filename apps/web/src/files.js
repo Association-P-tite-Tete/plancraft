@@ -295,7 +295,7 @@ export function pageFiles(app, backend, storage, onstored = () => {}, leave = ()
     }).catch(() => {});
 
   /** Copies à reprendre, la plus récente d'abord : `{ file, name, at, survey }`, `survey` si un relevé
-   *  y est en cours. Celles des autres onglets ouverts n'y sont pas. */
+   *  y est en cours. Celles des autres onglets ouverts n'y sont pas : `held` dit qu'il y en a. */
   async function rescues() {
     await copying.catch(() => {});
     if (rescue && rescue.doc !== status().doc) {
@@ -320,7 +320,9 @@ export function pageFiles(app, backend, storage, onstored = () => {}, leave = ()
         // Retirée entre-temps par un autre onglet.
       }
     }
-    return out.sort((a, b) => b.at - a.at);
+    out.sort((a, b) => b.at - a.at);
+    out.held = files.some((f) => held.has(f));
+    return out;
   }
 
   const rescuedName = (file) => file.slice(file.indexOf(" ") + 1);

@@ -26,7 +26,7 @@ test("REQ-01, REQ-05 : exporter télécharge le fichier écrit par le cœur", as
   const dialog = page.locator("[data-export-dialog=export]");
   await expect(dialog).toBeVisible();
   // REQ-01 : seulement les formats dont la commande est dans le navigateur.
-  const formats = await dialog.locator("[data-format]").evaluateAll((els) => els.map((e) => e.dataset.format));
+  const formats = await page.evaluate(() => window.plancraft.backend.raw("ui_export_dialog").formats.map((f) => f.id));
   const commands = await page.evaluate(() =>
     JSON.parse(window.plancraft.app.call("web_execute", JSON.stringify({ name: "command.list", input: {} }))).commands.map((c) => c.name),
   );
@@ -35,7 +35,10 @@ test("REQ-01, REQ-05 : exporter télécharge le fichier écrit par le cœur", as
   expect(commands).toContain("export.pdf");
   for (const f of ["pdf", "dxf", "svg", "png_view"]) expect(formats).toContain(f);
   expect(formats).not.toContain("dwg");
-  await dialog.locator("[data-format=gltf]").click();
+  // REQ-13 : le PDF des feuilles est dans la fenêtre Imprimer.
+  await expect(dialog.locator("[data-family=image]")).toBeVisible();
+  await expect(dialog.locator("[data-action=print]")).toHaveCount(0);
+  await dialog.locator("[data-family=mesh]").click();
   const [download] = await Promise.all([page.waitForEvent("download"), dialog.locator("[data-action=export]").click()]);
   expect(download.suggestedFilename()).toBe("Nouveau projet.glb");
   const path = join(mkdtempSync(join(tmpdir(), "plancraft-export-")), "projet.glb");
@@ -65,18 +68,57 @@ test("S14.22 REQ-02 à REQ-04, REQ-09 : DXF, SVG et PNG téléchargés sans rés
     const own = new URL(r.url()).pathname.includes("/assets/");
     if (!/^(blob|data):/.test(r.url()) && !own) requests.push(r.url());
   });
-  for (const [format, ext, head] of [["dxf", "dxf", "SECTION"], ["svg", "svg", "<svg"], ["png_view", "png", "PNG"]]) {
-    await dialog.locator(`[data-format=${format}]`).click();
+  for (const [family, format, ext, head] of [["plan", null, "dxf", "SECTION"], ["image", "svg", "svg", "<svg"], ["image", "png_view", "png", "PNG"]]) {
+    await dialog.locator(`[data-family=${family}]`).click();
+    if (format) await dialog.locator(`[data-format=${format}]`).click();
     const [download] = await Promise.all([page.waitForEvent("download"), dialog.locator("[data-action=export]").click()]);
     expect(download.suggestedFilename()).toBe(`Nouveau projet.${ext}`);
     const path = join(mkdtempSync(join(tmpdir(), "plancraft-export-")), `plan.${ext}`);
     await download.saveAs(path);
     expect(readFileSync(path, "latin1")).toContain(head);
+    // REQ-14 : l'écran de fin ramène au choix.
+    await dialog.locator("[data-action=again]").click();
   }
   expect(requests).toEqual([]);
 });
 
+/** Garde le résultat de l'export tant que `window.holdExport` est vrai : les essais au clavier ne
+ *  courent pas contre la fin du calcul. La progression, elle, arrive. */
+async function holdExports(page) {
+  await page.addInitScript(() => {
+    window.holdExport = true;
+    const Real = window.Worker;
+    window.Worker = class extends Real {
+      set onmessage(f) {
+        super.onmessage = (e) => (window.holdExport && !("percent" in (e.data ?? {})) ? undefined : f(e));
+      }
+    };
+  });
+}
+
+/** Export en cours : le clavier part sur « Annuler », Tab reste dans la fenêtre et y revient, Échap
+ *  ne ferme rien. */
+async function tabStays(page, dialog) {
+  const cancel = dialog.locator("[data-action=cancel-export]");
+  await expect(cancel).toBeFocused();
+  // La touche qui a lancé l'export, encore enfoncée, ne l'annule pas.
+  const held = { key: "Enter", repeat: true, bubbles: true, cancelable: true };
+  expect(await cancel.evaluate((b, held) => b.dispatchEvent(new KeyboardEvent("keydown", held)), held)).toBe(false);
+  for (const key of ["Tab", "Shift+Tab"]) {
+    let back = false;
+    for (let i = 0; i < 4 && !back; i++) {
+      await page.keyboard.press(key);
+      expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+      back = await cancel.evaluate((b) => b === document.activeElement);
+    }
+    expect(back).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(cancel).toBeFocused();
+}
+
 test("S14.22 REQ-11 : un export long montre sa progression et s'annule sans rien laisser", async ({ page }) => {
+  await holdExports(page);
   await start(page);
   // Projet de référence (deux niveaux et une cave) mis sur des feuilles A0.
   const reference = readFileSync(new URL("../../../tests/corpus/reference/maison-r1-cave.plancraft", import.meta.url));
@@ -93,22 +135,25 @@ test("S14.22 REQ-11 : un export long montre sa progression et s'annule sans rien
     }
     p.backend.changed();
   }, [...reference]);
-  await page.locator("[data-file=export]").click();
-  const dialog = page.locator("[data-export-dialog=export]");
-  await dialog.locator("[data-format=pdf]").click();
+  await page.locator("[data-file=print]").click();
+  const dialog = page.locator("[data-export-dialog=print]");
+  await dialog.locator("[data-print-target=pdf]").click();
   let downloads = 0;
   page.on("download", () => (downloads += 1));
 
   await dialog.locator("[data-action=export]").click();
   await expect(dialog.locator("[data-progress] progress")).toBeVisible();
-  await dialog.locator("[data-action=cancel-export]").click();
+  await tabStays(page, dialog);
+  await page.keyboard.press("Enter");
   await expect(dialog.locator("[data-export-notice]")).toContainText("Export annulé");
   const status = await page.evaluate(() => window.plancraft.backend.raw("ui_export_status"));
   expect(status.state).toBe("cancelled");
   expect(status.error.code).toBe("cancelled");
   await expect(dialog.locator("[data-progress]")).toHaveCount(0);
+  await expect(dialog.locator("h1")).toBeFocused();
 
   // Relancé jusqu'au bout : la page reste vivante pendant le calcul et le fichier est complet.
+  await page.evaluate(() => (window.holdExport = false));
   const seen = page.evaluate(async () => {
     const { app, backend } = window.plancraft;
     // L'avancement se lit à l'arrivée de chaque message du worker, pas une fois par image : sur une
@@ -142,6 +187,18 @@ test("S14.22 REQ-11 : un export long montre sa progression et s'annule sans rien
   await download.saveAs(path);
   expect(readFileSync(path).subarray(0, 4).toString()).toBe("%PDF");
   expect(downloads).toBe(1);
+
+  // « Partager pour revue » : mêmes feuilles, coupées pendant le travail.
+  await page.evaluate(() => (window.holdExport = true));
+  await dialog.locator("[data-action=close]").click();
+  await page.locator("[data-file=export]").click();
+  const review = page.locator("[data-export-dialog=export]");
+  await review.locator("[data-family=review]").click();
+  await review.locator("[data-action=export]").click();
+  await tabStays(page, review);
+  await page.keyboard.press("Enter");
+  await expect(review.locator("[data-export-notice]")).toContainText("Export annulé");
+  await expect(review.locator("h1")).toBeFocused();
 });
 
 test("Ctrl+P ouvre le dialogue Imprimer de PlanCraft", async ({ page }) => {
@@ -152,9 +209,31 @@ test("Ctrl+P ouvre le dialogue Imprimer de PlanCraft", async ({ page }) => {
   await expect(dialog).toBeVisible();
   const canPrint = await page.evaluate(() => window.plancraft.backend.raw("ui_export_dialog").can_print);
   expect(canPrint).toBe(true);
-  // REQ-12 : la mention de la taille réelle accompagne le bouton Imprimer.
-  await expect(dialog.locator("[data-print-scale]")).toHaveCount(canPrint ? 1 : 0);
-  await expect(dialog.locator("[data-action=print]")).toHaveCount(canPrint ? 1 : 0);
+  // Projet sans feuille : la fenêtre dit d'en créer une, rien à imprimer.
+  await expect(dialog.locator("[data-export-hint]")).toBeVisible();
+  await expect(dialog.locator("[data-action=print]")).toBeDisabled();
+  await dialog.locator("[data-action=close]").click();
+
+  await page.evaluate(() => {
+    const p = window.plancraft;
+    const run = (name, input) => p.app.call("web_execute", JSON.stringify({ name, input }));
+    const doc = p.doc();
+    run("sheet.create", { doc, name: "Plan du rez-de-chaussée", format: "A3", orientation: "landscape" });
+    run("sheet.create", { doc, name: "Façades", format: "A3", orientation: "landscape" });
+    p.backend.changed();
+  });
+  await page.keyboard.press("Control+p");
+  await expect(dialog.locator("[data-sheet-image]")).toHaveCount(2);
+  await expect(dialog.locator("[data-print-scale]")).toBeVisible();
+  await expect(dialog.locator("[data-action=print]")).toContainText("2");
+  await dialog.locator("[data-sheet]").nth(1).uncheck();
+  await expect(dialog.locator("[data-action=print]")).toContainText("1");
+  // L'une mène à l'autre.
+  await dialog.locator("[data-action=close]").click();
+  await page.keyboard.press("Control+e");
+  await page.locator("[data-export-dialog=export] [data-action=to-print]").click();
+  await expect(dialog).toBeVisible();
+  await expect(page.locator("[data-export-dialog=export]")).toHaveCount(0);
 });
 
 test("#604 : les tableaux et le dossier annoncés par un panneau sont téléchargés", async ({ page }) => {
@@ -197,19 +276,19 @@ test("un nom de fichier très long n'élargit pas le dialogue", async ({ page })
   }, "renovation".repeat(16));
   await page.locator("[data-file=export]").click();
   const dialog = page.locator("[data-export-dialog=export]");
-  await dialog.locator("[data-format=gltf]").click();
-  const width = async () => (await dialog.boundingBox()).width;
-  const before = await width();
+  await dialog.locator("[data-family=mesh]").click();
+  const box = async () => {
+    const { width, height } = await dialog.boundingBox();
+    return { width, height };
+  };
+  const before = await box();
   await Promise.all([page.waitForEvent("download"), dialog.locator("[data-action=export]").click()]);
   await expect(dialog.locator("[data-written-text]")).toContainText("renovationrenovation");
   // Le navigateur ne sait pas où va le fichier : pas de bouton pour le montrer.
   await expect(dialog.locator("[data-written-reveal]")).toHaveCount(0);
-  expect(await width()).toBe(before);
-  // Fenêtre basse : le message reste entier, au-dessus des boutons.
-  await page.setViewportSize({ width: 1280, height: 520 });
-  await expect(dialog.locator("[data-written-text]")).toBeInViewport({ ratio: 1 });
-  const columns = dialog.locator(".columns");
-  expect(await columns.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+  expect(await box()).toEqual(before);
+  const done = dialog.locator("[data-export-done]");
+  expect(await done.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
 });
 
 test("À propos : version à copier, ouvert depuis l'accueil, fermé par Échap", async ({ page }) => {
@@ -256,4 +335,71 @@ test("À propos par-dessus les Préférences : Tab reste dans la fenêtre du des
   await page.keyboard.press("Escape");
   await expect(about).toHaveCount(0);
   expect(await page.locator("[data-prefs-modal]").evaluate((e) => e.contains(document.activeElement))).toBe(true);
+});
+
+test("Imprimer et Exporter au clavier : focus, Tab, Échap, double clic", async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => {
+    const p = window.plancraft;
+    const run = (name, input) => p.app.call("web_execute", JSON.stringify({ name, input }));
+    run("sheet.create", { doc: p.doc(), name: "Plan", format: "A3", orientation: "landscape" });
+    p.backend.changed();
+  });
+  const opener = page.locator("[data-file=export]");
+  const modal = page.getByRole("dialog");
+  const inside = () => page.evaluate(() => Boolean(document.activeElement.closest('[role="dialog"]')));
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  await expect(modal).toHaveAccessibleName("Exporter");
+  expect(await inside()).toBe(true);
+  // Tab fait le tour sans sortir, dans les deux sens.
+  await page.keyboard.press("Shift+Tab");
+  expect(await inside()).toBe(true);
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press("Tab");
+    expect(await inside()).toBe(true);
+  }
+  // Une page à faire relire porte le nom du fichier téléchargé ; puis le clavier reprend au titre.
+  await modal.locator("[data-family=review]").click();
+  const [download] = await Promise.all([page.waitForEvent("download"), modal.locator("[data-action=export]").click()]);
+  await expect(modal.locator("[data-export-written] h2")).toHaveText(download.suggestedFilename());
+  expect(download.suggestedFilename()).toMatch(/\.html$/);
+  await modal.locator("[data-action=again]").click();
+  await expect(modal.locator("h1")).toBeFocused();
+  // Exporter mène à Imprimer : le clavier suit, sous le nouveau nom.
+  await modal.locator("[data-action=to-print]").click();
+  await expect(modal).toHaveAccessibleName("Imprimer");
+  await expect(modal.locator("h1")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  expect(await inside()).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(modal).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  // Second clic d'un double clic : « Fermer » vient de prendre la place du bouton, rien ne se ferme.
+  await page.keyboard.press("Control+p");
+  await modal.locator("[data-action=print]").dblclick();
+  await expect(modal.locator("[data-export-notice]")).toBeVisible();
+  await modal.locator("[data-action=close]").click();
+  await expect(modal).toHaveCount(0);
+});
+
+test("Exporter au téléphone : réglages montrés, adresse du chantier toujours à l'écran", async ({ page }) => {
+  await start(page);
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.evaluate(() => {
+    const p = window.plancraft;
+    const run = (name, input) => JSON.parse(p.app.call("web_execute", JSON.stringify({ name, input })));
+    const doc = p.doc();
+    run("project.set_info", { doc, site_address: { lines: ["1 rue de l'Exemple"], city: "Ville" } });
+    const { titleblock_id } = run("titleblock.list", { doc }).titleblocks.find((b) => b.fields.includes("site_address"));
+    const sheet_ids = [];
+    for (let i = 0; i < 12; i++) sheet_ids.push(run("sheet.create", { doc, name: `Feuille ${i + 1}`, format: "A3", orientation: "landscape" }).sheet_id);
+    run("titleblock.apply", { doc, sheet_ids, titleblock_id });
+    p.backend.changed();
+    p.backend.call("ui_action", { name: "export" });
+  });
+  const dialog = page.locator("[data-export-dialog=export]");
+  await dialog.locator("[data-family=review]").click();
+  await expect(dialog.locator("[data-export-side] h2")).toBeInViewport();
+  await expect(dialog.locator("[data-export-address]")).toBeInViewport();
 });

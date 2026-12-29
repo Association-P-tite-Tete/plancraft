@@ -8,6 +8,7 @@
   import { modal } from "../../shared/ui/a11y/modal.js";
   import About from "../../shared/ui/about/About.svelte";
   import ExportDialog from "../../shared/ui/export/ExportDialog.svelte";
+  import PrintDialog from "../../shared/ui/export/PrintDialog.svelte";
   import { exporter } from "../../desktop/ui/src/lib/api.js";
   import { translator } from "../../desktop/ui/src/lib/i18n.js";
   import InlineText from "../../shared/ui/annotate/InlineText.svelte";
@@ -94,7 +95,21 @@
   });
   // Relevés gardés en secours (S14.19), proposés à l'accueil : page rechargée, téléphone éteint.
   let rescued = $state([]);
-  const lookForRescues = () => rescue?.list().then((list) => (rescued = list)).catch(() => {});
+  // Page rechargée : le navigateur ne rend pas tout de suite le verrou de la page d'avant, et sa copie
+  // passe pour celle d'un autre onglet. La liste est donc relue pendant quelques secondes.
+  const LOCK_MS = 500;
+  // Une seule relecture à la fois : la dernière demandée remplace les autres.
+  let look = 0;
+  let nextLook = null;
+  function lookForRescues(more = 10) {
+    const mine = ++look;
+    clearTimeout(nextLook);
+    rescue?.list().then((list) => {
+      if (mine !== look) return;
+      rescued = list;
+      if (list.held && more && !status?.project) nextLook = setTimeout(() => lookForRescues(more - 1), LOCK_MS);
+    }).catch(() => {});
+  }
   $effect(() => {
     if (!status?.project) lookForRescues();
   });
@@ -302,7 +317,10 @@
       backend.call("ui_close_dialog");
       return;
     }
+    // Imprimer et Exporter ferment d'eux-mêmes, sauf pendant un export (`export/keyboard.js`).
+    if (e.key === "Escape" && dialog) return;
     if (e.key === "Escape" && prefsOpen) {
+      e.preventDefault();
       prefsOpen = false;
       return;
     }
@@ -687,8 +705,8 @@
       <button type="button" class="close" onclick={() => backend.call("ui_close_dialog")}>{t("web-close")}</button>
     </div>
   {:else if dialog}
-    <div class="dialog-modal" role="dialog" aria-modal="true" tabindex="-1" use:modal>
-      {#key dialog}<ExportDialog {exporter} {t} mode={dialog} />{/key}
+    <div class="dialog-modal" role="dialog" aria-modal="true" aria-label={t(dialog === "print" ? "print-dialog-title" : "export-dialog-title")} tabindex="-1" use:modal>
+      {#if dialog === "print"}<PrintDialog {exporter} {t} />{:else}<ExportDialog {exporter} {t} />{/if}
     </div>
   {/if}
 </div>
@@ -811,8 +829,8 @@
   .web[data-form="phone"].typing:not([data-sheet="none"]) { grid-template-columns: minmax(0, 1fr); grid-template-rows: 0 auto minmax(0, 1fr); grid-template-areas: "view" "head" "sheet"; }
   .web[data-form="phone"].typing :is(.top, .tools, .side) { height: auto; min-height: 0; }
   .dialog-modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 30%, transparent); }
-  /* Largeur fixe : un long nom de fichier passe à la ligne au lieu d'élargir la fenêtre. */
-  .dialog-modal > :global(*) { width: min(640px, 94vw); }
+  /* Taille fixe : ni le nom du fichier, ni un avertissement ne déforme la fenêtre. */
+  .dialog-modal > :global(*) { width: min(800px, 94vw); height: min(660px, 92vh); border: 1px solid var(--line); border-radius: var(--radius-card); overflow: hidden; }
   .web[data-form="phone"] .dialog-modal { grid-template-columns: minmax(0, 1fr); padding: var(--safe-top) var(--safe-right) calc(var(--safe-bottom) + var(--keyboard)) var(--safe-left); }
-  .web[data-form="phone"] .dialog-modal :global(> *) { box-sizing: border-box; width: 100%; min-width: 0; max-height: calc(var(--page) - var(--safe-top) - var(--safe-bottom)); }
+  .web[data-form="phone"] .dialog-modal :global(> *) { box-sizing: border-box; width: 100%; min-width: 0; height: calc(var(--page) - var(--safe-top) - var(--safe-bottom) - var(--keyboard)); border: 0; border-radius: 0; }
 </style>

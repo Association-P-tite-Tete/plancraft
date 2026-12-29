@@ -1,4 +1,4 @@
-// Dialogue Exporter et imprimer (S24.16) : logique sans affichage, partagée par le bureau et le
+// Fenêtres Imprimer et Exporter (S24.16) : logique sans affichage, partagée par le bureau et le
 // navigateur. Formats et options viennent du cœur (`ui_export_dialog`), générés depuis le
 // registre ; ce module prépare seulement la demande d'export.
 

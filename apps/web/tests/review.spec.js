@@ -47,7 +47,7 @@ test("un plan partagé, commenté dans un navigateur, revient dans le projet", a
   // REQ-01 : export depuis le dialogue, une seule feuille.
   await page.locator("[data-file=export]").click();
   const dialog = page.locator("[data-export-dialog=export]");
-  await dialog.locator("[data-format=review]").click();
+  await dialog.locator("[data-family=review]").click();
   await expect(dialog.locator("[data-export-hint]")).toBeVisible();
   await expect(dialog.locator('[data-option=include_hidden]')).toBeVisible();
   const sheets = dialog.locator("[data-sheet]");

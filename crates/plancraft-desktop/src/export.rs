@@ -1,4 +1,4 @@
-//! Dialogue Exporter et imprimer (S24.16). Aucune commande nouvelle (INV-1) : les formats
+//! Fenêtres Imprimer et Exporter (S24.16). Aucune commande nouvelle (INV-1) : les formats
 //! viennent de `io.formats.list`, les options du schéma d'entrée de la commande d'export de
 //! chaque format ; le dialogue appelle cette commande. Un export long tourne sur une copie de
 //! l'espace de travail, hors du fil de l'interface, avec progression et annulation (S02.6).
@@ -34,6 +34,32 @@ const REVIEW_PAGE: &str = "index.html";
 /// Rapport de visite (S21.3), lancé par le panneau Désordres (S24.19).
 pub const VISIT_REPORT: &str = "visit_report";
 const VISIT_COMMAND: &str = "visit.report";
+/// Format des feuilles : proposé par la fenêtre Imprimer, pas par la fenêtre Exporter.
+const PDF: &str = "pdf";
+/// Ce que propose la fenêtre Exporter : groupe, ligne, formats de la ligne (le premier d'abord).
+/// Un format absent d'ici a sa propre ligne dans [`OTHER_GROUP`].
+const FAMILIES: &[(&str, &str, &[&str])] = &[
+    ("pro", "model", &["ifc4"]),
+    ("pro", "plan", &["dxf", "dwg"]),
+    ("pro", "remarks", &["bcf"]),
+    ("show", "image", &[VIEW_IMAGE, "svg"]),
+    ("show", "review", &[REVIEW]),
+    ("show", "room", &["usdz"]),
+    ("solid", "mesh", &["gltf", "obj"]),
+    ("solid", "maquette", &["print3d"]),
+];
+const OTHER_GROUP: &str = "other";
+/// Options montrées d'emblée ; les autres attendent sous « Plus de réglages ».
+const MAIN_OPTIONS: &[&str] = &[
+    "phase",
+    "view",
+    VIEW_ID,
+    "level_id",
+    "sheet_id",
+    "format",
+    "include_hidden",
+    "anonymize",
+];
 /// Dossier des options retenues par projet, dans le stockage de l'application (REQ-11).
 const MEMORY_DIR: &str = "export";
 
@@ -51,6 +77,10 @@ pub struct ExportOption {
     pub minimum: Option<f64>,
     pub maximum: Option<f64>,
     pub required: bool,
+    /// Montrée d'emblée ; sinon sous « Plus de réglages ».
+    pub main: bool,
+    /// Ce que veut dire une liste laissée vide (`export-empty-<champ>`).
+    pub empty: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -77,6 +107,28 @@ pub struct ExportFormat {
     /// Le format écrit un dossier, pas un fichier (S14.17).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub folder: Option<ExportFolder>,
+}
+
+/// Groupe de la fenêtre Exporter : ce que l'utilisateur veut faire du fichier.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ExportGroup {
+    pub id: String,
+    pub name: String,
+    pub families: Vec<ExportFamily>,
+}
+
+/// Ligne de la fenêtre Exporter : un ou plusieurs formats qui servent à la même chose.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ExportFamily {
+    pub id: String,
+    pub name: String,
+    /// À qui ou à quoi sert le fichier ; vide si le format n'est pas décrit.
+    pub hint: String,
+    /// Ce que contient le fichier.
+    pub detail: String,
+    pub formats: Vec<String>,
+    /// Extensions des fichiers que ses formats écrivent.
+    pub extensions: Vec<String>,
 }
 
 /// Dossier écrit par un format (S14.17).
@@ -128,6 +180,8 @@ fn id_choices<'a>(list: impl Iterator<Item = (&'a String, &'a String)>) -> Vec<E
 pub struct ExportSheet {
     pub sheet_id: String,
     pub name: String,
+    /// Son cartouche montre l'adresse du chantier : à dire avant de l'envoyer à quelqu'un.
+    pub shows_address: bool,
 }
 
 impl ExportDialog {
@@ -151,6 +205,8 @@ impl ExportDialog {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ExportDialog {
     pub formats: Vec<ExportFormat>,
+    /// Formats de la fenêtre Exporter, par usage ; le PDF des feuilles est dans Imprimer.
+    pub groups: Vec<ExportGroup>,
     /// Documents lancés par un panneau, hors de la liste du dialogue : rapport de visite (S24.19).
     pub documents: Vec<ExportFormat>,
     pub sheets: Vec<ExportSheet>,
@@ -282,6 +338,57 @@ fn extensions(f: &Value) -> Vec<String> {
     out
 }
 
+/// Formats rangés par usage, dans l'ordre de [`FAMILIES`] ; un format inconnu garde sa ligne.
+fn groups(lang: &str, formats: &[ExportFormat]) -> Vec<ExportGroup> {
+    let mut out: Vec<ExportGroup> = Vec::new();
+    let mut push = |group: &str, family: ExportFamily| {
+        if out.last().is_none_or(|g| g.id != group) {
+            out.push(ExportGroup {
+                id: group.to_owned(),
+                name: label(lang, &format!("export-group-{group}"), group),
+                families: Vec::new(),
+            });
+        }
+        out.last_mut().expect("groupe ajouté").families.push(family);
+    };
+    let family = |id: &str, name: String, members: Vec<&ExportFormat>| {
+        let described = |part: &str| label(lang, &format!("export-family-{id}-{part}"), "");
+        ExportFamily {
+            id: id.to_owned(),
+            name,
+            hint: described("hint"),
+            detail: described("detail"),
+            extensions: members
+                .iter()
+                .flat_map(|f| {
+                    // Une option `format` fait choisir l'extension : elles sont toutes possibles.
+                    let all = f.options.iter().any(|o| o.name == "format");
+                    f.extensions.iter().take(if all { usize::MAX } else { 1 })
+                })
+                .cloned()
+                .collect(),
+            formats: members.iter().map(|f| f.id.clone()).collect(),
+        }
+    };
+    for (group, id, ids) in FAMILIES {
+        let members: Vec<&ExportFormat> = ids
+            .iter()
+            .filter_map(|i| formats.iter().find(|f| f.id == *i))
+            .collect();
+        if !members.is_empty() {
+            let name = label(lang, &format!("export-family-{id}"), id);
+            push(group, family(id, name, members));
+        }
+    }
+    for f in formats {
+        let known = |(_, _, ids): &(&str, &str, &[&str])| ids.contains(&f.id.as_str());
+        if f.id != PDF && !FAMILIES.iter().any(known) {
+            push(OTHER_GROUP, family(&f.id, f.name.clone(), vec![f]));
+        }
+    }
+    out
+}
+
 /// Partie de clé d'une commande : `export.pdf` → `export-pdf`.
 fn key_part(command: &str) -> String {
     command.replace(['.', '_'], "-")
@@ -321,7 +428,10 @@ fn remember(env: &dyn Env, project_id: &str, req: &ExportRequest) {
         return;
     }
     let mut r = remembered(env, project_id);
-    r.format = Some(req.format.clone());
+    // Le PDF a sa fenêtre : il ne change pas le format que propose la fenêtre Exporter.
+    if req.format != PDF {
+        r.format = Some(req.format.clone());
+    }
     r.options
         .insert(req.format.clone(), Value::Object(req.options.clone()));
     if let Ok(bytes) = serde_json::to_vec_pretty(&r) {
@@ -377,6 +487,7 @@ impl Desktop {
             .map(|id| remembered(self.env.as_ref(), &id))
             .unwrap_or_default();
         let listed = self.execute("io.formats.list", json!({ "direction": "write" }))?;
+        let with_address = self.sheets_with_address(&doc);
         let sheets: Vec<ExportSheet> = self
             .execute("sheet.list", json!({ "doc": doc }))
             .ok()
@@ -387,6 +498,7 @@ impl Desktop {
                 Some(ExportSheet {
                     sheet_id: s["sheet_id"].as_str()?.to_owned(),
                     name: s["name"].as_str().unwrap_or_default().to_owned(),
+                    shows_address: with_address.iter().any(|id| s["sheet_id"] == id.as_str()),
                 })
             })
             .collect();
@@ -455,10 +567,27 @@ impl Desktop {
             format: memory.format.filter(|m| formats.iter().any(|f| &f.id == m)),
             can_print: self.registry.input_schema("export.pdf").is_ok(),
             documents: self.export_documents(),
+            groups: groups(&self.lang, &formats),
             formats,
             sheets,
             file_stem,
         })
+    }
+
+    /// Feuilles dont le cartouche montre l'adresse du chantier.
+    fn sheets_with_address(&self, doc: &str) -> Vec<String> {
+        let ws = self.ws();
+        let Ok(d) = ws.doc(doc) else {
+            return Vec::new();
+        };
+        let p = &d.project;
+        let shown = |i: usize| {
+            let (_, block) = plancraft_commands::titleblock::resolve(p, i)?;
+            let mut fields = block.fields.iter();
+            fields.find(|f| f.name == "site_address" && !f.value.is_empty())?;
+            Some(p.sheets[i].id.to_string())
+        };
+        (0..p.sheets.len()).filter_map(shown).collect()
     }
 
     /// « Partager pour revue » (S14.17) : un dossier, donc hors de `io.formats.list`.
@@ -622,6 +751,15 @@ impl Desktop {
                             .flatten()
                     })
                     .unwrap_or(Value::Null);
+                // L'échelle d'une maquette dit sa taille ; celle d'une image, sa finesse.
+                let main = required
+                    || MAIN_OPTIONS.contains(&f.name.as_str())
+                    || f.name == "scale" && command != "view.export";
+                let empty = label(
+                    &self.lang,
+                    &format!("export-empty-{}", key_part(&f.name)),
+                    &i18n::translate(&self.lang, "export-dialog-default", &Map::new()),
+                );
                 Some(ExportOption {
                     label: label(
                         &self.lang,
@@ -635,6 +773,8 @@ impl Desktop {
                     minimum: f.minimum,
                     maximum: f.maximum,
                     required,
+                    main,
+                    empty,
                 })
             })
             .collect()

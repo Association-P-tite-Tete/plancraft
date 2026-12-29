@@ -400,7 +400,7 @@ impl App {
             }
             "ui_action" => self.action(text(args, "name")?)?,
             "ui_help" => serde_json::to_value(d.help(opt_text(args, "panel"))?).unwrap_or_default(),
-            // Dialogue Exporter et imprimer (S24.16) : mêmes appels que la coquille du bureau ;
+            // Fenêtres Imprimer et Exporter (S24.16) : mêmes appels que la coquille du bureau ;
             // le chemin est un fichier du cœur que la page télécharge (REQ-05) ou imprime
             // (REQ-10).
             "ui_export_dialog" => serde_json::to_value(d.export_dialog()?).unwrap_or_default(),
